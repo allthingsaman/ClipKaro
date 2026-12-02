@@ -6,6 +6,7 @@ in the video's brand colours, and 1-2 subtle whooshes. Loudness normalised for p
     python run.py edit <project> --engine remotion       # same edit drawn by Remotion (python install.py --remotion)
     options: --no-zoom  --no-captions  --sfx auto|light|none  --no-upper  --caption-y 1270  --size 96
              --no-credit  --no-logo  --no-outro   (your brand: clipper/brandkit.py, the brand/ folder)
+             --brand NAME                         (one of your brands, a folder in brand/; "none": no brand)
 
 Writes edited/NN-title.mp4 (+ .srt captions file for platforms that want one).
 """
@@ -537,6 +538,42 @@ def render_remotion(clip_mp4, plan, audio, out_mp4, workdir):
 
 # ---------------- main ----------------
 
+def add_kits(jobs, a, cfg, project, pdir, work):
+    """Each job gets its 'kit' (credit, logo, outro): from this run's options, else what the clip or the video
+    was last edited with (kit.json, v2.16), else the settings. BrandError for a brand that can't be used.
+    What this run said is saved, so editing a clip again (the review Studio) keeps the brand and a "no logo"."""
+    said = {k: v for k, v in (('brand', a.brand), ('credit', a.credit), ('logo', a.logo), ('outro', a.outro))
+            if v is not None}
+    if 'brand' in said and brandkit.brand_key(said['brand']) in brandkit.NO_BRAND:
+        said['brand'] = None
+    saved = brandkit.load_choices(pdir)
+    kits, kept = {}, set()
+    for job in jobs:
+        c = {k: brandkit.choice(saved, job['id'], k, said) for k in brandkit.CHOICES}
+        kept |= {k for k in ('credit', 'logo', 'outro') if c[k] is False and k not in said}
+        key = (c['brand'], c['credit'], cfg.get('logo', True) if c['logo'] is None else c['logo'],
+               cfg.get('outro', True) if c['outro'] is None else c['outro'])
+        if key not in kits:
+            kit, notes = brandkit.resolve(
+                project, work, key[1], key[2], key[3], brand=key[0],
+                source_credit=cfg.get('source_credit', True),
+                logo_corner=a.logo_corner or cfg.get('logo_corner', brandkit.LOGO_CORNER),
+                credit_corner=a.credit_corner or cfg.get('credit_corner', brandkit.CREDIT_CORNER),
+                logo_background=cfg.get('logo_background', 'remove'))
+            kits[key] = {'kit': kit, 'notes': notes, 'ids': []}
+        kits[key]['ids'].append(job['id'])
+        job['kit'] = kits[key]['kit']
+    for k in kits.values():
+        for m in k['notes']:
+            print('   ' + m)
+        line = brandkit.summary(k['kit'])
+        if line:
+            print(line + (f" (clips {', '.join(map(str, k['ids']))})" if len(kits) > 1 else ''))
+    if kept:
+        print('   (as this video was last edited: ' + ', '.join(f'no {k}' for k in sorted(kept)) + '; '
+              + ' / '.join(f'--{k}' for k in sorted(kept)) + ' brings it back)')
+    brandkit.remember(pdir, said, [j['id'] for j in jobs] if a.clips else None)
+
 def edit_one(job):
     """Edit one clip (run in a worker process when two clips render at once). -> (out file, messages)."""
     a, opts, cfg, brand = job['a'], job['opts'], job['cfg'], job['brand']
@@ -681,6 +718,10 @@ def main():
     ap.add_argument('--outro', action=argparse.BooleanOptionalAction, default=None,
                     help='your outro (brand/outro.mp4, 3-5 s) after every clip (default: settings.json "outro", on '
                          'when the file is there)')
+    ap.add_argument('--brand', default=None, metavar='NAME',
+                    help='one of your brands (a folder in brand/ with its own logo.png, outro.mp4 and credit.txt): '
+                         'its logo and outro, and its credit text in place of "(C) Channel". The video remembers '
+                         'it; "none" takes it off again. See them: python run.py brands')
     ap.add_argument('--logo-corner', default=None, choices=brandkit.CORNERS,
                     help='where the logo goes (default: settings.json "logo_corner", bottom-right)')
     ap.add_argument('--credit-corner', default=None, choices=brandkit.CORNERS,
@@ -713,23 +754,17 @@ def main():
             'look': a.look or cfg.get('caption_look', 'classic'),
             'jump_label': a.jump_label if a.jump_label is not None else bool(cfg.get('jump_label', False)),
             'sound_onset': 'peak' if str(cfg.get('sound_onset', 'moment')).lower() == 'peak' else 'moment'}
-    on = lambda flag, key: cfg.get(key, True) if flag is None else flag      # noqa: E731
-    kit, notes = brandkit.resolve(project, work, on(a.credit, 'source_credit'), on(a.logo, 'logo'),
-                                  on(a.outro, 'outro'),
-                                  logo_corner=a.logo_corner or cfg.get('logo_corner', brandkit.LOGO_CORNER),
-                                  credit_corner=a.credit_corner or cfg.get('credit_corner', brandkit.CREDIT_CORNER),
-                                  logo_background=cfg.get('logo_background', 'remove'))
-    for m in notes:
-        print('   ' + m)
-    if brandkit.summary(kit):
-        print(brandkit.summary(kit))
     jobs = []
     for mpath in metas:
         meta = load_json(mpath)
         if want and meta['id'] not in want:
             continue
         jobs.append({'a': a, 'opts': opts, 'cfg': cfg, 'brand': brand, 'pdir': pdir, 'out_dir': out_dir,
-                     'work': work, 'clips_dir': clips_dir, 'meta': mpath, 'kit': kit})
+                     'work': work, 'clips_dir': clips_dir, 'meta': mpath, 'id': meta['id']})
+    try:
+        add_kits(jobs, a, cfg, project, pdir, work)     # before anything is rendered: a brand that can't be used stops here
+    except brandkit.BrandError as e:
+        die(f'{e}. Nothing was rendered.')
     n = min(a.workers, len(jobs)) if a.workers else workers(cfg, len(jobs), a.engine)
     enc = 'the NVIDIA encoder' if video_encoder(cfg)[1] == 'h264_nvenc' else 'the processor (libx264)'
     print(f"-> {len(jobs)} clip(s), {n} at a time, encoded on {enc}")

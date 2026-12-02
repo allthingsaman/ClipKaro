@@ -65,8 +65,10 @@ In every mode (quick, standard, deep), with nothing to say:
   upload.
 - **Credit to the source**: a small "© Channel name" in the bottom-left corner of clips made from a
   YouTube link, "© twitch.tv/name" from a Twitch link (never your own video files). Say "no credit" to
-  leave it out.
-- **Your logo and outro**, when you have put them in the `brand` folder (below).
+  leave it out. If your settings turn it off (`"source_credit": false`), say "with credit" to add it
+  for one video.
+- **Your logo and outro**, when you have put them in the `brand` folder (below). With several brands,
+  name one: "Brand: mychannel".
 - **Nothing censored**: gaali, abuse, slurs, taboo talk (sex, cheating, adult jokes) and A-rated
   moments stay in the clips, and every word is heard: no bleep, no mute. If the full video is on
   YouTube, it already passed YouTube's checks, and these are the moments that go viral. Racial and
@@ -178,6 +180,34 @@ the outro. For one video, say "no logo" or "no outro"; for good, take the file o
 plain cuts in `clips/` stay without them. Another corner: `"logo_corner"` and `"credit_corner"` in
 settings.json (below), each `top-left`, `top-right`, `bottom-left` or `bottom-right`. In the same corner,
 the credit sits right next to the logo.
+
+### Several brands (more than one channel)
+If you post on more than one channel, give each its own folder inside `brand`. The folder's name is the
+brand's name:
+
+```
+brand/mychannel/logo.png       that brand's logo
+brand/mychannel/outro.mp4      its outro (optional)
+brand/mychannel/credit.txt     one line: its own credit text, for example @my.channel
+```
+
+- **Pick one in your message:** "Brand: mychannel". "My Channel" and "my-channel" are read as the same name.
+- **What you get:** that brand's logo and outro, and its credit text in place of "© Channel name". The
+  brand's credit shows on clips from your own files too. A brand without `credit.txt` keeps the usual
+  "© Channel name".
+- **"no logo", "no credit" and "no outro"** work with every brand.
+- **No brand named:** the files right in `brand` are used, as before. With none there, nothing is added.
+- **A wrong name, or a brand with no logo yet:** ClipKaro stops before it makes anything and says which
+  folder the logo goes in. It never uses another brand's logo instead.
+- **It is remembered.** The video keeps its brand, and each clip keeps a "no logo", "no credit" or
+  "no outro", so a clip you fix later (also in PostKaro's Studio) looks the same. "Brand: none",
+  "with logo", "with credit" and "with outro" change it back.
+- **Live clips** get the brand named in your settings: `"live_brand": "mychannel"`.
+- **Clipping someone else's video?** A brand's credit replaces the credit to them. Name no brand, or say
+  "no logo", to keep "© Channel name".
+
+`python run.py brands` lists your brands and what each has. `python run.py brands mychannel` checks one
+(for a script: exit code 1 when it can't be used). In a script: `python run.py edit <project> --brand mychannel`.
 
 ### Sound effects by mood
 ClipKaro plays two soft whooshes on its own, and a boom on a shocking line, a "boing" on a punchline
@@ -425,6 +455,7 @@ Claude to change them.
   "logo_corner": "bottom-right",
   "credit_corner": "bottom-left",
   "logo_background": "remove",
+  "live_brand": null,
   "live_folder": "<your OBS recording folder>",
   "twitch_channel": "<your Twitch channel>",
   "twitch_delay": 10,
@@ -435,6 +466,10 @@ Claude to change them.
   "cookies_file": null
 }
 ```
+
+**Private settings.** Make a file `settings.local.json` next to `settings.json` and write only the settings
+you want to change, for example `{"source_credit": false, "live_brand": "mychannel"}`. What is in it wins
+over `settings.json`, and it is never committed to GitHub, so a channel name stays on your computer.
 
 | Setting | Normally | Choices |
 |---|---|---|
@@ -472,6 +507,7 @@ Claude to change them.
 | `hints` | `true` | notes next to the words Claude reads (`[voice raised]`, `[explosion]`, `(other voice)` ...); `false`: the plain transcript, as in v1.1 |
 | `source_credit` | `true` | "© Channel name" in the bottom-left corner of clips made from a YouTube link ("© twitch.tv/name" from Twitch, "© kick.com/name" from Kick; never your own files); `false`: no credit, as before v2.4 |
 | `credit_text` | `null` | your own words for the credit; `{channel}` becomes the channel's name, e.g. `"clipped from {channel}"` |
+| `live_brand` | `null` | live clipping: the brand (a folder in `brand/`) whose logo, outro and credit go on live clips; `null`: the files right in `brand/`, as before |
 | `logo` | `true` | your logo from `brand/` in the bottom-right corner, when the file is there; `false`: never |
 | `outro` | `true` | your outro from `brand/` after every clip, when the file is there; `false`: never |
 | `logo_corner` | `bottom-right` | where your logo goes, right in the corner: `top-left`, `top-right`, `bottom-left`, `bottom-right` |
@@ -514,7 +550,8 @@ python run.py edit <project>                    # 5. the edit → output/<projec
 | `run.py romanize <project>` | `--clips 1,3` |
 | `run.py cut <project>` | `--check`, `--clips 1,3`, `--horizontal`, `--layout auto\|facecam\|crop` |
 | `run.py brand <project>` | `--accent "#RRGGBB"`, `--text "#RRGGBB"`, `--outline "#RRGGBB"`, `--note "why"`, `--reset` |
-| `run.py edit <project>` | `--clips 2`, `--jump-label` / `--no-jump-label`, `--engine python\|remotion`, `--sfx auto\|light\|none`, `--no-zoom`, `--no-captions`, `--no-upper`, `--caption-y 1270` (bigger number = lower), `--size 96`, `--out <folder>`, `--no-credit`, `--no-logo`, `--no-outro`, `--logo-corner`, `--credit-corner` |
+| `run.py edit <project>` | `--clips 2`, `--jump-label` / `--no-jump-label`, `--engine python\|remotion`, `--sfx auto\|light\|none`, `--no-zoom`, `--no-captions`, `--no-upper`, `--caption-y 1270` (bigger number = lower), `--size 96`, `--out <folder>`, `--no-credit`, `--no-logo`, `--no-outro` (`--credit`, `--logo`, `--outro` bring them back), `--brand <name>` (`none`: no brand), `--logo-corner`, `--credit-corner` |
+| `run.py brands [name]` | no name: every brand and what it has; a name: check that brand (exit code 1 when it can't be used); `--no-logo`: a brand without a logo passes |
 | `run.py more <project>` | `--add 3` (the next 3 ideas become clips), `--upto 12` (enough for 12 clips), `--pick 2,5` (those from the list) |
 | `run.py qa <project>` | checks every finished clip and writes `qa.txt`: FAIL (fix first) for Hindi letters in Roman captions, captions outside the safe zone, a cut inside a word, loudness far off -14 LUFS, black frames, a stale edit; CHECK for captions over a face, a frozen picture, a flash at the end, a short clip, many words without captions. `--clips 2,5` |
 | `run.py test` | ClipKaro's own tests (a second; no video needed): run after changing the code. `--full` also runs a tiny made-up video through cut, edit and qa (about 30 seconds) |

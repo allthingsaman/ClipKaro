@@ -26,6 +26,7 @@
   "logo_corner": "bottom-right",
   "credit_corner": "bottom-left",
   "logo_background": "remove",
+  "live_brand": null,
   "live_folder": "<your OBS recording folder>",
   "twitch_channel": "<your Twitch channel>",
   "twitch_delay": 10,

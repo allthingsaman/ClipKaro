@@ -53,7 +53,8 @@ still matter.
    Then `python run.py captions <project>` and fix only clear mishearings and the game's names with
    `python run.py fixword <project> "<as written>" "<right>" --at <seconds>`.
 7. `python run.py cut <project>` then `python run.py edit <project>` (they run at low priority and the
-   edit uses the processor while the stream runs: that's on purpose, don't change it).
+   edit uses the processor while the stream runs: that's on purpose, don't change it). Pass no `--brand`:
+   the brand of live clips (the setting `live_brand`) is already saved with the piece.
 8. `python run.py qa <project>`. **A clip with a FAIL is not posted**: fix it if it takes a minute (a range
    that cuts into a word: fix the range, cut and edit that clip again), otherwise drop that clip from
    clips.json (edit and qa again).

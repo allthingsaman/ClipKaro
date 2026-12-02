@@ -6,6 +6,7 @@
     python run.py romanize <project>                     Roman Hinglish captions for Hindi/Hinglish videos
     python run.py cut <project>                          cut the picked clips to 9:16
     python run.py edit <project> [--engine python|remotion] [--clips 1,3]
+    python run.py brands [name]                          your brands (folders in brand/): what each has; check one
     python run.py parts <project>                        split a long transcript into parts for careful reading
     python run.py topics <project>                       join the parts' answers: topic map + clip candidates
     python run.py sound <project>                        sound cues: laughter, applause, lively spots (fetch runs it)
@@ -50,6 +51,7 @@ COMMANDS = {
     'romanize': 'clipper.romanize',
     'cut': 'clipper.cut',
     'brand': 'clipper.brand',
+    'brands': 'clipper.brandkit',
     'edit': 'clipper.edit',
     'landscape': 'clipper.landscape',
     'subtitles': 'clipper.subtitles',

@@ -32,7 +32,9 @@ def sentence(text, start, gap=0.08, dur=0.3):
 def run(*args, brand=None):
     import os
     # your brand folder stays out of the test (an empty one), unless the test brings its own
-    env = dict(os.environ, CLIPKARO_BRAND=str(brand or Path(tempfile.gettempdir()) / 'clipkaro-no-brand'))
+    # (and your private settings: settings.local.json)
+    env = dict(os.environ, CLIPKARO_BRAND=str(brand or Path(tempfile.gettempdir()) / 'clipkaro-no-brand'),
+               CLIPKARO_LOCAL_SETTINGS='off')
     r = subprocess.run([sys.executable, str(ROOT / 'run.py'), *args], cwd=ROOT, capture_output=True, text=True,
                        encoding='utf-8', errors='replace', timeout=600, env=env)
     return r.returncode, r.stdout + r.stderr
@@ -105,6 +107,36 @@ class EndToEnd(unittest.TestCase):
             code, out = run('qa', str(pdir))
             self.assertEqual(code, 0, out)
             self.assertIn('0 to fix', out)
+
+            # v2.16: several brands (made-up names). A named brand: its own logo, no outro (it has none, and
+            # the one right in brand/ is not borrowed), its credit text in place of "(C) Test Channel"
+            (kit / 'My Channel').mkdir()
+            shutil.copyfile(kit / 'logo.png', kit / 'My Channel' / 'logo.png')
+            (kit / 'My Channel' / 'credit.txt').write_text('@my.channel\n', encoding='utf-8')
+            (kit / 'second').mkdir()
+            code, out = run('brands', 'mychannel', brand=kit)
+            self.assertEqual(code, 0, out)
+            code, out = run('edit', str(pdir), '--workers', '1', '--brand', 'mychannel', brand=kit)
+            self.assertEqual(code, 0, out)
+            self.assertIn('your brand (My Channel)', out)
+            self.assertIn('credit "@my.channel"', out)
+            self.assertNotIn('outro', out)
+            dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of',
+                                        'csv=p=0', str(edited[0])], capture_output=True, text=True).stdout)
+            self.assertAlmostEqual(dur, meta['duration'], delta=0.25)
+            # a brand without a logo, and one that isn't there: the edit stops, the finished clip is untouched
+            before = edited[0].stat().st_mtime_ns
+            for bad, why in (('second', 'has no logo yet'), ('nosuch', 'no brand "nosuch"')):
+                code, out = run('edit', str(pdir), '--workers', '1', '--brand', bad, brand=kit)
+                self.assertEqual(code, 1, out)
+                self.assertIn(why, out)
+                self.assertIn('Nothing was rendered', out)
+                self.assertEqual(run('brands', bad, brand=kit)[0], 1)
+            self.assertEqual(edited[0].stat().st_mtime_ns, before)
+            # the video remembers its brand (a clip edited again from the review Studio keeps it)
+            code, out = run('edit', str(pdir), '--workers', '1', '--clips', str(meta['id']), brand=kit)
+            self.assertEqual(code, 0, out)
+            self.assertIn('your brand (My Channel)', out)
 
 
 if __name__ == '__main__':

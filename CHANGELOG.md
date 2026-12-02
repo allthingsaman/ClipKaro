@@ -1,5 +1,23 @@
 # What's new
 
+## v2.16 (several brands, December 2026)
+
+- **A brand per channel.** If you post on more than one channel, give each its own folder inside `brand`
+  (`brand/mychannel/`) with its `logo.png`, an optional `outro.mp4` and a `credit.txt` holding one line,
+  such as `@my.channel`. Write "Brand: mychannel" in your message (or `edit --brand mychannel` in a
+  script): the clips get that brand's logo and outro, and its credit text in place of "© Channel name".
+- **Clear when something is missing.** A brand that isn't there, or has no logo yet, stops the edit before
+  anything is made and says which folder the logo goes in. Another brand's logo is never used instead.
+  `python run.py brands` lists your brands; `python run.py brands mychannel` checks one before a long job.
+- **Nothing changes when you name no brand:** the files right in `brand` and the "© Channel name" credit
+  work as before. "no logo", "no credit" and "no outro" work with every brand, and "with credit" adds the
+  credit for one video when your settings turn it off.
+- **A video remembers how it was edited.** Its brand, and each clip's "no logo", "no credit" or "no outro",
+  now stay when one clip is made again, for example after a fix in PostKaro's Studio. "with logo",
+  "with credit", "with outro" and "Brand: none" change them back.
+- **Live clips have their own brand:** the setting `"live_brand"`. `live start` checks it before the stream.
+- **Private settings:** `settings.local.json` wins over `settings.json` and is never committed.
+
 ## Docs (2026-11-26)
 - `BE-SMART-USER.md` at the root, linked at the top of the README: which mode fits which video (quick, standard,
   deep; never deep clips under 21 minutes), what to type for each kind of video, and the habits that save the Claude

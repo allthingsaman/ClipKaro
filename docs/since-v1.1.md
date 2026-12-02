@@ -344,6 +344,20 @@ changed. Only new ones were added.
   2026-11-20)*
   - Way back: `"credit_text": "© {channel}"` in settings.json writes the bare name again; any other words
     work too.
+- ⬆ **Several brands.** A folder per brand inside `brand` (`brand/mychannel/` with `logo.png`, an optional
+  `outro.mp4` and `credit.txt`). "Brand: mychannel" (`edit --brand mychannel`) uses that brand's logo and
+  outro, and its credit text in place of "© Channel name", also on clips from your own files. A brand that
+  isn't there, or has no logo yet, stops the edit before anything is made and names the folder; another
+  brand's logo is never used. Live clips get the brand in the setting `live_brand`. Before, there was one
+  logo for every channel. *(v2.16)*
+  - Way back: name no brand. The files right in `brand` and the "© Channel name" credit work exactly as
+    before; `"live_brand": null` does the same for live clips.
+- ↔ **A video remembers how it was edited.** Its brand, and each clip's "no logo", "no credit" or
+  "no outro", are saved in the project (`kit.json`) and used again the next time that clip is edited.
+  Before, they came back when one clip was made again, for example after a fix in PostKaro's Studio.
+  *(v2.16)*
+  - Way back: say "with logo", "with credit", "with outro" or "Brand: none" (`edit --logo`, `--credit`,
+    `--outro`, `--brand none`), or delete `kit.json` in the project's folder.
 - ⬆ **A webcam with two or three people in it is found.** The finder looked for one face in the same spot,
   so a cam where two friends sit side by side, lean and look down was missed and the clips lost the
   gameplay-on-top layout. Now the faces near one side are counted together and the webcam's fixed border
@@ -525,6 +539,10 @@ changed. Only new ones were added.
   `run.py broll`. *(v2.14)*
 - ⬆ New settings `source_credit`, `logo` and `outro`, and `edit --no-credit`, `--no-logo`, `--no-outro`.
   No Claude usage; an outro adds about a second of rendering per clip. *(v2.4)*
+- ⬆ **Private settings**: `settings.local.json` next to `settings.json`. What is in it wins, and git never
+  sees it, so a channel name or a personal choice stays on your computer. Without the file nothing
+  changes. New: the setting `live_brand`, `edit --brand`, and the command `run.py brands` (list your
+  brands, or check one before a long job). No Claude usage. *(v2.16)*
 - ⬆ **YouTube's sign-in check on Windows** *(2026-11-17)*: on Windows, `--cookies-from-browser` can't read
   Chrome, Edge or Brave (they lock their logins: "Failed to decrypt with DPAPI"), so a video YouTube asked
   about couldn't be downloaded. Now a cookies file in the ClipKaro folder (`cookies.txt`, or the

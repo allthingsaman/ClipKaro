@@ -157,11 +157,26 @@ def add_twitch_notes(name, piece):
 
 # ---------- the watcher ----------
 
+def live_brand(cfg):
+    """The brand of live clips: settings "live_brand" (a folder in brand/, v2.16), checked before the stream is
+    watched: a brand that isn't there, or has no logo, stops `live start` with the reason, not a clip an hour
+    later. None when the setting is empty: the files right in brand/ are used, as before."""
+    name = cfg.get('live_brand')
+    if not name:
+        return None
+    from . import brandkit
+    try:
+        return brandkit.check_brand(name, bool(cfg.get('logo', True)))['name']
+    except brandkit.BrandError as e:
+        die(f'{e} (live clips use the brand in the setting "live_brand")')
+
+
 def start(name, folder, twitch=None, from_start=False):
     cfg = settings()
     folder = Path(folder).expanduser()
     if not folder.is_dir():
         die(f'no such folder: {folder}  (the folder OBS records into: Settings > Output > Recording Path)')
+    brand = live_brand(cfg)
     d = live_dir(name)
     d.mkdir(parents=True, exist_ok=True)
     st = load_state(name)
@@ -187,6 +202,8 @@ def start(name, folder, twitch=None, from_start=False):
             t.start()
     print(f'-> live clipping "{name}": watching {folder}' + (f', Twitch chat of {twitch}' if twitch else ''),
           flush=True)
+    if brand:
+        print(f'   brand on the clips: {brand} (the setting "live_brand")', flush=True)
     print(f'   log: {log}\n   Claude: /loop 10m live clip {name}', flush=True)
     sizes = {}
 
@@ -219,6 +236,9 @@ def start(name, folder, twitch=None, from_start=False):
                     code = run_step(['fetch', str(f), '--name', piece['project'], '--device', 'cpu', '--retranscribe'],
                                     log)
                 if code == 0:
+                    if brand:                   # the piece's clips get the live brand at edit (kit.json)
+                        from . import brandkit
+                        brandkit.remember(OUTPUT / piece['project'], {'brand': brand})
                     notes = add_twitch_notes(name, piece) if twitch else []
                     piece['status'], piece['ready'] = 'ready', time.time()
                     piece['twitch_notes'] = len(notes)

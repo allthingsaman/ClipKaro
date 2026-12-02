@@ -95,6 +95,8 @@ DEFAULT_SETTINGS = {
     'credit_corner': 'bottom-left',# where the credit goes: the same four (right in the corner, no gap)
     'logo_background': 'remove',   # remove: a plain background around the logo (a black or white square) is
                                    # made see-through by itself; keep: the logo exactly as it is
+    'live_brand': None,            # live clipping: the brand (a folder in brand/) whose logo, outro and credit go
+                                   # on live clips (v2.16); None: the files right in brand/, as before
     'live_folder': None,           # live clipping: the folder OBS records into (pieces of 10 minutes);
                                    # settings.json ships a "<...>" placeholder: Claude asks and fills it in
     'twitch_channel': None,        # live clipping: your Twitch channel (chat and viewer clips as hints); placeholder too
@@ -167,12 +169,28 @@ def overlap_mode(project=None):
     return 'allow' if project is not None and (is_irregular(project) or stream_hint(project)) else 'avoid'
 
 
+def local_settings_file():
+    """settings.local.json: your private settings (v2.16). What is in it wins over settings.json, and git never
+    sees it, so a channel name or a personal choice stays on your computer. The CLIPKARO_LOCAL_SETTINGS
+    environment variable names another file, or "off" for none (the tests, so they don't depend on yours)."""
+    env = os.environ.get('CLIPKARO_LOCAL_SETTINGS')
+    if env is None:
+        return ROOT / 'settings.local.json'
+    return None if env.strip().lower() in ('', 'off', 'none') else Path(env)
+
+
 def settings():
     s = dict(DEFAULT_SETTINGS)
     try:
         s.update(load_json(ROOT / 'settings.json', {}) or {})
     except (ValueError, OSError) as e:
         print(f'   ! settings.json ignored ({e})')
+    local = local_settings_file()
+    if local and local.exists():
+        try:
+            s.update(load_json(local, {}) or {})
+        except (ValueError, OSError) as e:
+            print(f'   ! {local.name} ignored ({e})')
     return {k: (None if is_placeholder(v) else v) for k, v in s.items()}
 
 

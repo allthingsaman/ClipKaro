@@ -58,6 +58,7 @@ Put everything in **one message**: it saves a round trip (and usage). Any langua
 | Pictures of what's named | "add b-roll" | A film's trailer piece or a picture covers the speaker for 2-3 s. Costs a little more; a trailer piece may get a copyright claim. |
 | More later | "3 more clips from the Khan Sir video" | **Cheap**: the saved ideas are used; the video is not read again. |
 | No credit / no logo / no outro | "no credit" · "no logo" · "no outro" | |
+| One of your brands | "Brand: mychannel" | That brand's logo, outro and credit text (a folder in `brand`). Checked before the download starts. |
 | Hindi letters in captions | "Hindi captions in Hindi letters" | Devanagari instead of Roman Hinglish. |
 | A fix after you watched | "clip 2 starts too early" · "in clip 4, 'bow' should be 'boat'" | Only that clip is made again. |
 

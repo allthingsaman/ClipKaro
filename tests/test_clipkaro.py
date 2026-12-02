@@ -13,8 +13,10 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-from clipper import cut, fixword, kind, layout, more, plan, tidy
-from clipper.fetch import unsure_stretches
+os.environ['CLIPKARO_LOCAL_SETTINGS'] = 'off'   # your private settings (settings.local.json) stay out of the tests
+
+from clipper import cut, fixword, kind, layout, more, plan, tidy  # noqa: E402
+from clipper.fetch import unsure_stretches  # noqa: E402
 
 
 def W(text, s, e, p=0.95, **kw):
@@ -1365,17 +1367,17 @@ class LiveSettings(unittest.TestCase):
         from clipper import common
         self.assertTrue(common.is_placeholder('<your OBS recording folder>'))
         self.assertTrue(common.is_placeholder(' <your Twitch channel> '))
-        for real in ('D:/OBS_Recording', 'allthingsaman', None, 10, '', 'a <b> c'):
+        for real in ('D:/OBS_Recording', 'mychannel', None, 10, '', 'a <b> c'):
             self.assertFalse(common.is_placeholder(real))
 
     def test_settings_turn_placeholders_into_none(self):
         from unittest import mock
         from clipper import common
-        fake = {'live_folder': '<your OBS recording folder>', 'twitch_channel': 'allthingsaman', 'live_post': 'now'}
+        fake = {'live_folder': '<your OBS recording folder>', 'twitch_channel': 'mychannel', 'live_post': 'now'}
         with mock.patch.object(common, 'load_json', return_value=fake):
             s = common.settings()
         self.assertIsNone(s['live_folder'])
-        self.assertEqual(s['twitch_channel'], 'allthingsaman')
+        self.assertEqual(s['twitch_channel'], 'mychannel')
         self.assertEqual(s['live_post'], 'now')
 
 
@@ -1408,16 +1410,16 @@ class BrandKit(unittest.TestCase):
         # v2.7: a streamer's name alone read like their (different) YouTube channel
         from unittest import mock
         from clipper import brandkit
-        tw = {'kind': 'youtube', 'channel': 'allthingsaman', 'source': 'https://www.twitch.tv/videos/2933339699'}
-        self.assertEqual(brandkit.credit_text(tw), '© twitch.tv/allthingsaman')
-        self.assertEqual(brandkit.credit_text(dict(tw, channel='twitch.tv/allthingsaman')),
-                         '© twitch.tv/allthingsaman')                                   # never twice
+        tw = {'kind': 'youtube', 'channel': 'mychannel', 'source': 'https://www.twitch.tv/videos/2933339699'}
+        self.assertEqual(brandkit.credit_text(tw), '© twitch.tv/mychannel')
+        self.assertEqual(brandkit.credit_text(dict(tw, channel='twitch.tv/mychannel')),
+                         '© twitch.tv/mychannel')                                   # never twice
         self.assertEqual(brandkit.credit_text({'kind': 'youtube', 'channel': 'xqc', 'source': 'https://kick.com/xqc'}),
                          '© kick.com/xqc')
         self.assertEqual(brandkit.credit_text({'kind': 'youtube', 'channel': 'Raj Shamani',
                                                'source': 'https://youtu.be/abc'}), '© Raj Shamani')
         with mock.patch.object(brandkit, 'settings', return_value={'credit_text': 'clipped from {channel}'}):
-            self.assertEqual(brandkit.credit_text(tw), 'clipped from twitch.tv/allthingsaman')
+            self.assertEqual(brandkit.credit_text(tw), 'clipped from twitch.tv/mychannel')
 
     def test_logo_bottom_right_with_padding(self):
         from clipper import brandkit
@@ -1531,6 +1533,230 @@ class BrandKit(unittest.TestCase):
         self.assertEqual(DEFAULT_SETTINGS['logo_background'], 'remove')
         # no logo, no outro: the encoder gets exactly the picture arguments it got before v2.4
         self.assertEqual(edit.finish_args({'fps': 30}, 'null'), ([], ['-vf', 'null', '-map', '0:v']))
+
+
+class Brands(unittest.TestCase):
+    """v2.16: several brands, a folder each inside brand/ (logo, outro, credit.txt). A named brand uses only
+    its own files; a brand that can't be used stops the edit before anything is rendered; with no brand named
+    everything is as before. The names here are made up."""
+
+    def kit(self, d):
+        """brand/: a logo right in it (the old way), "My Channel" (logo + credit) and "second" (credit only)."""
+        import cv2
+        import numpy as np
+        root = Path(d) / 'brand'
+        (root / 'My Channel').mkdir(parents=True)
+        (root / 'second').mkdir()
+        rng = np.random.default_rng(1)
+        for f in (root / 'logo.png', root / 'My Channel' / 'logo.png'):
+            cv2.imwrite(str(f), rng.integers(0, 255, (60, 60, 3), dtype=np.uint8))
+        (root / 'My Channel' / 'credit.txt').write_text('\n  @my.channel  \nsecond line\n', encoding='utf-8')
+        (root / 'second' / 'Credit.TXT').write_text('﻿@second.channel', encoding='utf-8')
+        return root
+
+    def test_names_are_read_loosely(self):
+        from clipper import brandkit
+        with tempfile.TemporaryDirectory() as d:
+            root = self.kit(d)
+            self.assertEqual(sorted(brandkit.brands(root)), ['mychannel', 'second'])
+            for said in ('mychannel', 'My Channel', 'MY-CHANNEL', 'my_channel.'):
+                self.assertEqual(brandkit.brand_folder(said, root).name, 'My Channel')
+            self.assertEqual(brandkit.brand_info('second', root)['credit'], '@second.channel')   # no BOM, any case
+            self.assertEqual(brandkit.brand_info('mychannel', root)['credit'], '@my.channel')    # the first line
+
+    def test_a_brand_that_is_not_there(self):
+        from clipper import brandkit
+        with tempfile.TemporaryDirectory() as d:
+            root = self.kit(d)
+            with self.assertRaises(brandkit.BrandError) as e:
+                brandkit.resolve({'kind': 'local'}, None, where=root, brand='nosuch')
+            self.assertIn('no brand "nosuch"', str(e.exception))
+            self.assertIn('My Channel, second', str(e.exception))               # the brands there are
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(brandkit.BrandError) as e:
+                brandkit.brand_folder('mychannel', d)
+            self.assertIn('no brands are set up yet', str(e.exception))
+
+    def test_a_named_brand_uses_only_its_own_files(self):
+        from clipper import brandkit
+        with tempfile.TemporaryDirectory() as d:
+            root = self.kit(d)
+            own = {'kind': 'local'}                                             # your own file: no source credit
+            kit, _ = brandkit.resolve(own, None, where=root, brand='my channel', credit_on=None)
+            self.assertEqual(kit['brand'], 'My Channel')
+            self.assertEqual(Path(kit['logo']['file']).parent.name, 'My Channel')
+            self.assertEqual(kit['credit']['text'], '@my.channel')              # the brand's credit, also on your own file
+            self.assertIsNone(kit['outro'])                                     # it has none, and borrows none
+            self.assertIn('your brand (My Channel)', brandkit.summary(kit))
+            link = {'kind': 'youtube', 'channel': 'Some Channel'}
+            kit, _ = brandkit.resolve(link, None, where=root, brand='mychannel', credit_on=None, source_credit=False)
+            self.assertEqual(kit['credit']['text'], '@my.channel')              # in place of "(C) Some Channel"
+            kit, _ = brandkit.resolve(link, None, where=root, brand='mychannel', credit_on=False, logo_on=False)
+            self.assertEqual((kit['credit'], kit['logo']), (None, None))        # "no credit", "no logo" still work
+            self.assertIn('nothing to add', brandkit.summary(kit))
+
+    def test_a_missing_logo_never_comes_from_elsewhere(self):
+        from clipper import brandkit
+        with tempfile.TemporaryDirectory() as d:
+            root = self.kit(d)                                                  # "second" has no logo; two others exist
+            with self.assertRaises(brandkit.BrandError) as e:
+                brandkit.resolve({'kind': 'local'}, None, where=root, brand='second')
+            self.assertIn('the brand "second" has no logo yet', str(e.exception))
+            self.assertIn(str(root / 'second'), str(e.exception))               # the exact folder to put it in
+            kit, _ = brandkit.resolve({'kind': 'local'}, None, where=root, brand='second', logo_on=False,
+                                      credit_on=None)
+            self.assertIsNone(kit['logo'])                                      # "no logo": fine, and still none
+            self.assertEqual(kit['credit']['text'], '@second.channel')
+            (root / 'second' / 'logo.png').write_bytes(b'not a picture')
+            with self.assertRaises(brandkit.BrandError) as e:
+                brandkit.check_brand('second', True, root)
+            self.assertIn('not a picture ClipKaro can read', str(e.exception))
+
+    def test_no_brand_named_is_as_before(self):
+        from clipper import brandkit
+        with tempfile.TemporaryDirectory() as d:
+            root = self.kit(d)
+            link = {'kind': 'youtube', 'channel': 'Some Channel'}
+            kit, _ = brandkit.resolve(link, None, where=root)
+            self.assertNotIn('brand', kit)
+            self.assertEqual(Path(kit['logo']['file']), (root / 'logo.png').resolve())   # the file right in brand/
+            self.assertEqual(kit['credit']['text'], '© Some Channel')
+            self.assertEqual(brandkit.summary(kit).split(':')[0], '-> your brand')
+            # nobody said "no credit" or "with credit": the setting decides the source credit
+            self.assertIsNone(brandkit.resolve(link, None, where=root, credit_on=None, source_credit=False)[0]['credit'])
+            self.assertEqual(brandkit.resolve(link, None, where=root, credit_on=True, source_credit=False)[0]
+                             ['credit']['text'], '© Some Channel')              # "with credit" for one video
+            (root / 'logo.png').unlink()
+            kit, _ = brandkit.resolve({'kind': 'local'}, None, where=root)      # nothing right in brand/: nothing added
+            self.assertEqual(kit, {'credit': None, 'logo': None, 'outro': None})
+
+    def test_a_brand_without_a_credit_text_keeps_the_source_credit(self):
+        from clipper import brandkit
+        with tempfile.TemporaryDirectory() as d:
+            root = self.kit(d)
+            (root / 'My Channel' / 'credit.txt').unlink()
+            link = {'kind': 'youtube', 'channel': 'Some Channel'}
+            kit, _ = brandkit.resolve(link, None, where=root, brand='mychannel', credit_on=None)
+            self.assertEqual(kit['credit']['text'], '© Some Channel')
+            long = brandkit.credit_text({'kind': 'local'}, True, 'x' * 90)
+            self.assertLessEqual(len(long), brandkit.CREDIT_MAX + 2)
+
+    def test_a_video_and_its_clips_remember(self):
+        from clipper import brandkit
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIsNone(brandkit.choice(brandkit.load_choices(d), 1, 'brand'))
+            brandkit.remember(d, {})                                            # nothing said: nothing written
+            self.assertFalse((Path(d) / 'kit.json').exists())
+            brandkit.remember(d, {'brand': 'mychannel'})                        # the whole video
+            brandkit.remember(d, {'logo': False}, [3])                          # "no logo" for clip 3 only
+            c = brandkit.load_choices(d)
+            self.assertEqual(brandkit.choice(c, 3, 'brand'), 'mychannel')
+            self.assertIs(brandkit.choice(c, 3, 'logo'), False)
+            self.assertIsNone(brandkit.choice(c, 5, 'logo'))                    # the other clips keep their logo
+            self.assertIs(brandkit.choice(c, 3, 'logo', {'logo': True}), True)  # what is said now wins
+            brandkit.remember(d, {'brand': None}, [3])                          # "Brand: none" for clip 3
+            c = brandkit.load_choices(d)
+            self.assertIsNone(brandkit.choice(c, 3, 'brand'))
+            self.assertEqual(brandkit.choice(c, 5, 'brand'), 'mychannel')
+            brandkit.remember(d, {'brand': 'second', 'logo': True})             # the whole video again: clips follow
+            c = brandkit.load_choices(d)
+            self.assertEqual((brandkit.choice(c, 3, 'brand'), brandkit.choice(c, 3, 'logo')), ('second', True))
+            self.assertNotIn('clips', c)
+
+    def edit_kits(self, pdir, cfg=None, clips=None, ids=(1, 2), **said):
+        """edit's own step that gives every clip its kit, as `edit [--clips ..] [--brand ..] [--no-logo ..]` would."""
+        import argparse
+        from clipper import edit
+        a = argparse.Namespace(brand=None, credit=None, logo=None, outro=None, logo_corner=None, credit_corner=None,
+                               clips=clips)
+        vars(a).update(said)
+        want = [int(x) for x in clips.split(',')] if clips else list(ids)
+        jobs = [{'id': i} for i in want]
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            edit.add_kits(jobs, a, dict({'logo_background': 'keep'}, **(cfg or {})),
+                          {'kind': 'youtube', 'channel': 'Some Channel'}, pdir, None)
+        return {j['id']: j['kit'] for j in jobs}, out.getvalue()
+
+    def test_edit_remembers_the_brand_and_the_no_options(self):
+        from clipper import brandkit
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as pdir:
+            root = self.kit(d)
+            with mock.patch.dict(os.environ, {'CLIPKARO_BRAND': str(root)}):
+                kits, out = self.edit_kits(pdir, brand='My Channel')
+                self.assertEqual(kits[1]['credit']['text'], '@my.channel')
+                self.assertIn('your brand (My Channel)', out)
+                kits, _ = self.edit_kits(pdir)                                  # a later edit, nothing said
+                self.assertEqual(kits[2]['brand'], 'My Channel')
+                kits, _ = self.edit_kits(pdir, clips='2', logo=False)           # "no logo" for clip 2
+                self.assertIsNone(kits[2]['logo'])
+                kits, out = self.edit_kits(pdir, clips='2')                     # the review Studio renders clip 2 again
+                self.assertIsNone(kits[2]['logo'])
+                self.assertIn('no logo', out)
+                self.assertIn('--logo brings it back', out)
+                kits, _ = self.edit_kits(pdir)
+                self.assertTrue(kits[1]['logo'])                                # clip 1 kept its logo
+                self.assertIsNone(kits[2]['logo'])
+                kits, _ = self.edit_kits(pdir, clips='2', logo=True)            # "with logo"
+                self.assertTrue(kits[2]['logo'])
+                with self.assertRaises(brandkit.BrandError):                    # stops before anything is rendered ...
+                    self.edit_kits(pdir, brand='second')
+                self.assertEqual(brandkit.load_choices(pdir)['brand'], 'My Channel')    # ... and changes nothing
+                kits, _ = self.edit_kits(pdir, brand='none')                    # "Brand: none"
+                self.assertNotIn('brand', kits[1])
+                self.assertEqual(kits[1]['credit']['text'], '© Some Channel')
+                kits, _ = self.edit_kits(pdir, credit=False)                    # "no credit" is remembered too
+                kits, _ = self.edit_kits(pdir, clips='1')
+                self.assertIsNone(kits[1]['credit'])
+
+    def test_credit_off_in_the_settings_and_with_credit(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as pdir:
+            root = self.kit(d)
+            (root / 'logo.png').unlink()
+            off = {'source_credit': False}
+            with mock.patch.dict(os.environ, {'CLIPKARO_BRAND': str(root)}):
+                kits, out = self.edit_kits(pdir, off)                           # no brand named: nothing is added
+                self.assertEqual(kits[1], {'credit': None, 'logo': None, 'outro': None})
+                self.assertNotIn('your brand', out)
+                kits, _ = self.edit_kits(pdir, off, brand='mychannel')          # a brand's own credit still shows
+                self.assertEqual(kits[1]['credit']['text'], '@my.channel')
+                kits, _ = self.edit_kits(pdir, off, brand='none', credit=True)  # "with credit"
+                self.assertEqual(kits[1]['credit']['text'], '© Some Channel')
+                self.assertIsNone(kits[1]['logo'])
+
+    def test_private_settings_win_and_stay_out_of_tests(self):
+        from clipper import common
+        self.assertIsNone(common.local_settings_file())                         # switched off at the top of this file
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / 'settings.local.json'
+            f.write_text('{"source_credit": false, "live_brand": "mychannel"}', encoding='utf-8')
+            with mock.patch.dict(os.environ, {'CLIPKARO_LOCAL_SETTINGS': str(f)}):
+                s = common.settings()
+            self.assertIs(s['source_credit'], False)
+            self.assertEqual(s['live_brand'], 'mychannel')
+            self.assertEqual(s['logo_corner'], 'bottom-right')                  # everything else as in settings.json
+        self.assertIs(common.settings()['source_credit'], True)                 # without it: as before
+        self.assertIsNone(common.DEFAULT_SETTINGS['live_brand'])
+        env = dict(os.environ)
+        env.pop('CLIPKARO_LOCAL_SETTINGS')
+        with mock.patch.dict(os.environ, env, clear=True):
+            self.assertEqual(common.local_settings_file(), common.ROOT / 'settings.local.json')
+
+    def test_live_clipping_has_its_own_brand(self):
+        from clipper import brandkit, live
+        with tempfile.TemporaryDirectory() as d:
+            root = self.kit(d)
+            with mock.patch.dict(os.environ, {'CLIPKARO_BRAND': str(root)}):
+                self.assertIsNone(live.live_brand({}))                          # not set: as before
+                self.assertEqual(live.live_brand({'live_brand': 'my channel'}), 'My Channel')
+                for bad in ('second', 'nosuch'):                                # stops at `live start`, with the reason
+                    with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()) as err:
+                        live.live_brand({'live_brand': bad})
+                    self.assertIn('live_brand', err.getvalue())
+                self.assertEqual(live.live_brand({'live_brand': 'second', 'logo': False}), 'second')
+                # a live piece's video is given the brand, so its clips get it at edit
+                brandkit.remember(Path(d) / 'piece', {'brand': 'My Channel'})
+                kits, _ = self.edit_kits(Path(d) / 'piece')
+                self.assertEqual(kits[1]['credit']['text'], '@my.channel')
 
 
 class WindowsAndMac(unittest.TestCase):

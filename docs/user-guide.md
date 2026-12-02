@@ -323,6 +323,13 @@ credit to the person whose video it is. A **Twitch** or **Kick** video gets "© 
 Don't want it? Tell Claude "no credit", or ask Claude to turn off `source_credit` in your settings.
 Want different words? Ask Claude to set `credit_text`, for example "clipped from {channel}".
 
+**More than one channel?** Make a folder for each inside `brand`, named after the channel, for example
+`brand/mychannel`. Put that channel's `logo.png` in it, an `outro.mp4` if you have one, and a file
+`credit.txt` with one line, for example `@my.channel`. Then write "Brand: mychannel" in your message:
+the clips get that channel's logo and outro, and its credit text in place of "© Channel name". If the
+brand has no logo yet, ClipKaro stops and tells you where to put it. It never borrows another channel's
+logo. More: [usage.md](usage.md#several-brands-more-than-one-channel).
+
 Want them in another corner? Ask Claude ("put my logo top right"), or change `logo_corner` and
 `credit_corner` in `settings.json` to `top-left`, `top-right`, `bottom-left` or `bottom-right`.
 

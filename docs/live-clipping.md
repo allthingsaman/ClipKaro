@@ -121,7 +121,10 @@ card from OBS and slow the clips down. "Clip this" on the recording after the st
 - **Pick your default accounts.** With several Facebook Pages, Instagram accounts or YouTube channels
   connected, live clips go to the one marked **Default** on PostKaro's Accounts page (**Make default**
   changes it). Check with `python run.py status` in the PostKaro folder: the others say "(not in use)".
-- **Your logo** in ClipKaro's `brand` folder (optional).
+- **Your logo** in ClipKaro's `brand` folder (optional). With several brands (a folder per brand inside
+  `brand`), name the one for live clips in your settings: `"live_brand": "mychannel"`. Its logo, outro
+  and credit text go on every live clip. `live start` checks it first: a brand that isn't there, or has
+  no logo, stops it right away with the reason.
 
 ### 2. OBS: record while you stream, in 10-minute pieces
 Open OBS → **Settings**. Set these once:

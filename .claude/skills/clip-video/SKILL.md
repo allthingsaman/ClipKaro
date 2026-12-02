@@ -42,7 +42,19 @@ how many clips, what kind of video it is, and (for long videos) one question abo
 faces and the apps' buttons, the sound-peak limit, emojis (unless "no emojis": `edit --no-emoji`),
 the "© Channel" credit bottom left on clips from a link ("© twitch.tv/name" for Twitch and Kick; unless "no credit": `edit --no-credit`),
 and the user's logo (bottom right) and outro from `brand/` when the files are there (unless "no logo" /
-"no outro": `edit --no-logo` / `--no-outro`). Nothing censored: bold, taboo and A-rated moments are kept
+"no outro": `edit --no-logo` / `--no-outro`). "With credit" / "with logo" / "with outro" in the message:
+`edit --credit` / `--logo` / `--outro` (the credit can be off in the user's settings).
+**A brand named in the message** ("Brand: mychannel", "use my anime channel's brand"): each folder inside
+`brand/` is a brand with its own logo, outro and credit text.
+- **First, before `fetch`:** `python run.py brands <name>` (add `--no-logo` when the message says "no logo").
+  If it fails, stop and tell the user its message (the brand isn't there, or which folder its logo goes
+  in). Don't download, and don't pick another brand.
+- **At the edit:** `python run.py edit <project> --brand <name>`. It uses only that brand's files, and its
+  credit text takes the place of "© Channel" (on the user's own files too).
+- **Remembered:** the video keeps its brand, and each clip keeps a "no logo" / "no credit" / "no outro",
+  so later edits of the same project need no option again. "Brand: none": `edit --brand none`.
+- No brand in the message: pass no `--brand` (the files right in `brand/`, or nothing, as the user set it up).
+Nothing censored: bold, taboo and A-rated moments are kept
 and rank higher, every word is heard, and abusive and taboo words are written with stars in captions
 and posting texts, "F******" (unless "no stars": `edit --no-stars`; `references/editing.md`).
 **Only when named** (in any message, or in "My preferences"): **"hook title"** (write `hook_text` for
@@ -511,7 +523,8 @@ Options: `--sfx light|none`, `--no-zoom`, `--no-captions`, `--no-upper` (sentenc
 `--jump-label` (a small "27 MIN LATER" where a joined clip jumps in time; only if the user asks,
 or `"jump_label": true` in settings.json), `--hook-title` (only when the user said "hook title", or
 `"hook_title": true`; clips.json `hook_text`, else the clip's title), `--no-credit`, `--no-logo`,
-`--no-outro` (only when the user says "no credit", "no logo", "no outro"), `--no-stars` (only for "no
+`--no-outro` (only when the user says "no credit", "no logo", "no outro"; `--credit`, `--logo`, `--outro`
+for "with credit" ...), `--brand <name>` (only when the user names a brand; section 1), `--no-stars` (only for "no
 stars": rude words in full in the captions), `--logo-corner`,
 `--credit-corner` (`top-left|top-right|bottom-left|bottom-right`, when the user names a corner for one
 video; for good: `"logo_corner"` / `"credit_corner"` in settings.json).

@@ -16,12 +16,30 @@ top-left, top-right, bottom-left or bottom-right. One run: edit --no-credit / --
 --logo-corner / --credit-corner. In the same corner, the credit sits next to the logo (above it at the
 bottom, below it at the top).
 The folder can be moved with the CLIPKARO_BRAND environment variable (tests, reviews with sample files).
+
+Several brands (v2.16): a folder per brand inside the brand folder, each with its own files:
+
+    brand/mychannel/logo.png      that brand's logo
+    brand/mychannel/outro.mp4     its outro (optional)
+    brand/mychannel/credit.txt    one line, its own credit text ("@my.channel"); it takes the place of
+                                  "(C) Channel name", on clips from your own files too
+
+`edit --brand mychannel` (in a message: "Brand: mychannel") uses that brand's files only: a brand without a
+logo stops the edit before anything is rendered, and never borrows another brand's logo or the files right
+in brand/. With no brand named, the files right in brand/ are used, as before. settings "live_brand": the
+brand of live clips. A video remembers its brand, and each clip remembers "no logo" / "no credit" /
+"no outro" (output/<project>/kit.json), so editing a clip again (the review Studio) keeps them.
+
+    python run.py brands                  every brand and what it has
+    python run.py brands mychannel        check one before a long job (exit code 1 when it can't be used)
 """
+import argparse
 import os
 import subprocess
+import sys
 from pathlib import Path
 
-from .common import H, ROOT, W, ffmpeg, has_devanagari, imread, imwrite, probe, settings
+from .common import H, ROOT, W, ffmpeg, has_devanagari, imread, imwrite, load_json, probe, save_json, settings
 from .plan import HINDI_FONT, LATIN_FONT
 
 PAD = 0                           # px in from the frame's edges: none, right in the corner (the owner's choice)
@@ -51,16 +69,150 @@ def find(stem, exts, where=None):
                  if p.is_file() and p.stem.lower() == stem and p.suffix.lower() in exts), None)
 
 
+# ---------- several brands (v2.16) ----------
+
+class BrandError(Exception):
+    """A named brand that can't be used. The edit stops before it renders anything and says why."""
+
+
+NO_BRAND = ('none', 'no', 'off', 'nobrand')      # "Brand: none": back to no brand for this video
+
+
+def brand_key(name):
+    """How brand names are compared: "My Channel", "my-channel" and "mychannel" are one brand."""
+    return ''.join(ch for ch in str(name or '').casefold() if ch.isalnum())
+
+
+def brands(where=None):
+    """{key: folder} of every brand: each folder inside the brand folder is one brand."""
+    d = Path(where) if where else folder()
+    out = {}
+    if d.is_dir():
+        for p in sorted(d.iterdir()):
+            if p.is_dir() and not p.name.startswith(('.', '_')) and brand_key(p.name):
+                out.setdefault(brand_key(p.name), p)
+    return out
+
+
+def brand_folder(name, where=None):
+    """The folder of the brand `name`. No such brand: BrandError with the brands there are."""
+    base = Path(where) if where else folder()
+    have = brands(base)
+    key = brand_key(name)
+    if key in have:
+        return have[key]
+    if have:
+        raise BrandError(f'there is no brand "{name}". Your brands: {", ".join(p.name for p in have.values())} '
+                         f'(the folders in {base}). See them all: python run.py brands')
+    raise BrandError(f'there is no brand "{name}": no brands are set up yet. Make the folder '
+                     f'{base / (key or "mychannel")} and put logo.png in it (brand/README.txt tells how)')
+
+
+def brand_credit(d):
+    """A brand's own credit text: the first line with words in its credit.txt, or None."""
+    p = find('credit', ('.txt',), d)
+    if not p:
+        return None
+    try:
+        lines = p.read_text(encoding='utf-8-sig', errors='replace').splitlines()
+    except OSError:
+        return None
+    return next((' '.join(ln.split()) for ln in lines if ln.strip()), None)
+
+
+def brand_info(name, where=None):
+    """{name, folder, logo, outro, credit} of one brand (files or None). BrandError when it doesn't exist."""
+    d = brand_folder(name, where)
+    return {'name': d.name, 'folder': d, 'logo': find('logo', IMAGE_EXT, d), 'outro': find('outro', VIDEO_EXT, d),
+            'credit': brand_credit(d)}
+
+
+def logo_problem(info):
+    """Why this brand's logo can't be used (words for the user), or None."""
+    p = info['logo']
+    if not p:
+        return (f'the brand "{info["name"]}" has no logo yet: put logo.png in {info["folder"]} '
+                f'(or say "no logo" for this video)')
+    import cv2
+    if imread(p, cv2.IMREAD_UNCHANGED) is None:
+        return (f'the brand "{info["name"]}": {p.name} is not a picture ClipKaro can read. Put a PNG or JPG '
+                f'logo in {info["folder"]} (or say "no logo" for this video)')
+    return None
+
+
+def check_brand(name, logo_on=True, where=None):
+    """brand_info(name), after checking that the brand exists and (when the logo is wanted) has a logo that
+    can be read. BrandError otherwise. Another brand's logo is never used in its place."""
+    info = brand_info(name, where)
+    if logo_on and logo_problem(info):
+        raise BrandError(logo_problem(info))
+    return info
+
+
+# ---------- what a video and its clips were last edited with (v2.16) ----------
+
+CHOICES = ('brand', 'credit', 'logo', 'outro')
+
+
+def load_choices(pdir):
+    """output/<project>/kit.json: {"brand", "credit", "logo", "outro"} for the video (only what was said),
+    and "clips": {"3": {...}} for clips edited on their own with something else."""
+    try:
+        c = load_json(Path(pdir) / 'kit.json', {}) or {}
+    except (ValueError, OSError):
+        c = {}
+    return c if isinstance(c, dict) else {}
+
+
+def choice(saved, clip_id, key, said=None):
+    """One choice for one clip: what this run says, else what the clip was last edited with, else the
+    video's, else None (no brand; for credit, logo and outro: the settings decide)."""
+    for layer in (said or {}, ((saved or {}).get('clips') or {}).get(str(clip_id)) or {}, saved or {}):
+        if key in layer:
+            return layer[key]
+    return None
+
+
+def remember(pdir, said, clip_ids=None):
+    """Save what this run said (only keys in CHOICES). A run on the whole video sets the video's choice and
+    clears the clips' own; a run on some clips (--clips) sets it for those clips only."""
+    said = {k: v for k, v in (said or {}).items() if k in CHOICES}
+    if not said:
+        return
+    c = load_choices(pdir)
+    own = c.get('clips') if isinstance(c.get('clips'), dict) else {}
+    if clip_ids is None:
+        c.update(said)
+        for one in own.values():
+            for k in said:
+                one.pop(k, None)
+    else:
+        for cid in clip_ids:
+            own.setdefault(str(cid), {}).update(said)
+    own = {k: v for k, v in own.items() if v}
+    c.pop('clips', None)
+    if own:
+        c['clips'] = own
+    save_json(Path(pdir) / 'kit.json', c)
+
+
 STREAM_SITES = {'twitch.tv': 'twitch.tv', 'kick.com': 'kick.com'}   # credit names the site: "© twitch.tv/name"
 
 
-def credit_text(project, on=True):
+def short(text):
+    return text if len(text) <= CREDIT_MAX + 2 else text[:CREDIT_MAX + 1].rstrip() + '…'
+
+
+def credit_text(project, on=True, own=None):
     """"(C) Channel name" for a video from a link (never your own files, no channel, or off), else None.
+    `own`: a brand's own credit text (v2.16), shown as it is on every clip, from a link or your own file.
 
     A Twitch or Kick video gets "© twitch.tv/name" (v2.7): a streamer's name alone reads like a YouTube
     channel, which may be someone else's or the streamer's other channel. settings.json "credit_text"
     writes your own: "{channel}" in it becomes the channel's name ("clipped from {channel}")."""
     project = project or {}
+    if on and own and ' '.join(str(own).split()):
+        return short(' '.join(str(own).split()))
     if not on or project.get('kind') != 'youtube':
         return None
     name = ' '.join(str(project.get('channel') or '').split())
@@ -70,11 +222,8 @@ def credit_text(project, on=True):
     site = next((v for k, v in STREAM_SITES.items() if k in src), None)
     if site and not name.lower().startswith(site):
         name = f'{site}/{name}'
-    own = str(settings().get('credit_text') or '').strip()
-    text = own.replace('{channel}', name) if own else f'© {name}'
-    if len(text) > CREDIT_MAX + 2:
-        text = text[:CREDIT_MAX + 1].rstrip() + '…'
-    return text
+    words = str(settings().get('credit_text') or '').strip()
+    return short(words.replace('{channel}', name) if words else f'© {name}')
 
 
 def corner(value, default):
@@ -88,8 +237,8 @@ def corner(value, default):
                      f'{default} instead')
 
 
-def credit(project, on=True, where=CREDIT_CORNER):
-    text = credit_text(project, on)
+def credit(project, on=True, where=CREDIT_CORNER, own=None):
+    text = credit_text(project, on, own)
     if not text:
         return None
     font, font_file = HINDI_FONT if has_devanagari(text) else LATIN_FONT
@@ -271,15 +420,30 @@ def outro_audio(p, duration, work):
 
 
 def resolve(project, work, credit_on=True, logo_on=True, outro_on=True, where=None,
-            logo_corner=LOGO_CORNER, credit_corner=CREDIT_CORNER, logo_background='remove'):
-    """Everything the edit adds, once per run: ({credit, logo, outro}, messages). The corners come from
-    settings.json ("logo_corner", "credit_corner"); a wrong one falls back to the default, with a note."""
+            logo_corner=LOGO_CORNER, credit_corner=CREDIT_CORNER, logo_background='remove',
+            brand=None, source_credit=True):
+    """Everything the edit adds: ({credit, logo, outro}, messages). The corners come from
+    settings.json ("logo_corner", "credit_corner"); a wrong one falls back to the default, with a note.
+
+    brand (v2.16): a brand's name. Only that brand's own folder is used: its logo, its outro when it has
+    one, and its credit text in place of "(C) Channel". BrandError when there is no such brand, or the logo
+    is wanted and the brand has none: nothing is taken from another brand or from the files right in the
+    brand folder. credit_on None means nobody said "no credit" or "with credit": a brand's own credit
+    shows, and the source credit follows `source_credit` (the setting)."""
     lc, n1 = corner(logo_corner, LOGO_CORNER)
     cc, n2 = corner(credit_corner, CREDIT_CORNER)
-    lg, m1 = logo(logo_on, where, lc, work, str(logo_background).lower() == 'keep')
-    ou, m2 = outro(work, outro_on, where)
-    cr = share_corner(credit(project, credit_on, cc), lg)
-    return {'credit': cr, 'logo': lg, 'outro': ou}, [m for m in (n1, n2) if m] + m1 + m2
+    info = check_brand(brand, logo_on, where) if brand else None
+    here = info['folder'] if info else where
+    own = info['credit'] if info else None
+    if credit_on is None:
+        credit_on = True if own else bool(source_credit)
+    lg, m1 = logo(logo_on, here, lc, work, str(logo_background).lower() == 'keep')
+    ou, m2 = outro(work, outro_on, here)
+    cr = share_corner(credit(project, credit_on, cc, own), lg)
+    kit = {'credit': cr, 'logo': lg, 'outro': ou}
+    if info:
+        kit['brand'] = info['name']
+    return kit, [m for m in (n1, n2) if m] + m1 + m2
 
 
 def summary(kit):
@@ -292,7 +456,10 @@ def summary(kit):
         parts.append(f"outro {Path(kit['outro']['file']).name} ({kit['outro']['duration']:.1f} s, after every clip)")
     if kit.get('credit'):
         parts.append(f"credit \"{kit['credit']['text']}\" ({kit['credit']['corner'].replace('-', ' ')})")
-    return ('-> your brand: ' + ', '.join(parts)) if parts else ''
+    name = f" ({kit['brand']})" if kit.get('brand') else ''
+    if not parts:
+        return f'-> your brand{name}: nothing to add (no logo, outro or credit)' if name else ''
+    return f'-> your brand{name}: ' + ', '.join(parts)
 
 
 def video_graph(base_vf, fps, logo=None, outro=None, logo_in=2, outro_in=3):
@@ -327,3 +494,51 @@ def inputs(kit):
         args += ['-i', kit['outro']['file']]
         oi = k
     return args, li, oi
+
+
+# ---------- python run.py brands ----------
+
+def brand_line(info, logo_on=True):
+    lg = info['logo'].name if info['logo'] else 'NO LOGO YET'
+    ou = info['outro'].name if info['outro'] else 'none'
+    cr = f'"{short(info["credit"])}"' if info['credit'] else 'none (credit.txt): "(C) Channel" as usual'
+    line = f"   {info['name']}: logo {lg}, outro {ou}, credit {cr}"
+    why = logo_problem(info) if logo_on else None
+    return line + (f'\n      ! {why}' if why else ''), why
+
+
+def main():
+    ap = argparse.ArgumentParser(description='Your brands: a folder per brand inside brand/ (brand/README.txt).')
+    ap.add_argument('name', nargs='?', help='check this one brand; exit code 1 when it cannot be used')
+    ap.add_argument('--no-logo', action='store_true', help='the logo is not wanted ("no logo"): a brand without one passes')
+    a = ap.parse_args()
+    cfg = settings()
+    logo_on = bool(cfg.get('logo', True)) and not a.no_logo
+    if a.name:
+        try:
+            info = check_brand(a.name, logo_on)
+        except BrandError as e:
+            print(f'ERROR: {e}', file=sys.stderr)
+            sys.exit(1)
+        print(f'OK: the brand "{info["name"]}" is ready ({info["folder"]})')
+        print(brand_line(info, logo_on)[0])
+        return
+    have = brands()
+    if have:
+        print(f'Your brands (the folders in {folder()}):')
+        for d in have.values():
+            print(brand_line(brand_info(d.name), logo_on)[0])
+        print('Use one: "Brand: <name>" in your message, or: python run.py edit <project> --brand <name>')
+    else:
+        print(f'No brands yet. A brand is a folder in {folder()} with logo.png (and outro.mp4, credit.txt): '
+              'see brand/README.txt')
+    flat = [p.name for p in (find('logo', IMAGE_EXT), find('outro', VIDEO_EXT)) if p]
+    credit_on = 'on' if cfg.get('source_credit', True) else 'off ("with credit" adds it for one video)'
+    print(f'No brand named: {", ".join(flat) + " right in the brand folder" if flat else "no logo and no outro"}; '
+          f'the "(C) Channel" credit on clips from a link is {credit_on}')
+    if cfg.get('live_brand'):
+        print(f'Live clipping: the brand "{cfg["live_brand"]}" (the setting "live_brand")')
+
+
+if __name__ == '__main__':
+    main()

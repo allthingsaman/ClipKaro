@@ -1,7 +1,7 @@
 # Testing guide for v3.0
 
 Everything built after **v2.7.1** (the last stable version, the one you have on GitHub) is tested here, by you,
-before it becomes **v3.0**. That is ClipKaro **v2.8 to v2.15** and PostKaro **0.9.0 to 0.10.1**.
+before it becomes **v3.0**. That is ClipKaro **v2.8 to v2.16** and PostKaro **0.9.0 to 0.10.1**.
 
 How it goes (decided 2026-11-23):
 1. You test with your own videos, using this guide.
@@ -210,6 +210,19 @@ the ad money goes to the studio); you can switch any piece off in PostKaro's Stu
 videos. Compilations longer than 1:30 always get one.
 - [x] ✅ *Claude's test: frames of the wide copy checked.* Say "landscape copy" for a clip: `edited/NN-title-landscape.mp4` has the same moment and sound, captions low
   in the middle, credit and logo in their corners. PostKaro still posts the standing clip.
+
+### Several brands (v2.16, ask)
+**What it is.** A folder per brand inside `brand`, each with its own logo, outro and credit text. "Brand:
+mychannel" in your message puts that brand on the clips. Way back: name no brand.
+- [x] ✅ *Claude's test: a small test clip made five ways with the real brand folder, frames checked.* No
+  brand: nothing added. "with credit": "© Channel name". A brand: its logo and its credit text. A brand
+  with no logo yet: the edit stops with the folder to put it in, and nothing is made. The same brand with
+  "no logo": its credit only.
+- [ ] 🧪 Clip one real video with "Brand: <one of yours>" at the end of your message. Every clip has that
+  brand's logo and credit, and no other brand's.
+- [ ] 🧪 Fix one of those clips in PostKaro's Studio: the fixed clip still has the same logo and credit.
+- [ ] 🧪 Say "no logo" for one clip, then fix that clip in the Studio: the logo stays off.
+- [ ] 🧪 A live test stream with `"live_brand"` set: the live clips carry that brand.
 
 ### Export to DaVinci Resolve (v2.8, ask)
 **What it is.** To finish a clip by hand in the free DaVinci Resolve: a timeline with the clip in its pieces, its

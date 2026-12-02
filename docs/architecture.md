@@ -145,7 +145,8 @@ clipper/                     the toolbox (Python)
     brand.py      caption accent colour (override or picked from the video)
     plan.py       the edit plan: camera zooms, caption groups, sound cues
     edit.py       renders the plan (python or Remotion engine) and mixes the audio
-    brandkit.py   your logo and outro (the brand/ folder) and the "© Channel" credit to the source
+    brandkit.py   your logo and outro (the brand/ folder, a folder per brand inside it) and the "© Channel"
+                  credit to the source; `run.py brands`
     private.py    gameplay and streams: an email address or phone number said out loud (pieces said one right
                   after another, never everyday talk): hidden from the readers, cut out of clips
     watch.py      gameplay and streams: frame sheets for the readers, close-ups (zoom.py), events into clips (events.py)
@@ -1372,6 +1373,23 @@ picture. Outros over 5 s get a warning, over 10 s are left out. The credit only 
 `source_credit`, `logo`, `outro`, `logo_corner` (bottom-right) and `credit_corner` (bottom-left), each one of
 the four corners (in the same corner the credit sits next to the logo); `edit --no-credit / --no-logo /
 --no-outro / --logo-corner / --credit-corner`.
+
+**Several brands (v2.16).** Each folder inside `brand/` is a brand: `logo.*`, `outro.*` and `credit.txt`
+(its first line with words). Names are compared by their letters and digits only (`brand_key`).
+`edit --brand NAME` calls `brandkit.resolve(brand=...)`, which looks only in that brand's folder:
+`check_brand` raises `BrandError` when there is no such brand, or the logo is wanted and the brand has
+none or one that can't be read. Nothing falls back to another brand or to the files right in `brand/`.
+`edit` gives every clip its kit (`add_kits`) before the first clip is rendered, so the error stops the
+run with nothing made. A brand's credit text is shown as it is, also for `kind: local`; with nobody
+saying "no credit" or "with credit" (`credit_on=None`) a brand's own credit shows and the source credit
+follows `source_credit`. What a run says is saved in `output/<project>/kit.json`: a run on the whole
+video sets the video's `brand`, `credit`, `logo`, `outro`; a run with `--clips` sets them for those
+clips only (`"clips": {"3": {"logo": false}}`). The next edit reads, in order: this run's options, the
+clip's own, the video's, the settings. That is how a clip rendered again by the review Studio keeps its
+brand and its "no logo". Live clipping: `live start` checks the setting `live_brand` before it watches
+(`live.live_brand`) and writes it into each piece's `kit.json` after `fetch`. `run.py brands [name]`
+lists or checks (`brandkit.main`). Private settings: `common.settings()` reads `settings.json`, then
+`settings.local.json` (ignored by git; `CLIPKARO_LOCAL_SETTINGS` names another file, or `off`: the tests).
 
 ### 5.13 Posting: the hand-off to PostKaro (`post.py`)
 PostKaro is a separate app (its own repo) that posts clips to YouTube Shorts, Instagram Reels and a
