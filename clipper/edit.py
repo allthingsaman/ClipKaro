@@ -559,7 +559,8 @@ def add_kits(jobs, a, cfg, project, pdir, work):
                 source_credit=cfg.get('source_credit', True),
                 logo_corner=a.logo_corner or cfg.get('logo_corner', brandkit.LOGO_CORNER),
                 credit_corner=a.credit_corner or cfg.get('credit_corner', brandkit.CREDIT_CORNER),
-                logo_background=cfg.get('logo_background', 'remove'))
+                logo_background=cfg.get('logo_background', 'remove'),
+                logo_shape=cfg.get('logo_shape', 'circle'))
             kits[key] = {'kit': kit, 'notes': notes, 'ids': []}
         kits[key]['ids'].append(job['id'])
         job['kit'] = kits[key]['kit']

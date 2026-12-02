@@ -8,6 +8,11 @@ logo.png     Your logo. It goes right in the bottom-right corner (no gap), small
              - A PNG with a see-through background looks best (JPG and WebP work too). A logo on a
                plain square (black, white, one colour) gets that background removed by itself, so
                only the logo shows; "logo_background": "keep" in settings.json leaves it as it is.
+             - A logo that is a picture with its own background (a square channel picture, a photo:
+               its background reaches all four corners) is made ROUND, a wide one a pill. A logo with a
+               shape of its own (a see-through PNG, or one on a plain square that ClipKaro removes)
+               keeps its shape. The file type doesn't matter. "logo_shape": "square" in settings.json
+               leaves every logo as it is.
              - Any size: ClipKaro makes it about 120 px tall (up to 220 px wide for a wide logo).
 
 outro.mp4    Your outro: a short video added after the end of every clip.

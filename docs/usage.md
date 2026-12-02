@@ -171,6 +171,9 @@ Put two files in the `brand` folder inside ClipKaro (it has a short note on what
 - **`logo.png`**: your logo, right in the bottom-right corner of every clip (no gap),
   small and 70 % visible (like the credit: a formality, not something to read). A PNG with a see-through background looks best; JPG works too.
   A logo on a plain square (black, white or one colour) gets that background removed by itself.
+  A logo that is a picture with its own background (a square channel picture, a photo) is made **round**
+  (a wide one: a pill), so no square sits in the corner. A logo with a shape of its own (a see-through
+  PNG, or one whose plain background was removed) keeps its shape. `"logo_shape": "square"`: as it is.
 - **`outro.mp4`**: your own outro, added after every clip. Make it **standing (9:16)** and **3-5
   seconds** long. Longer than 5 s: ClipKaro warns you; longer than 10 s: it is left out, so an outro is
   never longer than the clip. Its sound is evened out to the clip's volume.
@@ -455,6 +458,7 @@ Claude to change them.
   "logo_corner": "bottom-right",
   "credit_corner": "bottom-left",
   "logo_background": "remove",
+  "logo_shape": "circle",
   "live_brand": null,
   "live_folder": "<your OBS recording folder>",
   "twitch_channel": "<your Twitch channel>",
@@ -513,6 +517,7 @@ over `settings.json`, and it is never committed to GitHub, so a channel name sta
 | `logo_corner` | `bottom-right` | where your logo goes, right in the corner: `top-left`, `top-right`, `bottom-left`, `bottom-right` |
 | `credit_corner` | `bottom-left` | where the "© Channel name" credit goes: the same four corners |
 | `logo_background` | `remove` | a plain background around your logo (a black or white square) is made see-through, so only the logo shows; `keep`: the logo exactly as it is |
+| `logo_shape` | `circle` | a logo that is a picture with its own background (it reaches all four corners) is made round, a wide one a pill; a logo with see-through corners keeps its shape; `square`: every logo as it is, as before v2.17 |
 | `encoder` | `auto` | `auto` (the NVIDIA card's video encoder when it works: 3x faster, same picture, files about 1.3x bigger), `nvenc`, `x264` (the processor, as before) |
 | `render_workers` | `auto` | clips edited at the same time: `auto` (2 with 4+ processor cores and 4+ GB of free memory, else 1), or a number |
 | `cookies_file` | `null` | a cookies file with your YouTube login, for when YouTube asks "confirm you're not a bot" (used only then). Without it, `cookies.txt` (or the extension's `www.youtube.com_cookies.txt`) in the ClipKaro folder is found by itself. How to make one: [troubleshooting.md](troubleshooting.md#youtube-asks-you-to-sign-in) |

@@ -1517,12 +1517,14 @@ class BrandKit(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / 'logo.png'
             cv2.imwrite(str(f), img)
-            use, note, size = brandkit.clean_logo(f, d)
+            use, note, size, shape = brandkit.clean_logo(f, d)
             self.assertNotEqual(use, f)
             self.assertIn('black background', note)
             self.assertEqual(cv2.imread(str(use), cv2.IMREAD_UNCHANGED).shape[2], 4)
             self.assertLess(size[0], 200)                         # the empty margin trimmed: right in the corner
-            self.assertEqual(brandkit.clean_logo(f, d, keep=True), (f, None, (200, 200)))   # "keep"
+            self.assertEqual(shape, 'own')                        # a shape of its own now: never made round (v2.17)
+            self.assertEqual(brandkit.clean_logo(f, d, keep=True, shape='square'),
+                             (f, None, (200, 200), 'as-is'))      # "keep" (and square): the file as it is
 
     def test_way_back(self):
         from clipper import edit
@@ -1531,8 +1533,92 @@ class BrandKit(unittest.TestCase):
         self.assertEqual((DEFAULT_SETTINGS['logo_corner'], DEFAULT_SETTINGS['credit_corner']),
                          ('bottom-right', 'bottom-left'))
         self.assertEqual(DEFAULT_SETTINGS['logo_background'], 'remove')
+        self.assertEqual(DEFAULT_SETTINGS['logo_shape'], 'circle')
         # no logo, no outro: the encoder gets exactly the picture arguments it got before v2.4
         self.assertEqual(edit.finish_args({'fps': 30}, 'null'), ([], ['-vf', 'null', '-map', '0:v']))
+
+
+class RoundLogo(unittest.TestCase):
+    """v2.17: a logo that is a picture with its own background (it reaches all four corners) is made round; a
+    logo with a shape of its own (see-through corners, or a plain background ClipKaro removes) stays as it is.
+    The file type doesn't decide: a PNG can have a full background, a JPG can be a logo on plain black."""
+
+    def picture(self, d, name, img):
+        import cv2
+        f = Path(d) / name
+        cv2.imwrite(str(f), img)
+        return f
+
+    def test_a_picture_with_a_background_becomes_a_circle(self):
+        import cv2
+        import numpy as np
+        from clipper import brandkit
+        busy = np.random.default_rng(2).integers(0, 255, (200, 200, 3), dtype=np.uint8)   # no plain border
+        with tempfile.TemporaryDirectory() as d:
+            for name in ('logo.png', 'logo.jpg'):                                   # PNG or JPG: the same
+                use, note, size, shape = brandkit.clean_logo(self.picture(d, name, busy), d)
+                self.assertEqual((shape, size, note), ('circle', (200, 200), None))
+                a = cv2.imread(str(use), cv2.IMREAD_UNCHANGED)[:, :, 3]
+                self.assertEqual(a[100, 100], 255)                                  # the middle: solid
+                self.assertEqual((a[2, 2], a[2, 197], a[197, 2], a[197, 197]), (0, 0, 0, 0))   # corners: gone
+                self.assertEqual(a[100, 1], 255)                                    # the circle touches the edge
+            ring = brandkit.round_off(np.dstack([busy, np.full((200, 200), 255, np.uint8)]))[:, :, 3]
+            self.assertTrue(((ring > 0) & (ring < 255)).any())                     # anti-aliased, not jagged
+            opaque_png = np.dstack([busy, np.full((200, 200), 255, np.uint8)])      # a PNG with alpha, all solid
+            self.assertEqual(brandkit.clean_logo(self.picture(d, 'solid.png', opaque_png), d)[3], 'circle')
+
+    def test_a_wide_picture_becomes_a_pill(self):
+        import cv2
+        import numpy as np
+        from clipper import brandkit
+        wide = np.random.default_rng(3).integers(0, 255, (100, 300, 3), dtype=np.uint8)
+        with tempfile.TemporaryDirectory() as d:
+            use, _, size, shape = brandkit.clean_logo(self.picture(d, 'logo.png', wide), d)
+            self.assertEqual((shape, size), ('circle', (300, 100)))
+            a = cv2.imread(str(use), cv2.IMREAD_UNCHANGED)[:, :, 3]
+            self.assertEqual((a[1, 1], a[98, 298]), (0, 0))                         # round ends
+            self.assertEqual((a[1, 150], a[98, 150], a[50, 1]), (255, 255, 255))    # nothing else lost
+
+    def test_a_logo_with_its_own_shape_stays(self):
+        import cv2
+        import numpy as np
+        from clipper import brandkit
+        with tempfile.TemporaryDirectory() as d:
+            badge = np.zeros((200, 200, 4), np.uint8)                                # a see-through PNG badge
+            cv2.rectangle(badge, (20, 30), (180, 170), (40, 90, 200, 255), -1)
+            use, _, size, shape = brandkit.clean_logo(self.picture(d, 'badge.png', badge), d)
+            self.assertEqual(shape, 'own')                                          # trimmed, not rounded:
+            a = cv2.imread(str(use), cv2.IMREAD_UNCHANGED)[:, :, 3]
+            self.assertEqual(a[0, 0], 255)                                          # its square corner stays
+            dot = np.zeros((200, 200, 4), np.uint8)
+            cv2.circle(dot, (100, 100), 100, (0, 200, 0, 255), -1)                  # round already, filling its box
+            self.assertEqual(brandkit.clean_logo(self.picture(d, 'dot.png', dot), d)[3], 'as-is')
+            black = np.zeros((200, 200, 3), np.uint8)                               # a JPG logo on plain black
+            cv2.putText(black, 'GT', (30, 130), cv2.FONT_HERSHEY_SIMPLEX, 3, (255, 120, 255), 12)
+            _, note, _, shape = brandkit.clean_logo(self.picture(d, 'gt.jpg', black), d)
+            self.assertIn('background', note)
+            self.assertEqual(shape, 'own')                                          # its black removed, not cut round
+
+    def test_square_is_the_way_back(self):
+        import numpy as np
+        from clipper import brandkit
+        busy = np.random.default_rng(4).integers(0, 255, (120, 120, 3), dtype=np.uint8)
+        with tempfile.TemporaryDirectory() as d:
+            f = self.picture(d, 'logo.png', busy)
+            self.assertEqual(brandkit.clean_logo(f, d, shape='square'), (f, None, (120, 120), 'as-is'))
+            for said in ('square', 'Square', False, 'as is'):
+                self.assertEqual(brandkit.logo_shape(said), 'square')
+            for said in ('circle', 'round', None, 'anything'):
+                self.assertEqual(brandkit.logo_shape(said), 'circle')
+            kit, _ = brandkit.resolve({'kind': 'local'}, d, where=d)                # the default: round
+            self.assertEqual(kit['logo']['shape'], 'circle')
+            self.assertIn('bottom right, round', brandkit.summary(kit))
+            kit, _ = brandkit.resolve({'kind': 'local'}, d, where=d, logo_shape='square')
+            self.assertEqual(kit['logo']['shape'], 'as-is')
+            self.assertEqual(Path(kit['logo']['file']), f.resolve())
+            self.assertNotIn('round', brandkit.summary(kit))
+            # an older square file in .work is never reused for the round one
+            self.assertIn('round', Path(brandkit.clean_logo(f, d)[0]).name)
 
 
 class Brands(unittest.TestCase):

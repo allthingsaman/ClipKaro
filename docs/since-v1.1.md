@@ -352,6 +352,12 @@ changed. Only new ones were added.
   logo for every channel. *(v2.16)*
   - Way back: name no brand. The files right in `brand` and the "© Channel name" credit work exactly as
     before; `"live_brand": null` does the same for live clips.
+- ↔ **Round logos.** A logo that is a picture with its own background (a square channel picture, a photo:
+  its background reaches all four corners) is made round in the corner, a wide one a pill. A logo with a
+  shape of its own (see-through corners, or a plain background ClipKaro removes) keeps its shape. The
+  file type doesn't decide. The owner asked for it (2026-12-02): a square in the corner didn't look good.
+  *(v2.17)*
+  - Way back: `"logo_shape": "square"` in settings.json.
 - ↔ **A video remembers how it was edited.** Its brand, and each clip's "no logo", "no credit" or
   "no outro", are saved in the project (`kit.json`) and used again the next time that clip is edited.
   Before, they came back when one clip was made again, for example after a fix in PostKaro's Studio.

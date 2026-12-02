@@ -1,7 +1,7 @@
 # Testing guide for v3.0
 
 Everything built after **v2.7.1** (the last stable version, the one you have on GitHub) is tested here, by you,
-before it becomes **v3.0**. That is ClipKaro **v2.8 to v2.16** and PostKaro **0.9.0 to 0.10.1**.
+before it becomes **v3.0**. That is ClipKaro **v2.8 to v2.17** and PostKaro **0.9.0 to 0.10.1**.
 
 How it goes (decided 2026-11-23):
 1. You test with your own videos, using this guide.
@@ -210,6 +210,13 @@ the ad money goes to the studio); you can switch any piece off in PostKaro's Stu
 videos. Compilations longer than 1:30 always get one.
 - [x] ✅ *Claude's test: frames of the wide copy checked.* Say "landscape copy" for a clip: `edited/NN-title-landscape.mp4` has the same moment and sound, captions low
   in the middle, credit and logo in their corners. PostKaro still posts the standing clip.
+
+### Round logos (v2.17, by itself)
+**What it is.** A logo that is a picture with its own background is made round in the corner; a logo with a
+shape of its own (see-through) keeps it. Way back: `"logo_shape": "square"`.
+- [x] ✅ *Claude's test: three real logos on a test clip, and two real videos' clips made again, frames
+  checked.* Two square channel pictures came out round; a badge on plain black kept its own shape.
+- [ ] 👀 Watch one finished clip on your phone: the round logo looks clean at the edge.
 
 ### Several brands (v2.16, ask)
 **What it is.** A folder per brand inside `brand`, each with its own logo, outro and credit text. "Brand:

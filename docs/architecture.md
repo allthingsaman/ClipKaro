@@ -1361,7 +1361,11 @@ right at its corner (`\an1/3/7/9`, no gap). The logo (fit into 220x120 px, 70 % 
 on 90 % of its outer 3 % border, is made see-through first: `brandkit.see_through` keys out only the
 background connected to the edge plus a soft 1.5 % fringe for glows, and takes the background colour out
 of the half see-through pixels; empty see-through margins are trimmed so the logo itself touches the
-corner; `.work/logo-ready-*.png`, `"logo_background": "keep"` skips both)
+corner; `.work/logo-ready-v2-*.png`, `"logo_background": "keep"` skips both; v2.17: a logo whose picture
+fills its box, judged on the file as given before any trimming (`fills_its_box`: all four corner patches,
+4 % of the shorter side, at least half opaque), gets its corners rounded off as far as they go
+(`round_off`: radius = half the shorter side, so a circle or a pill, anti-aliased per pixel); see-through
+corners mean a shape of its own, left alone; `"logo_shape": "square"` never rounds)
 and the outro go into the encoder's `-filter_complex`: `[0:v]ass,...[main]`, the logo overlaid, then
 `concat` with the outro (fitted to 1080x1920 over a blurred copy of itself, at the clip's frame rate),
 so neither the logo nor the credit shows on the outro and the whole clip is encoded once. The outro's

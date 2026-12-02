@@ -1,6 +1,7 @@
 """Your brand on every clip, and credit to the source (v2.4). Used by the edit step.
 
-    brand/logo.png     your logo: the bottom-right corner, right in the corner, the whole clip
+    brand/logo.png     your logo: the bottom-right corner, right in the corner, the whole clip; round when
+                       it is a picture with its own background (v2.17, settings "logo_shape")
     brand/outro.mp4    your own outro (9:16, ideally 3-5 s), added after every clip
     (C) Channel name   the bottom-left corner, on clips made from a link (never your own files);
                        "© twitch.tv/name" for a Twitch or Kick video (v2.7)
@@ -303,54 +304,105 @@ def see_through(img, colour):
     return np.dstack([fg, a * 255]).astype(np.uint8)
 
 
-def clean_logo(p, work, keep=False):
-    """(the file to use, message or None, (width, height)): the logo without a plain background and
-    without empty see-through margins, so the logo itself sits right in the corner (made once, in the
-    project's .work folder); or the file itself ("logo_background": "keep", or nothing to do)."""
+LOGO_SHAPES = ('circle', 'square')
+CORNER_PATCH = 0.04  # the corners looked at: 4 % of the logo's shorter side (at least 2 px) at each corner
+
+
+def logo_shape(value):
+    """settings "logo_shape": "circle" (the default, v2.17) or "square" (the logo as it is, as before)."""
+    v = str(value if value is not None else 'circle').strip().lower()
+    return 'square' if v in ('square', 'as-is', 'as is', 'asis', 'keep', 'none', 'off', 'false', 'no') else 'circle'
+
+
+def fills_its_box(rgba):
+    """True when the logo is a picture with its own background reaching all four corners (a square avatar,
+    a photo, a logo on a busy or coloured square), whatever its file type. False when it has a shape of
+    its own: a corner is see-through (a see-through PNG, a badge, an avatar that is round already, or a
+    logo whose plain background ClipKaro just removed). Only the first kind is made round."""
+    if rgba.ndim < 3 or rgba.shape[2] < 4:
+        return True
+    h, w = rgba.shape[:2]
+    k = max(2, int(round(min(h, w) * CORNER_PATCH)))
+    a = rgba[:, :, 3]
+    return all(a[y:y + k, x:x + k].mean() >= 128 for y in (0, h - k) for x in (0, w - k))
+
+
+def round_off(rgba):
+    """The logo with its corners rounded off as far as they go (the radius is half its shorter side): a
+    square picture becomes a circle, a wide or tall one a pill, so nothing but the corners is lost. The
+    edge is worked out per pixel, so it is smooth (anti-aliased)."""
+    import numpy as np
+    h, w = rgba.shape[:2]
+    r = min(h, w) / 2
+    xx = np.arange(w, dtype=np.float32)[None, :] + 0.5
+    yy = np.arange(h, dtype=np.float32)[:, None] + 0.5
+    dx = xx - np.clip(xx, r, w - r)                 # how far past the straight middle part, sideways ...
+    dy = yy - np.clip(yy, r, h - r)                 # ... and up or down
+    inside = np.clip(r - np.sqrt(dx * dx + dy * dy) + 0.5, 0, 1)
+    out = rgba.copy()
+    out[:, :, 3] = (out[:, :, 3].astype(np.float32) * inside + 0.5).astype(np.uint8)
+    return out
+
+
+def clean_logo(p, work, keep=False, shape='circle'):
+    """(the file to use, message or None, (width, height), shape): the logo without a plain background and
+    without empty see-through margins, so the logo itself sits right in the corner, and round (v2.17) when
+    it is a picture whose background fills its square (fills_its_box); a logo with a shape of its own keeps
+    it ('own'). Made once, in the project's .work folder. The file itself ('as-is') when nothing changes.
+    "logo_background": "keep" uses the file as it is (no background removed, no margins trimmed), and
+    "logo_shape": "square" never rounds it."""
     import cv2
     import numpy as np
     img = imread(p, cv2.IMREAD_UNCHANGED)
     size = (img.shape[1], img.shape[0])
-    if keep or work is None:
-        return p, None, size
-    colour = plain_background(img)
+    if work is None:
+        return p, None, size, 'as-is'
+    if img.ndim == 2:
+        img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
+    colour = None if keep else plain_background(img)
     note = None
     if colour is not None:
         rgba = see_through(img, colour)
         name = {(0, 0, 0): 'black', (255, 255, 255): 'white'}.get(
             tuple(round(c / 255) * 255 for c in colour), 'plain')
         note = f'-> your logo has a {name} background: made see-through (settings.json "logo_background": "keep" leaves it)'
-    elif img.ndim == 3 and img.shape[2] == 4:
+    elif img.shape[2] == 4:
         rgba = img
     else:
-        return p, None, size
-    ys, xs = np.nonzero(rgba[:, :, 3] > 8)
-    if not len(xs):
-        return p, None, size
-    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
-    if colour is None and (x1 - x0, y1 - y0) == size:
-        return p, None, size                       # see-through already, no empty margin: as it is
+        rgba = cv2.cvtColor(img, cv2.COLOR_BGR2BGRA)
+    # decided on the whole picture as given, before any trimming: see-through corners mean a shape of its own
+    rounded = logo_shape(shape) == 'circle' and fills_its_box(rgba)
+    x0, y0, x1, y1 = 0, 0, size[0], size[1]
+    if not keep:                                    # empty see-through margins trimmed
+        ys, xs = np.nonzero(rgba[:, :, 3] > 8)
+        if not len(xs):
+            return p, None, size, 'as-is'
+        x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    rgba = rgba[y0:y1, x0:x1]
+    if colour is None and not rounded and (x1 - x0, y1 - y0) == size:
+        return p, None, size, 'as-is'               # nothing to do: the file as it is
     st = p.stat()
-    out = Path(work) / f'logo-ready-{int(st.st_mtime)}-{st.st_size}.png'
+    tag = ('keep-' if keep else '') + ('round' if rounded else 'cut')
+    out = Path(work) / f'logo-ready-v2-{tag}-{int(st.st_mtime)}-{st.st_size}.png'
     if not out.exists():
         tmp = out.with_name(out.stem + f'.{os.getpid()}.part.png')
-        imwrite(tmp, rgba[y0:y1, x0:x1])
+        imwrite(tmp, round_off(rgba) if rounded else rgba)
         os.replace(tmp, out)
-    return out, note, (int(x1 - x0), int(y1 - y0))
+    return out, note, (int(x1 - x0), int(y1 - y0)), ('circle' if rounded else 'own')
 
 
-def logo(on=True, where=None, place=LOGO_CORNER, work=None, keep_background=False):
-    """({file, w, h, x, y, alpha, corner} or None, messages)."""
+def logo(on=True, where=None, place=LOGO_CORNER, work=None, keep_background=False, shape='circle'):
+    """({file, w, h, x, y, alpha, corner, shape} or None, messages)."""
     p = find('logo', IMAGE_EXT, where)
     if not on or not p:
         return None, []
     import cv2
     if imread(p, cv2.IMREAD_UNCHANGED) is None:
         return None, [f'! {p.name}: not a picture ClipKaro can read (use PNG or JPG): left out']
-    use, note, (w, h) = clean_logo(p, work, keep_background)
+    use, note, (w, h), form = clean_logo(p, work, keep_background, shape)
     lw, lh, x, y = logo_box(w, h, place)
     return ({'file': str(Path(use).resolve()), 'name': p.name, 'w': lw, 'h': lh, 'x': x, 'y': y, 'alpha': OPACITY,
-             'corner': place},
+             'corner': place, 'shape': form},
             [note] if note else [])
 
 
@@ -421,7 +473,7 @@ def outro_audio(p, duration, work):
 
 def resolve(project, work, credit_on=True, logo_on=True, outro_on=True, where=None,
             logo_corner=LOGO_CORNER, credit_corner=CREDIT_CORNER, logo_background='remove',
-            brand=None, source_credit=True):
+            brand=None, source_credit=True, logo_shape='circle'):
     """Everything the edit adds: ({credit, logo, outro}, messages). The corners come from
     settings.json ("logo_corner", "credit_corner"); a wrong one falls back to the default, with a note.
 
@@ -429,7 +481,8 @@ def resolve(project, work, credit_on=True, logo_on=True, outro_on=True, where=No
     one, and its credit text in place of "(C) Channel". BrandError when there is no such brand, or the logo
     is wanted and the brand has none: nothing is taken from another brand or from the files right in the
     brand folder. credit_on None means nobody said "no credit" or "with credit": a brand's own credit
-    shows, and the source credit follows `source_credit` (the setting)."""
+    shows, and the source credit follows `source_credit` (the setting). logo_shape (v2.17): "circle" makes a
+    logo whose picture fills its square round (clean_logo); "square" leaves every logo as it is."""
     lc, n1 = corner(logo_corner, LOGO_CORNER)
     cc, n2 = corner(credit_corner, CREDIT_CORNER)
     info = check_brand(brand, logo_on, where) if brand else None
@@ -437,7 +490,7 @@ def resolve(project, work, credit_on=True, logo_on=True, outro_on=True, where=No
     own = info['credit'] if info else None
     if credit_on is None:
         credit_on = True if own else bool(source_credit)
-    lg, m1 = logo(logo_on, here, lc, work, str(logo_background).lower() == 'keep')
+    lg, m1 = logo(logo_on, here, lc, work, str(logo_background).lower() == 'keep', logo_shape)
     ou, m2 = outro(work, outro_on, here)
     cr = share_corner(credit(project, credit_on, cc, own), lg)
     kit = {'credit': cr, 'logo': lg, 'outro': ou}
@@ -450,8 +503,9 @@ def summary(kit):
     """One line for the edit's output, or ''."""
     parts = []
     if kit.get('logo'):
+        round_ = ', round' if kit['logo'].get('shape') == 'circle' else ''
         parts.append(f"logo {kit['logo'].get('name') or Path(kit['logo']['file']).name} "
-                     f"({kit['logo']['corner'].replace('-', ' ')})")
+                     f"({kit['logo']['corner'].replace('-', ' ')}{round_})")
     if kit.get('outro'):
         parts.append(f"outro {Path(kit['outro']['file']).name} ({kit['outro']['duration']:.1f} s, after every clip)")
     if kit.get('credit'):

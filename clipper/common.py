@@ -95,6 +95,10 @@ DEFAULT_SETTINGS = {
     'credit_corner': 'bottom-left',# where the credit goes: the same four (right in the corner, no gap)
     'logo_background': 'remove',   # remove: a plain background around the logo (a black or white square) is
                                    # made see-through by itself; keep: the logo exactly as it is
+    'logo_shape': 'circle',        # circle: a logo that is a picture with its own background (it reaches all four
+                                   # corners: a square avatar, a photo) is made round, a wide one a pill (v2.17);
+                                   # a logo with a shape of its own (see-through corners) stays as it is;
+                                   # square: every logo as it is, as before
     'live_brand': None,            # live clipping: the brand (a folder in brand/) whose logo, outro and credit go
                                    # on live clips (v2.16); None: the files right in brand/, as before
     'live_folder': None,           # live clipping: the folder OBS records into (pieces of 10 minutes);

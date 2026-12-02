@@ -1,5 +1,13 @@
 # What's new
 
+## v2.17 (round logos, December 2026)
+
+- **No more square in the corner.** A logo that is a picture with its own background, such as a channel
+  picture, is now made round (a wide one gets round ends). A logo with a shape of its own, such as a
+  see-through PNG or one on plain black that ClipKaro removes, keeps its shape. ClipKaro looks at the
+  picture, not the file type. The wide (16:9) copies get the same logo. `"logo_shape": "square"` keeps
+  every logo as it is.
+
 ## v2.16 (several brands, December 2026)
 
 - **A brand per channel.** If you post on more than one channel, give each its own folder inside `brand`

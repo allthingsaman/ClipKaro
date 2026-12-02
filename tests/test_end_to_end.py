@@ -90,7 +90,8 @@ class EndToEnd(unittest.TestCase):
             # and the quality check still finds nothing to fix
             kit = Path(d) / 'brand'
             kit.mkdir()
-            subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=blue:s=200x200', '-frames:v', '1',
+            # a picture with its own busy background (a test pattern), so it is made round (v2.17)
+            subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=200x200', '-frames:v', '1',
                             str(kit / 'logo.png')], check=True)
             subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=1080x1920:r=30:d=3',
                             '-f', 'lavfi', '-i', 'sine=f=440:d=3:sample_rate=48000', '-shortest', '-c:v', 'libx264',
@@ -101,6 +102,7 @@ class EndToEnd(unittest.TestCase):
             code, out = run('edit', str(pdir), '--workers', '1', brand=kit)
             self.assertEqual(code, 0, out)
             self.assertIn('credit "© Test Channel"', out)
+            self.assertIn('bottom right, round', out)            # v2.17: a picture logo is made round
             dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of',
                                         'csv=p=0', str(edited[0])], capture_output=True, text=True).stdout)
             self.assertAlmostEqual(dur, meta['duration'] + 3.0, delta=0.25)
