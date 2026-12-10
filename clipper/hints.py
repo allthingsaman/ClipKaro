@@ -43,7 +43,7 @@ SR = 16000
 RAISED_ST, RAISED_DB = 4.0, 6.0      # "voice raised": at least this much higher (semitones) and louder (dB)
 SHOUT_ST, SHOUT_DB = 8.0, 10.0       # "shouting"
 MAX_ST = 14.0                        # more than this over normal is a pitch-tracker slip, not a voice
-# Measured on the test videos (Nov 2026): podcast sound is compressed (Khan Sir's loudest 1 % of lines are
+# Measured on the test videos (Nov 2026): podcast sound is compressed (one guest's loudest 1 % of lines are
 # only 1.6 dB over his normal), and lines that are only higher are mostly questions; so both higher AND
 # louder are needed, and a podcast rarely gets this hint, which is right: a hint must be sure.
 BASE_WINDOW = 300.0                  # the speaker's normal: their lines within +-150 s ...

@@ -198,7 +198,7 @@ def face_activity(cap, t0, t1, subjects, step=0.25, gap=3):
 
 SIGNALS_V = 3            # raise when voices / laughter / face_activity change: cached signals are redone
                          # (3: three-person shots measured apart, v2.13)
-SAME_VOICE = 0.55       # voice prints at least this similar are the same person (Raj vs Khan Sir: <= 0.38)
+SAME_VOICE = 0.55       # voice prints at least this similar are the same person (a host vs his guest: <= 0.38)
 SOFT_VOICE = 0.35        # a voice disturbed by laughter or talking-over still resembles its owner this much ...
 SOFT_MARGIN = 0.2        # ... and clearly more than anyone else: treat it as that person (prints unchanged)
 NEW_PERSON = 5.0         # a voice that matches nobody becomes a new person only with this many seconds

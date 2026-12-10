@@ -525,8 +525,8 @@ Hinglish, re-listening, break screens, cut, edit) is the same.
   pass. About v1.1's Claude usage; the long-video parts mean the middle isn't skimmed as in v1.1.
 
 ### 5.4a Long videos: reading in parts, and the topic map (`parts.py`, `topics.py`)
-A 2-hour transcript can't be read well in one go: the AI's file reader stops at 256 KB (Khan Sir's
-transcript is 272 KB), and very long inputs get skimmed, especially in the middle.
+A 2-hour transcript can't be read well in one go: the AI's file reader stops at 256 KB (a 2-hour
+Hindi podcast's transcript is 272 KB), and very long inputs get skimmed, especially in the middle.
 
 1. **`run.py parts`** splits the transcript into parts when it's bigger than about 20,000 tokens
    (about 28 minutes of Hinglish). Each part has its own **stretch** of about 21 minutes plus 2
@@ -587,7 +587,7 @@ itself, right after transcribing:
   words make one.
 - **Markers** for the critic: `[laughter ~2 s]`, `[applause]`, `[both talk at once]`.
 
-Cost: about 25 s for 2 hours (measured: 23 s and under 500 MB for the Khan Sir podcast; 36 s for 3
+Cost: about 25 s for 2 hours (measured: 23 s and under 500 MB for a 2-hour Hindi podcast; 36 s for 3
 hours). Evidence: in recorded meetings, laughter was the strongest single cue for lively stretches,
 then the words, then who talks when, then loudness and pitch (Makhervaks et al., ICASSP 2020). So
 the words stay the main judge, and no cue ever lowers a clip.
@@ -609,7 +609,7 @@ minutes, `hints.rare`). `"hints": false` gives the plain v1.1 lines. Research (N
   the same voice's lines within 2.5 minutes. "voice raised" needs +4 semitones **and** +6 dB, "shouting"
   +8 and +10 (a shout is about +9-16 semitones and +18 dB: Raitio et al. 2013). Only for a known voice,
   mostly clear words, and in gameplay only the streamer; more than +14 semitones is a pitch-tracker slip.
-  Podcast sound is compressed (Khan Sir's loudest 1 % of lines are only 1.6 dB over his normal) and
+  Podcast sound is compressed (one guest's loudest 1 % of lines are only 1.6 dB over his normal) and
   lines that are only higher are mostly questions, so podcasts rarely get this note: a hint must be sure.
   AudioSet's own "Shout" and "Yell" labels are right only about half the time, so they aren't used.
 - **Game sound bursts** (`sound.py`): YAMNet's Explosion / Boom / Artillery, Gunshot / Machine gun /
@@ -666,8 +666,8 @@ normalisation, softmax over 8 expressions) gives happiness and surprise. A STRON
 (a laugh) or surprise >= 0.85 (a shock) in at least 2 samples in a row (3 a second at cut, 1 a second for the
 whole video), with readings of one face closer than 0.8 s joined. Measured on 5 edited podcast clips (312 face
 readings): people talking reach happiness 0.5 at most, real big grins 0.98-1.0; surprise >= 0.6 caught people
-mid-word (13 % of readings, false "shocks" up to 9 s long), >= 0.8 none. On 6 minutes of the Khan Sir podcast
-(Figuring Out): the laughs found were real, but a broad smile also reached 0.9 (hence 0.95) and Khan Sir asking a
+mid-word (13 % of readings, false "shocks" up to 9 s long), >= 0.8 none. On 6 minutes of a Hindi
+podcast: the laughs found were real, but a broad smile also reached 0.9 (hence 0.95) and the guest asking a
 question read as a 0.89 "shock": so the whole-video hints use laughs only, at most 4 per 10 minutes (the
 strongest), and shocks only count at cut, where the person talking is known. SILENT: no
 laugh heard then (sound.py / the clip's laughter frames) and, at cut, not the face of the person talking
@@ -756,7 +756,7 @@ not a timing fault, so forced alignment can't help. `fill_gaps` already catches 
 with speech (Silero VAD) in at least half of the time after its first 0.5 s is heard again with two
 words either side, the 25 words before as context (so case and punctuation stay). The new words replace
 the old ones only when they add real words (fillers and stammered repeats don't count), have no
-stretched word left, and lose at most one of the old, well-heard words. On the Khan Sir podcast: 149
+stretched word left, and lose at most one of the old, well-heard words. On a 2-hour Hindi podcast: 149
 suspects, 42 repaired (2.5 minutes on the GPU); on an English podcast 3 of 16 (Whisper there mostly
 skips fillers, which captions leave out anyway).
 
@@ -998,7 +998,7 @@ and does the next stage by itself:
    it like any composed clip and adds it as `<id>r` with the same thread and twin; then the critic
    scores all deep clips again (`--fresh`) and three new honesty judges read only the new packet. A
    repair is never repaired again, and a clip whose link itself was wrong is not repaired. Tested
-   on the Khan Sir podcast: the farmers clip that two judges had rejected (it opened on a line from the host's intro list and stopped before Khan Sir called his plan coaching classes for farmers) was repaired to open on the host's real question and keep that line; it scored 5.5 against 3.9 for its single stretch, and two new judges passed it, the third left a note (it ends 2 s before "but for that a big area is needed"). So the video now has one deep clip instead of none. It goes into `clips.json` as an extra clip with `"deep"` and a source line for the owner's
+   on a 2-hour Hindi podcast: the farmers clip that two judges had rejected (it opened on a line from the host's intro list and stopped before the guest called his plan coaching classes for farmers) was repaired to open on the host's real question and keep that line; it scored 5.5 against 3.9 for its single stretch, and two new judges passed it, the third left a note (it ends 2 s before "but for that a big area is needed"). So the video now has one deep clip instead of none. It goes into `clips.json` as an extra clip with `"deep"` and a source line for the owner's
    report ("From 2 moments of the full video: 0:08 · 22:53"); since 2026-11-21 the posting texts leave
    it out (`post.without_joined_note`; `"joined_note": true` keeps it), and the caption ends with the
    full video link.
@@ -1024,8 +1024,8 @@ prompt was tuned; then a held-back set of 29 misleading and 27 honest clips was 
 owner, so the rule became "two objections reject, one is a note", and the test was scored again
 with a second judge for every clip: still **29 of 29 caught** (every misleading clip drew at least
 two objections), 2 of 27 honest clips rejected and 1 kept with a note.
-On real videos: the Sam Altman interview kept 2 deep clips; on the Khan Sir podcast none passed (the
-continuous versions scored higher twice, and the judges rejected a clip that pinned Khan Sir's
+On real videos: an English interview kept 2 deep clips; on a 2-hour Hindi podcast none passed (the
+continuous versions scored higher twice, and the judges rejected a clip that pinned the guest's
 answer to a question from the host's intro). "No deep clip" is a normal answer.
 
 ### 5.5 Checking the cut points (`cut.snap_range`, `cut.boundary_warnings`)
@@ -1093,7 +1093,7 @@ A framing switch (split <-> speaker) never leaves a first or last shot under 0.6
    and so is a jump above 0.08 that is at least 4x the median score of the 12 frames on each side
    (shots shorter than 0.8 s are merged). The second rule is for dark studios: against a black
    background real cuts score only 0.1-0.2 while still frames score about 0.001, and with the fixed
-   0.30 alone a whole Sam Altman clip was one "shot" (the idea of PySceneDetect's adaptive
+   0.30 alone a whole clip of an interview in a dark studio was one "shot" (the idea of PySceneDetect's adaptive
    detector). In bright videos it finds the same cuts.
 2. **Face detection**: YuNet on 5 frames per shot (at 640 px); the largest face per frame; the
    **median** position over the frames, so a single bad detection can't move the crop. A shot
@@ -1170,7 +1170,7 @@ laughs: in most laughs both people laugh.
 person who talks most in the clip on top, right above the captions on the seam (y = 960). In a
 side-by-side picture each box stays inside its own half, so no strip of the other camera shows.
 
-**Measured** on 9 hand-labelled Khan Sir clips (224 s of two-person shots): the ideal framing 83% of
+**Measured** on 9 hand-labelled podcast clips (224 s of two-person shots): the ideal framing 83% of
 the time, an acceptable one 91%, and a single wrong face 1%. If sherpa-onnx or the models are
 missing, these shots keep the framing of 5.6.
 

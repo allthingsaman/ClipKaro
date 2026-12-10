@@ -153,7 +153,7 @@ class Captions(unittest.TestCase):
         self.assertEqual(next(e for e in got if e['char'] == 'z')['t0'], words[7]['s'])  # the second "bhai"
 
     def test_caption_part_at_a_split_keeps_the_seam(self):
-        # Khan Sir clip 10: the split starts on frame 374 (14.96 s at 25 fps) but its t0 says 14.98; the part
+        # podcast clip 10: the split starts on frame 374 (14.96 s at 25 fps) but its t0 says 14.98; the part
         # of a caption from that frame on belongs on the seam, not on the lower person's head
         shots = [{'t0': 0.0, 't1': 14.98, 'f0': 0, 'mode': 'crop'},
                  {'t0': 14.98, 't1': 20.0, 'f0': 374, 'mode': 'split'}]
@@ -677,7 +677,7 @@ class EdgeFlash(unittest.TestCase):
         self.assertIn('stop_mode=clone', f)
 
     def test_framing_switch_never_leaves_a_sliver_at_an_edge(self):
-        # Khan Sir 14: the split screen switched to a speaker crop 0.3 s before the end
+        # podcast clip 14: the split screen switched to a speaker crop 0.3 s before the end
         shots = [{'a': 0.0, 'b': 5.0, 'mode': 'crop'}, {'a': 5.0, 'b': 9.7, 'mode': 'split'},
                  {'a': 9.7, 'b': 10.0, 'mode': 'crop'}]
         out = cut.merge_edge_slivers(shots)
@@ -742,7 +742,7 @@ class MoreClips(unittest.TestCase):
     def test_overlaps_only_on_gameplay_and_streams(self):
         from unittest import mock
         from clipper import common
-        podcast, stream = {'title': 'Figuring Out', 'video_kind': {}}, {'video_kind': {'live': True}}
+        podcast, stream = {'title': 'Mic Talks', 'video_kind': {}}, {'video_kind': {'live': True}}
         with mock.patch.object(common, 'settings', return_value={}):                  # the default: "streams"
             self.assertEqual((common.overlap_mode(podcast), common.overlap_mode(stream)), ('avoid', 'allow'))
         with mock.patch.object(common, 'settings', return_value={'overlap_clips': 'allow'}):
@@ -1393,8 +1393,8 @@ class BrandKit(unittest.TestCase):
 
     def test_credit_only_for_youtube_links(self):
         from clipper import brandkit
-        yt = {'kind': 'youtube', 'channel': 'Raj Shamani'}
-        self.assertEqual(brandkit.credit_text(yt), '© Raj Shamani')
+        yt = {'kind': 'youtube', 'channel': 'Mic Talks'}
+        self.assertEqual(brandkit.credit_text(yt), '© Mic Talks')
         self.assertIsNone(brandkit.credit_text({'kind': 'local', 'channel': None}))   # your own file
         self.assertIsNone(brandkit.credit_text(yt, on=False))                         # "source_credit": false
         self.assertIsNone(brandkit.credit_text({'kind': 'youtube', 'channel': '  '}))
@@ -1416,8 +1416,8 @@ class BrandKit(unittest.TestCase):
                          '© twitch.tv/mychannel')                                   # never twice
         self.assertEqual(brandkit.credit_text({'kind': 'youtube', 'channel': 'xqc', 'source': 'https://kick.com/xqc'}),
                          '© kick.com/xqc')
-        self.assertEqual(brandkit.credit_text({'kind': 'youtube', 'channel': 'Raj Shamani',
-                                               'source': 'https://youtu.be/abc'}), '© Raj Shamani')
+        self.assertEqual(brandkit.credit_text({'kind': 'youtube', 'channel': 'Mic Talks',
+                                               'source': 'https://youtu.be/abc'}), '© Mic Talks')
         with mock.patch.object(brandkit, 'settings', return_value={'credit_text': 'clipped from {channel}'}):
             self.assertEqual(brandkit.credit_text(tw), 'clipped from twitch.tv/mychannel')
 
@@ -1466,7 +1466,7 @@ class BrandKit(unittest.TestCase):
         from clipper import brandkit, edit
         p = plan.build(meta_for(sentence('this is the first point.', 0.0)),
                        {'accent': '#FFD60A', 'text': '#FFFFFF', 'outline': '#000000'}, V11)
-        p['credit'] = brandkit.credit({'kind': 'youtube', 'channel': 'Raj Shamani'})
+        p['credit'] = brandkit.credit({'kind': 'youtube', 'channel': 'Mic Talks'})
         with tempfile.TemporaryDirectory() as d:
             ass = Path(d) / 'x.ass'
             edit.write_ass(p, ass)
@@ -1474,7 +1474,7 @@ class BrandKit(unittest.TestCase):
         self.assertIn('Style: Credit,', text)
         self.assertIn(',&H4DFFFFFF,', text)                     # 70 % visible, like the logo
         self.assertEqual(brandkit.logo_box(400, 400)[:2], (120, 120))
-        self.assertIn('{\\an1\\pos(0,1920)}© Raj Shamani', text)          # right in the corner
+        self.assertIn('{\\an1\\pos(0,1920)}© Mic Talks', text)          # right in the corner
 
     def test_corners_from_settings(self):
         from clipper import brandkit
@@ -2255,7 +2255,7 @@ class FacecamFinder(unittest.TestCase):
         with mock.patch.object(facecam, '_sample', return_value=frames), \
                 mock.patch.object(facecam, '_faces_px', side_effect=faces):
             self.assertIsNotNone(facecam.detect('v.mp4', 600, 640, 360, framed=True))  # gameplay / a stream: yes
-        self.assertEqual(kind.stream_hint({'title': 'Figuring Out with Khan Sir', 'source': 'https://youtu.be/x'}), [])
+        self.assertEqual(kind.stream_hint({'title': 'Mic Talks with Guru Ji', 'source': 'https://youtu.be/x'}), [])
         self.assertTrue(kind.stream_hint({'title': 'GTA 6 day one', 'source': 'https://youtu.be/x'}))
         self.assertTrue(kind.stream_hint({'title': 'Chill evening', 'source': 'https://www.twitch.tv/videos/1'}))
         self.assertTrue(kind.stream_hint({'title': 'x', 'categories': ['Gaming']}))
@@ -2365,7 +2365,7 @@ class FrameSheets(unittest.TestCase):
 
     def test_only_for_gameplay_and_streams(self):
         from clipper import watch
-        self.assertFalse(watch.wanted({'title': 'Figuring Out with Khan Sir', 'video_kind': {}}, {})[0])
+        self.assertFalse(watch.wanted({'title': 'Mic Talks with Guru Ji', 'video_kind': {}}, {})[0])
         self.assertTrue(watch.wanted({'title': 'x', 'video_kind': {'live': True}}, {})[0])
         self.assertTrue(watch.wanted({'title': 'GTA 6 day one gameplay', 'video_kind': {}}, {})[0])
         self.assertFalse(watch.wanted({'video_kind': {'live': True}}, {'watch_gameplay': False})[0])   # way back
@@ -3205,7 +3205,7 @@ class NormalVideosUntouched(unittest.TestCase):
     """v2.7 release check: everything new for gameplay and streams stays off for a normal video (a podcast, a talk),
     so it does no extra work there and nothing v2.6 did changes for it (the owner's rule: only upgrades)."""
 
-    PODCAST = {'title': 'Figuring Out with Khan Sir | Episode 12', 'source': 'https://youtu.be/abc',
+    PODCAST = {'title': 'Mic Talks with Guru Ji | Episode 12', 'source': 'https://youtu.be/abc',
                'categories': ['People & Blogs'], 'live_status': 'not_live', 'language': 'hinglish',
                'video_kind': {'live': False, 'gaming': False, 'facecam': False}}
 

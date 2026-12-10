@@ -22,7 +22,7 @@ house rules:
 | Cheaper helper models (item 3b) | **On hold:** the owner does the blind pairs later |
 | Your mic on its own track (item 13b) | **Works only for your own OBS recordings.** Twitch and YouTube mix every sound track into one before they show the stream, so their downloads can't separate the mic (the owner checked on Windows). Close it, and say so in the docs |
 | TikTok and LinkedIn in PostKaro | **Removed** from the plan (the owner's choice) |
-| On hold, unchanged | Opus Clip side-by-side test, background music, posting to X, YouTube's captions as a second opinion |
+| On hold, unchanged | A side-by-side test with an online clipper, background music, posting to X, YouTube's captions as a second opinion |
 | PostKaro | 0.8.0 (pick when "Spread over" starts) is built; the owner pushes it. The "Reject" feature is designed, waiting for his look |
 | How v3.0 is released (owner, 23 Nov) | **Step by step:** v2.8, v2.9, v2.10 … each with a few items, then everything bundled as v3.0 |
 
@@ -143,7 +143,7 @@ house rules:
 - **Status (v2.15, 23 November):** built as `follow.py` for one person per shot: faces first, YOLOX-Nano bodies
   (Apache 2.0) when the face is unseen, a camera with a dead zone, eased pans and a top speed, rendered as a
   moving FFmpeg crop. A full tracker (ByteTrack / BoT-SORT) was not needed for one person (nearest-to-last with a
-  jump limit, as practitioners advise); moving two-person shots and objects are later. Tested on a Khan Sir map
+  jump limit, as practitioners advise); moving two-person shots and objects are later. Tested on a teacher's map
   class (a still camera, the teacher walking and pointing at the board).
 
 ### E. Three or more people
@@ -156,7 +156,7 @@ house rules:
 - **Status (v2.13, 23 November):** built for three people in one wide shot (group detection, who talks from mouth
   movement per voice within the clip, a crop on the talker or a three-panel stack). Light-ASD was not needed for
   this first version; remote-guest grids were not in the test video (the show cut to each speaker full screen,
-  which ClipKaro already handles). Tested on a Hinglish panel podcast (MensXP).
+  which ClipKaro already handles). Tested on a Hinglish panel podcast.
 
 ### F. "Boast, then fail" clips (gameplay)
 - **What:** a friend promises "we'll do this mission like a boss", and minutes later the game says FAILED.
@@ -209,7 +209,7 @@ house rules:
 - **To settle:** nothing big; the strength threshold is tuned on one of your podcasts.
 - **Status (v2.12, 23 November):** built (`reactions.py`): EmotiEffLib / HSEmotion `enet_b0_8_best_vgaf` (Apache 2.0)
   on YuNet faces; strong = 0.95 for laughs, 0.85 for shocks (measured on 5 edited podcast clips and 6 minutes of
-  the Khan Sir podcast: talking faces stay under 0.5, broad smiles reach 0.9, a question read as shock). Hints at
+  a Hindi podcast: talking faces stay under 0.5, broad smiles reach 0.9, a question read as shock). Hints at
   fetch for talk videos (laughs, strongest 4 per 10 minutes, ~4 min per hour); split screens at cut.
 
 ### J. Captions for the streamer, never for game characters, also when both speak English
@@ -242,7 +242,7 @@ house rules:
 
 ### K. Open a clip in DaVinci Resolve (instead of Premiere Pro)
 - **What:** every clip can also come out as an editable timeline that DaVinci Resolve (free) opens. Kdenlive (free) opens it too.
-- **Why not CapCut:** it can't import a timeline from another program, and has no Linux version (EditKaro's research).
+- **Why not a popular phone editor:** it can't import a timeline from another program, and has no Linux version (EditKaro's research).
 - **How:** reuse EditKaro's export: OpenTimelineIO plus Final Cut Pro 7 XML, with captions as a subtitle track and markers.
 - **Decided:** on request only ("export to resolve"). Built last in v2.8; the owner can still skip it.
 - **Status (v2.8, 23 November):** built as `run.py resolve` (Final Cut Pro 7 XML + captions.srt, written directly: no extra

@@ -234,8 +234,8 @@ Write `output/<project>/clips.json`:
   platform, not one copy-paste:
   - `youtube.title`: use the 100 characters well (aim for 85–100, never over), so a stranger knows
     what it is: the hook (often the `title`, a little fuller), then `|` and who or what it's about
-    (the game, show, person or podcast: "Black Myth Wukong Hindi Gameplay", "Khan Sir on Raj
-    Shamani"), then 2–3 hashtags that match the clip, the last one `#Shorts`, e.g. "Final Boss
+    (the game, show, person or podcast: "Black Myth Wukong Hindi Gameplay", "<guest> on
+    <show>"), then 2–3 hashtags that match the clip, the last one `#Shorts`, e.g. "Final Boss
     Yahin La Diya, Mar Gaya | Black Myth Wukong Hindi Gameplay #BlackMythWukong #Shorts". No
     unrelated tags like #viral or #trending: YouTube's rules allow only hashtags about the video.
     `youtube.description`: 1–2 lines + up to 3 hashtags. Don't

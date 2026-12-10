@@ -42,7 +42,7 @@ those. Topics follow each other with no gaps: a topic ends where the next one st
   cue's line if you named the line just before or after.
 - `title`: specific, English, at most 8 words, without giving away the punchline
   ("Why China outgrew India", not "Discussion" or "Story 1").
-- `summary`: 1-2 plain sentences, at most 40 words. Say **who** claims what ("Khan Sir argues...").
+- `summary`: 1-2 plain sentences, at most 40 words. Say **who** claims what ("The guest argues...", with their name).
 - `role` (one): `story`, `explanation`, `argument`, `advice`, `debate`, `banter`, `reaction`,
   `digression`; structural: `teaser` (a cold open of lines from later), `sponsor`, `intro`, `outro`,
   `housekeeping`; or `other`.

@@ -1,12 +1,14 @@
-"""Makes the README's demo GIFs: the real video on the left (with a timeline of the whole video and
-where the clip comes from), the clip ClipKaro made on the right, playing in step.
+"""Makes the README's demo pictures: the real video on the left (with a timeline of the whole video and
+where the clip comes from), the clip ClipKaro made on the right, playing in step; and stills of finished clips.
 
-    .venv/bin/python docs/media/make_demos.py            (needs the test projects in output/)
-    .venv/bin/python docs/media/make_demos.py gameplay-friends live-clipping     (only these)
+    .venv/bin/python docs/media/make_demos.py                         (every demo; needs the projects in output/)
+    .venv/bin/python docs/media/make_demos.py hook-first two-people   (only these)
 
-The clips are real ClipKaro output from the owner's test videos; the GIFs credit each source. GIFs are
-silent, so the burned-in captions carry the words and short labels say what happens ("the host laughs
--> both on screen"). Made with ffmpeg only (drawtext, palettegen): about 2-5 MB each.
+All footage is the owner's own (his explainers, a sketch, his streams). GIFs are silent, so the burned-in
+captions carry the words and short labels say what happens. Made with ffmpeg only (drawtext, palettegen):
+about 1-6 MB each. caption-looks needs the clip rendered in each look first (output/zz-looks/<look>.mp4, with
+edit --look). The live-clipping and the two gameplay GIFs came from streams no longer on the laptop: they are
+kept as they are (live_demo made the first one).
 """
 import glob
 import json
@@ -35,7 +37,7 @@ def clip_meta(pdir, cid):
 
 
 def edited(pdir, cid):
-    return glob.glob(str(pdir / 'edited' / f'{cid:02d}-*.mp4'))[0]
+    return [f for f in sorted(glob.glob(str(pdir / 'edited' / f'{cid:02d}-*.mp4'))) if '-landscape' not in f][0]
 
 
 def pieces(meta, t0, t1):
@@ -66,13 +68,20 @@ def text(tmp, name, s, x, y, size=18, color='white', font=FONT, enable=None):
     return f"drawtext=fontfile='{esc(font)}':textfile='{esc(f)}':x={x}:y={y}:fontsize={size}:fontcolor={color}{e}"
 
 
-def make(name, pdir, cid, t0, t1, title, credit, labels=(), moments_label=True, colors=128, fps=None):
-    """labels: [(gif start, gif end, text)] shown under the timeline."""
+def make(name, pdir, cid, t0, t1, title, credit, labels=(), moments_label=True, colors=128, fps=None,
+         windows=None, marks=()):
+    """labels: [(gif start, gif end, text)] shown under the timeline. windows: several stretches of the clip
+    [(clip start, clip end)] played one after another (t0 and t1 are then ignored). marks: [(source time, text)]
+    written above the timeline in place of the clip's moments."""
     meta, project_info = clip_meta(pdir, cid), json.loads((pdir / 'project.json').read_text(encoding='utf-8'))
     src = pdir / 'source' / 'video.mp4'
     total = float(project_info.get('duration') or 1)
-    ps = pieces(meta, t0, t1)
-    dur = t1 - t0
+    wins = windows or [(t0, t1)]
+    ps, at = [], 0.0
+    for a, b in wins:
+        ps += [(s, d, at + g) for s, d, g in pieces(meta, a, b)]
+        at += b - a
+    dur = at
     FPS = fps or globals()['FPS']
     with tempfile.TemporaryDirectory() as tmp:
         inputs, chains = [], []
@@ -80,9 +89,11 @@ def make(name, pdir, cid, t0, t1, title, credit, labels=(), moments_label=True, 
             inputs += ['-ss', f'{a:.3f}', '-t', f'{d:.3f}', '-i', str(src)]
             chains.append(f'[{k}:v]fps={FPS},scale={SRC_W}:{SRC_H}:flags=lanczos,setsar=1[s{k}]')
         n = len(ps)
-        inputs += ['-ss', f'{t0:.3f}', '-t', f'{dur:.3f}', '-i', edited(pdir, cid)]
+        for j, (a, b) in enumerate(wins):
+            inputs += ['-ss', f'{a:.3f}', '-t', f'{b - a:.3f}', '-i', edited(pdir, cid)]
+            chains.append(f'[{n + j}:v]fps={FPS},scale={CLIP_W}:{CLIP_H}:flags=lanczos,setsar=1[c{j}]')
         chains.append(''.join(f'[s{k}]' for k in range(n)) + f'concat=n={n}:v=1:a=0[src]')
-        chains.append(f'[{n}:v]fps={FPS},scale={CLIP_W}:{CLIP_H}:flags=lanczos,setsar=1[clip]')
+        chains.append(''.join(f'[c{j}]' for j in range(len(wins))) + f'concat=n={len(wins)}:v=1:a=0[clip]')
         chains.append(f'color=c={BG}:s={W}x{H}:r={FPS}:d={dur:.3f}[bg]')
         draw = []
         # the timeline of the whole video, the clip's moments on it, and where the left picture is now
@@ -101,7 +112,11 @@ def make(name, pdir, cid, t0, t1, title, credit, labels=(), moments_label=True, 
         draw.append(f"drawbox=x='{SRC_X}+{SRC_W}*({pos})/{total:.3f}-1':y={BAR_Y - 5}:w=3:h=20:color=white:t=fill")
         draw.append(text(tmp, 'start', '0:00', SRC_X, BAR_Y + 16, 13, '0x8b949e', BODY))
         draw.append(text(tmp, 'end', mmss(total), f'{SRC_X + SRC_W}-tw', BAR_Y + 16, 13, '0x8b949e', BODY))
-        if moments_label:
+        for j, (a, s, side) in enumerate(marks):           # our own marks above the bar, left or right of a tick
+            x = SRC_X + int(SRC_W * a / total)
+            draw.append(f'drawbox=x={x - 1}:y={BAR_Y - 20}:w=2:h=30:color=white:t=fill')
+            draw.append(text(tmp, f'k{j}', s, f'{x - 6}-tw' if side == 'left' else x + 6, BAR_Y - 24, 15, ACCENT, BODY))
+        if moments_label and not marks:
             for j, (a, b) in enumerate(groups):            # the clip's moments, above the bar
                 x = min(max(SRC_X + int(SRC_W * a / total) - 18, SRC_X), SRC_X + SRC_W - 60)
                 draw.append(text(tmp, f'm{j}', mmss(a), x, BAR_Y - 22, 15, ACCENT, BODY))
@@ -216,52 +231,124 @@ def caption_still(name, shots, title):
     return out
 
 
+def clip_only(name, mp4, windows, title, credit, labels=(), colors=72, fps=7):
+    """A finished clip on the right with what happens written on the left: for clips from more than one video
+    (a compilation), where a single source picture would mislead. windows: [(clip start, clip end)]."""
+    dur = sum(b - a for a, b in windows)
+    with tempfile.TemporaryDirectory() as tmp:
+        inputs, chains = [], []
+        for j, (a, b) in enumerate(windows):
+            inputs += ['-ss', f'{a:.3f}', '-t', f'{b - a:.3f}', '-i', str(mp4)]
+            chains.append(f'[{j}:v]fps={fps},scale={CLIP_W}:{CLIP_H}:flags=lanczos,setsar=1[c{j}]')
+        chains.append(''.join(f'[c{j}]' for j in range(len(windows))) + f'concat=n={len(windows)}:v=1:a=0[clip]')
+        chains.append(f'color=c={BG}:s={W}x{H}:r={fps}:d={dur:.3f}[bg]')
+        draw = [text(tmp, 'title', title, SRC_X, 18, 21), text(tmp, 'credit', credit, SRC_X, 52, 13, '0x8b949e', BODY),
+                text(tmp, 'arrow', '→', f'{CLIP_X - 34}', CLIP_H // 2 - 22, 34, ACCENT)]
+        for j, (a, b, s) in enumerate(labels):            # each label stays, the one playing now in yellow
+            y = SRC_Y + 30 + 40 * j
+            draw.append(text(tmp, f'g{j}', s, SRC_X, y, 19, '0x8b949e', FONT, f'not(between(t,{a:.2f},{b:.2f}))'))
+            draw.append(text(tmp, f'l{j}', s, SRC_X, y, 19, ACCENT, FONT, f'between(t,{a:.2f},{b:.2f})'))
+        chains.append(f'[bg][clip]overlay={CLIP_X}:0,hqdn3d=2:2:6:6,' + ','.join(draw) + ',split[g1][g2]')
+        chains.append(f'[g1]palettegen=max_colors={colors}:stats_mode=diff[pal]')
+        chains.append('[g2][pal]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle')
+        out = OUT / f'{name}.gif'
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', *inputs, '-filter_complex', ';'.join(chains),
+                        '-loop', '0', str(out)], check=True)
+    print(f'{out.name}: {out.stat().st_size / 1e6:.1f} MB, {dur:.0f} s')
+    return out
+
+
+def still_row(name, frames, title, fh=444, gap=24, x0=16, y0=52):
+    """Frames side by side, each with a label under it: [(video file, time, label)]. Wide frames keep their shape."""
+    with tempfile.TemporaryDirectory() as tmp:
+        inputs, chains, draw, x = [], [], [], x0
+        for k, (mp4, t, label) in enumerate(frames):
+            inputs += ['-ss', f'{t:.2f}', '-i', str(mp4)]
+            chains.append(f'[{k}:v]trim=end_frame=1,setpts=PTS-STARTPTS,scale=-2:{fh},setsar=1[f{k}]')
+        sizes = []
+        for mp4, t, label in frames:
+            w, h = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries',
+                                   'stream=width,height', '-of', 'csv=p=0', str(mp4)],
+                                  capture_output=True, text=True).stdout.strip().split(',')[:2]
+            sizes.append(int(round(fh * int(w) / int(h) / 2)) * 2)
+        cw = x0 * 2 + sum(sizes) + gap * (len(frames) - 1)
+        chains.append(f'color=c={BG}:s={cw}x{y0 + fh + 64}:d=1[bg]')
+        cur = 'bg'
+        for k, (fw, (mp4, t, label)) in enumerate(zip(sizes, frames)):
+            chains.append(f'[{cur}][f{k}]overlay={x}:{y0}[c{k}]')
+            draw.append(text(tmp, f'lab{k}', label, x, y0 + fh + 10, 15, 'white', BODY))
+            cur, x = f'c{k}', x + fw + gap
+        draw.append(text(tmp, 'title', title, x0, 16, 20))
+        chains.append(f'[{cur}]' + ','.join(draw))
+        out = OUT / f'{name}.png'
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', *inputs, '-filter_complex', ';'.join(chains),
+                        '-frames:v', '1', str(out)], check=True)
+    print(f'{out.name}: {out.stat().st_size / 1e3:.0f} KB')
+    return out
+
+
+OWN = "Real ClipKaro output · the owner's own "
+
+
+def demos():
+    """Every demo: name -> how to make it. All footage is from the owner's own channels."""
+    zeke, skit, berserk = project('zz-hf-zeke'), project('cpJK4-2n5Ew'), project('8mVt_NlwVng')
+    looks = ROOT / 'output' / 'zz-looks'
+    return {
+        # hook first: the clip opens on its best line, said later, jumps back with a flash, and ends on it again
+        'hook-first': lambda: make(
+            'hook-first', zeke, 1, 0, 0, 'Hook first: open on the best line',
+            OWN + 'anime explainer', windows=[(0.0, 10.0), (39.4, 44.9)], moments_label=False,
+            marks=[(198.8, 'story 3:19', 'left'), (241.2, 'hook 4:01', 'right')],
+            labels=[(0, 4.7, '1. It opens on the best line, said at 4:01'),
+                    (4.7, 10.0, '2. A flash, and back to the story at 3:19'),
+                    (10.0, 15.5, '3. The story ends on that line again')], colors=64, fps=6),
+        # two people in one wide shot: both stacked, the captions on the seam
+        'two-people': lambda: make(
+            'two-people', skit, 7, 2.0, 12.0, 'Two people: both on screen when they talk',
+            OWN + 'sketch (he plays both roles)', moments_label=False,
+            labels=[(0, 10.0, 'Both stacked, the captions on the seam')], colors=64, fps=8),
+        # one story from moments minutes apart, joined in the order they were said
+        'deep-clip': lambda: make(
+            'deep-clip', berserk, 17, 0, 0, 'One story from 3 moments, minutes apart',
+            OWN + '41-minute anime explainer', windows=[(10.5, 15.7), (15.7, 21.5), (28.8, 34.5)],
+            moments_label=False, marks=[(253.0, '4:13 to 8:47', 'right')],
+            labels=[(0, 5.2, 'Moment 1, at 4:13 ...'), (5.2, 11.0, '... moment 2, at 6:30 ...'),
+                    (11.0, 16.7, '... moment 3, at 8:24')], colors=72, fps=7),
+        # a compilation from more than one stream
+        'compilation': lambda: clip_only(
+            'compilation', edited(project('zz-comptest'), 1), [(0.0, 5.5), (10.2, 15.7), (19.3, 24.8)],
+            'A compilation: every glitch, from 2 streams', OWN + 'GTA 6 streams with friends',
+            labels=[(0, 5.5, 'Glitch 1'), (5.5, 11.0, 'Glitch 2'), (11.0, 16.5, 'Glitch 3, from another stream'),
+                    (99, 99, 'Said in one line: "a compilation of'), (99, 99, 'every glitch from my last 4 streams"')]),
+        # the wide copy next to the standing clip
+        'landscape': lambda: still_row(
+            'landscape', [(edited(project('zz-landtest'), 159), 3.0, 'The standing clip (9:16)'),
+                          (glob.glob(str(project('zz-landtest') / 'edited' / '159-*-landscape.mp4'))[0], 3.0,
+                           '"landscape copy": the same clip, wide (16:9)')],
+            'One clip, two shapes', fh=400),
+        # the caption looks (made first by edit --look in the scratch project output/zz-looks)
+        'caption-looks': lambda: still_row(
+            'caption-looks', [(looks / f'{k}.mp4', t, k) for k, t in
+                              (('classic', 3.0), ('box', 3.0), ('karaoke', 3.0), ('minimal', 3.0), ('bold', 3.0),
+                               ('comic', 3.0), ('hook title', 1.0))],
+            'Six caption looks, and a hook title when you ask', fh=360, gap=14),
+        # captions off faces and out of the apps' buttons (red)
+        'captions-clear': lambda: caption_still('captions-clear', [
+            ('cpJK4-2n5Ew', 4, 2.5, 'Close-up: below the chin'),
+            ('cpJK4-2n5Ew', 7, 9.0, 'Two people: on the seam,\noff both faces'),
+            ('zz-landtest', 159, 3.0, 'Gameplay: between the\ngame and the webcam')],
+            "Captions stay off faces and out of the apps' buttons (red)"),
+    }
+
+
 def main():
+    """Makes every demo, or only the ones named. The older ones (live clipping, the two gameplay GIFs) were made
+    from streams no longer on the laptop: their GIFs stay as they are."""
     import sys
-    only = set(sys.argv[1:])
-    if only:
-        gta = project('v2933339699')
-        if 'gameplay-friends' in only:
-            # 5. gameplay with friends: the boast, the fall seen in the picture, mumbled words left without captions
-            make('gameplay-friends', gta, 159, 0.0, 10.0,
-                 'Gameplay with friends: it sees the game',
-                 "Real ClipKaro output · the owner's own GTA 6 stream with friends",
-                 labels=[(0, 3.4, '"Main technical gamer hoon" ...'),
-                         (3.4, 7.2, '... and he falls: seen in the picture'),
-                         (7.2, 10.0, 'Mumbled words: no caption, not a wrong one')],
-                 colors=56, fps=7)
-        if 'live-clipping' in only:
-            # 6. live clipping: how it works, sped up (real footage and a real clip from the same stream)
-            live_demo('live-clipping', gta, 159, 10017.5, 'Live clipping: posted while you stream',
-                      "How it works, sped up · real footage and clip from the owner's stream")
-        return
-    # 1. deep clip: two moments 27 minutes apart, joined (Sam Altman on Raj Shamani's podcast)
-    sam = project('TjPPIf-M6KE')
-    make('deep-clip', sam, 9, 18.5, 30.5,
-         'A deep clip: 2 moments, 27 minutes apart',
-         'Real ClipKaro output · source: Sam Altman on Figuring Out (Raj Shamani)',
-         labels=[(0, 6.0, 'Minute 35: two ways AI could go wrong ...'),
-                 (6.0, 12.0, '... minute 63: would he raise kids in that world?')])
-    # 2. two people: the one talking, both when the other laughs (Khan Sir on Raj Shamani's podcast)
-    khan = project('E3oG313_kps')
-    make('two-people', khan, 11, 7.0, 18.0,
-         'Two people: who talks, and both when one laughs',
-         'Real ClipKaro output · source: Khan Sir on Figuring Out (Raj Shamani)',
-         labels=[(0, 4.1, 'Khan Sir talks: the camera is on him'),
-                 (4.1, 8.7, 'The host laughs: both, stacked'),
-                 (8.7, 11.0, 'Back to the one talking')], moments_label=False, colors=64, fps=8)
-    # 3. gameplay with a webcam: the game on top, the streamer below, captions in between (the owner's stream)
-    wukong = project('PX-QnMGMUAc')
-    make('gameplay', wukong, 1, 17.0, 26.0,
-         'Gameplay with a webcam: game on top, you below',
-         "Real ClipKaro output from the owner's own Black Myth: Wukong stream",
-         labels=[(0, 9.0, 'Hinglish captions in English letters')], moments_label=False, colors=64, fps=8)
-    # 4. captions: off faces, and out of the apps' buttons and texts (red)
-    caption_still('captions-clear', [
-        ('TjPPIf-M6KE', 2, 1.2, 'Close-up: below the chin,\nnext to the mic'),
-        ('E3oG313_kps', 11, 12.3, 'Two people: on the seam,\noff both faces'),
-        ('PX-QnMGMUAc', 1, 20.0, 'Gameplay: between the\ngame and the webcam')],
-        "Captions stay off faces and out of the apps' buttons (red)")
+    every = demos()
+    for name in sys.argv[1:] or every:
+        every[name]()
 
 
 if __name__ == '__main__':

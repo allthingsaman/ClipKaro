@@ -1,8 +1,9 @@
-# ClipKaro after v2.11: what's next, in order
+# ClipKaro after v2.18: what's next, in order
 
-ClipKaro v2.11 (learning from real views, with PostKaro 0.10) is the newest version (2026-11-23), finishing phase
-2 of v3.0; phase 3 (silent reactions, three or more people, B-roll, following people) is next. The owner tests
-every new part together at the end ([test-list.md](test-list.md)). **The plan for v3.0, approved by the owner on 2026-11-23, is
+ClipKaro v2.18 (hook first, with PostKaro 0.18.1) is the newest version (2026-12-10). **Everything planned for
+v3.0 is built:** phases 1-3 (v2.8 to v2.15), several brands (v2.16), round logos (v2.17) and hook first (v2.18).
+It is on the `v3.0-dev` branch while the owner tests every new part together ([test-list.md](test-list.md)); his
+notes become the last fixes, and then it is released as v3.0. **The plan for v3.0, approved by the owner on 2026-11-23, is
 [plan-v3.0.md](plan-v3.0.md)**: three phases, released step by step (v2.8, v2.9 …) and then bundled as v3.0. This page lists what is
 still to do, in the order we plan to do it, with a rough time for each item. We close the items one
 by one. When one is done, it moves to **Done** with the date.
@@ -23,8 +24,8 @@ lost or made harder. [since-v1.1.md](since-v1.1.md) checks every change against 
   The owner reviewed every part on the test videos before it went in.
 - v2.4 (2026-11-17): your brand on every clip (your logo, your outro, "© Channel" credit to the source,
   any corner), action without talking noted in gameplay, a caption check that spells names and numbers
-  right, and a README that says which AI helper you need and how ClipKaro compares with Opus Clip inside
-  Claude.
+  right, and a README that says which AI helper you need and how ClipKaro compares with a paid clipper
+  used inside Claude.
 - v2.5 (2026-11-17): ClipKaro and PostKaro checked for Windows and Mac (item 16). Everything planned
   before the major update (v3.0) is done.
 - v2.6 (2026-11-17): live clipping for the GTA 6 launch.
@@ -41,6 +42,10 @@ lost or made harder. [since-v1.1.md](since-v1.1.md) checks every change against 
   only it again. v2.10.1: your own cuts there (cut out, add a moment, your own emoji or sound).
 - v2.11 (2026-11-23): learning from real views: PostKaro 0.10 reads every live post's numbers; `run.py learn`
   reports per channel and tunes the critic's weights.
+- v2.12 to v2.15 (2026-11-24 to 26): a listener's silent laugh seen in the picture, three people in one shot,
+  b-roll when asked, and people who walk around followed.
+- v2.16 and v2.17 (2026-12-02): a brand per channel ("Brand: mychannel"), private settings, round logos.
+- v2.18 (2026-12-10): hook first: a clip can open on its best line even when it was said later.
 
 ---
 
@@ -61,21 +66,21 @@ lost or made harder. [since-v1.1.md](since-v1.1.md) checks every change against 
 | P4 | **YouTube's own captions as a second opinion.** | **On hold, for the owner to decide** (research, 2026-11-17): a study of 8,740 hours of Indian speakers found YouTube's captions worse than even a small Whisper model, with errors in the same places (so it would mostly repeat our mistakes), no published test exists for Hinglish (guides say it garbles fast Hindi-English switching), and a wrong second opinion could lead the caption check astray. |
 
 ## Next phase
-The major update, v3.0, planned in detail in [plan-v3.0.md](plan-v3.0.md). Phase 1 is done: v2.8 quick wins and
-v2.9 "boast, then fail" clips and compilations (2026-11-23). Phase 2: v2.10 the review studio is out (a page
-inside PostKaro 0.9); v2.11 learning from real views is out too (PostKaro 0.10). Phase 3 is next. Item J's other two clues (voices in
-bursts, studio vs mic sound) wait for an English test stream.
+The major update, v3.0, planned in detail in [plan-v3.0.md](plan-v3.0.md), is built (v2.8 to v2.18). What's left:
+the owner's test of every part ([test-list.md](test-list.md)), the fixes from his notes, and the release. Item J's
+other two clues (voices in bursts, studio vs mic sound) wait for an English test stream.
 
-## Major update (v3.0), later
-Big new features for a later major version, once everything essential for clipping is done.
+## Major update (v3.0): built
+The big features planned for the major version. All of them are built; v3.0 is in testing.
 
 | # | What | Why | Rough size |
 |---|---|---|---|
 | 15 | **Review studio** (done in v2.10, PostKaro's Studio page). A page where you move a clip's start or end, fix a caption word and re-render one clip, without typing commands (maybe inside PostKaro). | The last bit of quality is a human touch, and it should be easy. | 3-5 days |
 | 14 | **Learn from real views** (done in v2.11, with PostKaro 0.10). PostKaro reads back views and watch time, compares them with the clip scores, and tunes the critic for your channels. | The scores should learn what works for *your* viewers. Needs about 50 posted clips with 2+ weeks of views. | 2-3 days |
-| | **B-roll**: short stock clips or pictures over the speaker where the words name something | Opus Clip has AI B-roll | 2-3 days |
-| | **Following people who move**, and objects | Opus Clip's ReframeAnything | 1-2 weeks |
-| | **Three or more people**: panels, picture-in-picture for remote guests | Klap and Vizard have layouts | 1 week |
+| | **B-roll** (done in v2.14, only when asked): short stock clips or pictures over the speaker where the words name something | Online clippers have AI B-roll | 2-3 days |
+| | **Following people who move** (done in v2.15, one person; objects later) | Online clippers follow people | 1-2 weeks |
+| | **Three or more people** (done in v2.13, panels; remote-guest grids later): panels, picture-in-picture for remote guests | Online clippers have layouts | 1 week |
+| | **Hook first** (done in v2.18): open a clip on its best line even when it was said later | The first seconds decide whether people stay | 1 day |
 
 ## Later, if we need it
 Smaller items. We review them when the next phase is done and decide which are worth building.
@@ -87,12 +92,12 @@ Smaller items. We review them when the next phase is done and decide which are w
 | **More pairs for the hints test** (on a podcast and a second stream) | the first test was 2 pairs, both won by the hints | your time, 20 min a video |
 | ~~Export to Premiere Pro~~ → **a DaVinci Resolve timeline instead** (free): done in v2.8 ("export to resolve") | Premiere is paid; Resolve and Kdenlive are free | 1 day |
 
-The [comparison with Opus Clip](roadmap-v2.md) explains where it is still ahead.
+The [comparison with other clippers](roadmap-v2.md) explains where it is still ahead.
 
 ## On hold
 - **TikTok and LinkedIn in PostKaro**: removed from the plan by the owner (2026-11-23).
-- **The side-by-side test against Opus Clip**: the same English and gaming videos through both, rated
-  blind. It needs an Opus Clip subscription, which the owner doesn't have right now.
+- **The side-by-side test against an online clipper**: the same English and gaming videos through both, rated
+  blind. It needs a paid subscription, which the owner doesn't have right now.
 - **Background music** from your own `music` folder: built, but it doesn't suit podcasts
   (`"music": true` turns it on).
 - **Posting to X (Twitter)**: left out by the owner for now.
@@ -135,7 +140,7 @@ The [comparison with Opus Clip](roadmap-v2.md) explains where it is still ahead.
 
 ---
 
-**Waiting on you: item 4b (and 3b, on hold). Next: v3.0, step by step ([plan-v3.0.md](plan-v3.0.md)).**
+**Waiting on you: your test of v3.0 ([test-list.md](test-list.md)), item 4b (and 3b, on hold). Then: the v3.0 release.**
 
-The comparison with Opus Clip and others, and the reasons behind many of these items, are in
+The comparison with other clippers, and the reasons behind many of these items, are in
 [roadmap-v2.md](roadmap-v2.md).

@@ -167,7 +167,7 @@ captions". To have one every time, add it to your preferences.
 | "use the facecam layout" / "don't use the facecam layout" | gameplay on top and your webcam below, or not |
 | "the webcam is in the bottom-left corner" | Claude saves the webcam's position in `settings.json` |
 | (nothing: it's automatic) | in podcasts with two people on screen, the person talking is shown; around laughs and when they talk over each other, both are shown stacked (split screen) |
-| "show both of them when Raj laughs at 2:10" / "show Khan Sir there, not Raj" | Claude changes the framing of that moment only |
+| "show both of them when the host laughs at 2:10" / "show the guest there, not the host" | Claude changes the framing of that moment only |
 | "show the whole picture when he holds up the box" | that moment shows the full landscape frame over a blurred background |
 
 ### Your logo and outro (your brand)
@@ -268,7 +268,7 @@ for example, "6 more good ideas are saved". Any time later, even days after:
 
 | You write | What happens |
 |---|---|
-| "more clips from the Khan Sir video" | the next 3 ideas become clips (Claude says how many are left) |
+| "more clips from the cricket podcast" | the next 3 ideas become clips (Claude says how many are left) |
 | "3 more clips from <video>" | the next 3, best first |
 | "clips 9-12 too" | enough of them for 12 clips in all |
 | "show me the ideas you didn't cut" | the list, best first, with scores (`more.txt`) |

@@ -1,5 +1,11 @@
 # What's new
 
+## v3.0 (in testing, December 2026)
+
+Everything from v2.8 to v2.18 below, released together as v3.0 once the owner has tested every part
+([docs/test-list.md](docs/test-list.md)). Until then it is on the `v3.0-dev` branch. The README now shows each
+part with a clip or a picture, all made from the owner's own videos and streams.
+
 ## v2.18 (hook first, December 2026)
 
 - **Hook first.** When the strongest line of a topic was said after its setup, a clip can now open on
@@ -319,7 +325,7 @@ Linux; the first real run on a Windows PC or a Mac is still to come (roadmap ite
 
 v2.4 puts your logo, your outro and a credit to the source on every clip, notes gameplay action
 even when nobody is talking, and makes the caption check spell names and numbers right. The README
-now says which AI helper you need and how ClipKaro compares with Opus Clip inside Claude. The owner
+now says which AI helper you need and how ClipKaro compares with a paid clipper used inside Claude. The owner
 reviewed the brand kit on a real gameplay clip before release.
 
 - **Action without talking isn't missed anymore.** A game explosion or big action on screen was noted
@@ -340,8 +346,8 @@ reviewed the brand kit on a real gameplay clip before release.
   scores ("do hazaar tera" -> 2013, "paanch lakh" -> 5 lakh), never where they aren't ("ek din" stays).
 - **Which AI helper you need**, in the README: Claude Code (Pro or higher), Google Antigravity (it has
   a free plan), or another agent that can work on your computer; Claude's free chat can't run it.
-- **ClipKaro or Opus Clip inside Claude?**, in the README: with Opus Clip's Claude connector, Opus Clip
-  makes the clips (a paid Opus Clip plan and credits, no Hindi); with ClipKaro, your AI helper is the editor.
+- **ClipKaro or a paid clipper inside Claude?**, in the README: with a clipper's Claude connector, the clipper
+  makes the clips (its own paid plan and credits); with ClipKaro, your AI helper is the editor.
 
 ## v2.3 (November 2026): cleaner captions, smarter picks
 
@@ -390,7 +396,7 @@ release.
   the full sound. (Research for this release found that separating a voice from a mix afterwards makes
   speech recognition worse, so a mixed recording is left as it is and the voices are told apart instead.)
 - **Skipped words heard again.** Whisper sometimes skips a few words and stretches one word over their
-  time ("बिटे पावर में" where Khan Sir said "पावर तीन-तीन के पास है, ब्रिटेन के पास है, फ्रांस के पास
+  time ("बिटे पावर में" where the guest said "पावर तीन-तीन के पास है, ब्रिटेन के पास है, फ्रांस के पास
   है, अमेरिका के पास है, पावर में"). Those stretches are heard again; the new words are kept only when
   they add real words and keep the old ones. `run.py relisten <project> --stretched` for older videos.
 - **No flash of the next shot at a clip's end.** 12 of the 106 test clips showed a few frames of
@@ -500,7 +506,7 @@ voices get the right captions more often.
 
 Every change is checked against v1.1, the first stable version: nothing v1.1 could do was lost, and
 each change is listed in [docs/since-v1.1.md](docs/since-v1.1.md). The pieces were tested on the
-owner's own videos: two GTA live streams, the Khan Sir podcast, an anime video and the rest of the
+owner's own videos: two GTA live streams, a 2-hour Hindi podcast, an anime video and the rest of the
 test bench. Not measured yet: how much of the Claude plan quick mode really saves (roadmap item 3b).
 
 ### Just say "clip this"
@@ -533,9 +539,9 @@ test bench. Not measured yet: how much of the Claude plan quick mode really save
 
 ### More clips, ranked fairly
 - **More clips later.** The critic scores every clip idea in a video (often 15 to 30), and only the
-  best are made. The rest are now kept. Days later, say "3 more clips from the Khan Sir video" (or
+  best are made. The rest are now kept. Days later, say "3 more clips from the cricket podcast" (or
   "clips 9-12 too"), and the next ones become clips in a few minutes, without reading the video
-  again. The Khan Sir podcast had 18 such ideas, the best scoring 7.1/10. `run.py more`; `post`
+  again. A 2-hour Hindi podcast had 18 such ideas, the best scoring 7.1/10. `run.py more`; `post`
   tells you how many are waiting.
 - **The critic judges craft, never the topic.** It looks at how a clip starts, whether it makes sense
   alone, how it ends and what could be cut. A clip about politics, religion or anything controversial
@@ -576,7 +582,7 @@ test bench. Not measured yet: how much of the Claude plan quick mode really save
 - [docs/since-v1.1.md](docs/since-v1.1.md) lists every change since v1.1 as an upgrade, as different
   on purpose (with the way back), or as costing more. From now on every change must be an upgrade to
   v1.1.
-- The Opus Clip comparison is updated for v2.1: [docs/roadmap-v2.md](docs/roadmap-v2.md). What's
+- The comparison with other clippers is updated for v2.1: [docs/roadmap-v2.md](docs/roadmap-v2.md). What's
   next, in order: [docs/roadmap-v3.md](docs/roadmap-v3.md).
 
 ## v2.0 (November 2026): deep clips, a second opinion, tighter cuts
@@ -593,7 +599,7 @@ Deep clips are only made when you ask for them.
 - **Long podcasts get read properly.** A video of more than about half an hour is split into parts
   of about 21 minutes (with 2 minutes of overlap, so no moment falls into a gap), and one AI reader
   per part works at the same time. Before, a 2-hour transcript was too big for the AI's file reader
-  in one go, and long reads got skimmed. On the 2-hour Khan Sir podcast the candidates now spread
+  in one go, and long reads got skimmed. On a 2-hour Hindi podcast the candidates now spread
   evenly over the start, middle and end of the video.
 - **A topic map** (`topics.txt`): every topic with its time, what it's about, its key lines and how
   they were said (own view, quote, joke, impression), YouTube's "most replayed" peaks and the lines
@@ -610,7 +616,7 @@ Deep clips are only made when you ask for them.
   listening host whenever the guest talked. It now looks only at the biggest face on each side.
   Clips cut before this fix are measured again automatically the next time you run `cut`.
 - **Dark studios: camera cuts are found again.** In a podcast filmed against a black background
-  (like the Sam Altman interview), the cut detector found no camera changes at all, so the crop
+  (like one English interview we tested), the cut detector found no camera changes at all, so the crop
   stayed in one place for a whole clip, sometimes on the empty space between two people. Cuts are
   now found by comparing each frame with the frames around it. Bright videos get the same cuts as
   before.
@@ -684,7 +690,7 @@ Deep clips are only made when you ask for them.
   default.
 - **A second chance for deep clips:** when the honesty judges reject a deep clip for something a
   few seconds would fix (a "but..." cut off, an answer without its question), Claude repairs it once
-  and it is scored and judged again from scratch. Tested on the Khan Sir podcast: a rejected clip came back, passed, and is now that video's one deep clip (with a note from one judge).
+  and it is scored and judged again from scratch. Tested on a 2-hour Hindi podcast: a rejected clip came back, passed, and is now that video's one deep clip (with a note from one judge).
 - **One more check for joined clips:** `cut --check` warns when a later piece starts on "he",
   "that", "वो" or "haan", which may point at (or answer) words that were cut out.
 - Fixed: the deep pass now prints its warnings (it only counted them).

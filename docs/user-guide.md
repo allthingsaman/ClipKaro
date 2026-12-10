@@ -228,8 +228,8 @@ and play the story. This works in every mode and for videos of every length.
   that one clip again in the order said.
 
 **Want more clips later?** ClipKaro judges every possible clip in a video, often 15 to 30, and
-makes only the best ones. The rest are saved. Days later you can say "3 more clips from the Khan
-Sir video" and get them in a few minutes, without the video being read again.
+makes only the best ones. The rest are saved. Days later you can say "3 more clips from the cricket
+podcast" and get them in a few minutes, without the video being read again.
 
 **Checked before you see them.** After editing, code checks every clip: no Hindi letters left in
 English-letter captions, captions inside the screen and off the apps' buttons, no word cut in half,

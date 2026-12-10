@@ -56,7 +56,7 @@ Put everything in **one message**: it saves a round trip (and usage). Any langua
 | Your colour | "use #00E5FF as the caption colour" | Your brand on every clip. |
 | A title on screen | "hook title" | A big 3-6 word title for the first seconds. Only when you ask. |
 | Pictures of what's named | "add b-roll" | A film's trailer piece or a picture covers the speaker for 2-3 s. Costs a little more; a trailer piece may get a copyright claim. |
-| More later | "3 more clips from the Khan Sir video" | **Cheap**: the saved ideas are used; the video is not read again. |
+| More later | "3 more clips from the cricket podcast" | **Cheap**: the saved ideas are used; the video is not read again. |
 | No credit / no logo / no outro | "no credit" · "no logo" · "no outro" | |
 | One of your brands | "Brand: mychannel" | That brand's logo, outro and credit text (a folder in `brand`). Checked before the download starts. |
 | Hindi letters in captions | "Hindi captions in Hindi letters" | Devanagari instead of Roman Hinglish. |

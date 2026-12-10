@@ -912,7 +912,7 @@ def split_points(audio, piece_s=PIECE_S, search_s=90):
 
 # ---------- stretched words: one word over several that were skipped ----------
 # Whisper sometimes skips a few words and stretches the word next to them over their time: one "word"
-# of 1.5-3 s where a sentence was said (a Khan Sir clip lost "ki ye America ki chaal hai"). Forced
+# of 1.5-3 s where a sentence was said (a podcast clip lost "ki ye America ki chaal hai"). Forced
 # alignment can't bring them back (it only re-times words that exist), so that stretch is heard again
 # with a little context, and the new words replace the old ones only when they add words, have no
 # stretched word left, and keep most of the old words (so a guess never replaces real words). fill_gaps

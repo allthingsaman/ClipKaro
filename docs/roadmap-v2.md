@@ -1,6 +1,6 @@
 # ClipKaro v2: how good is it today, and how to make it industry grade
 
-This page compares ClipKaro's **output** with the best-known AI clippers (mainly Opus Clip), and lays
+This page compares ClipKaro's **output** with the best-known online AI clippers, and lays
 out a plan to close the gaps. It only looks at the clipping pipeline: *give it a video → get clips
 that can go viral*. Payments, accounts and app design are out of scope.
 
@@ -17,7 +17,7 @@ Contributions are welcome (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
 >   made-up words, emojis, six caption looks, a hook title when asked, a code check of every clip,
 >   and editing twice as fast.
 >
-> Sections 1, 3 and 4 compare v2.2 with Opus Clip as it is today (its own site, checked on
+> Sections 1, 3 and 4 compare v2.2 with the best-known online clipper as it was then (its own site, checked on
 > 2026-11-13). What's next, in order: [roadmap-v3.md](roadmap-v3.md).
 
 ---
@@ -25,22 +25,22 @@ Contributions are welcome (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
 ## 1. The short answer
 
 **For Hindi/Hinglish creators, gaming streams and anyone who wants control, ClipKaro v2.2 is ahead of
-Opus Clip. On picking moments from talking videos and podcasts it is at least as careful (not yet
+the best-known online clipper. On picking moments from talking videos and podcasts it is at least as careful (not yet
 proven in a side-by-side test). v2.2 closed most of the polish gap (caption looks, emojis, a hook title,
 silence trimming, captions clear of the apps' buttons). It is still behind on B-roll and brand
 templates, on following people who move, and on a visual editor.**
 
 | | Verdict (v2.2) |
 |---|---|
-| Picking good moments | **About as good or better on talking videos and podcasts.** Claude reads everything (long videos in parts, so the middle isn't skimmed), a blind critic scores every idea three times with reasons, and clips with notes are repaired. Deep clips join a story spread across the video, checked so that nothing changes what was meant. Not yet proven against Opus Clip in a blind test (section 6). |
-| Hindi / Hinglish | **Clearly ahead.** Opus Clip's help page still says it doesn't support Hindi. ClipKaro writes Hinglish captions in English letters. |
-| Live streams and gaming | **Ahead.** It recognises streams and gameplay, leaves out "Starting soon" and "Be right back" screens, stacks the webcam under the game, and captions game characters' English correctly (or not at all when unclear). Reviews say Opus Clip is weaker on gaming. |
+| Picking good moments | **About as good or better on talking videos and podcasts.** Claude reads everything (long videos in parts, so the middle isn't skimmed), a blind critic scores every idea three times with reasons, and clips with notes are repaired. Deep clips join a story spread across the video, checked so that nothing changes what was meant. Not yet proven against an online clipper in a blind test (section 6). |
+| Hindi / Hinglish | **Clearly ahead.** The best-known online clipper's help page said it doesn't support Hindi. ClipKaro writes Hinglish captions in English letters. |
+| Live streams and gaming | **Ahead.** It recognises streams and gameplay, leaves out "Starting soon" and "Be right back" screens, stacks the webcam under the game, and captions game characters' English correctly (or not at all when unclear). Reviews say online clippers are weaker on gaming. |
 | Framing | **Close for one or two people sitting still** (since v1.1). **Behind** on following people who move, objects, and three or more people. |
-| The edit (captions, zooms, sounds) | **Close.** Six caption looks (word by word, accent colour, clear of faces and the apps' buttons), emojis on strong words, pauses and "um"s cut out, zooms on the beat, 1-2 whooshes, your own sound effects by mood, and a hook title when you ask (v2.2). Opus Clip still has AI B-roll and brand templates (logo, intro, outro). |
-| Editing by hand | **Different.** Opus Clip has a text and timeline editor. In ClipKaro you say it in words ("start clip 2 at...", "'bow' should be 'boat'"); a review studio is planned. |
-| Posting | **Close.** PostKaro schedules to YouTube, Instagram and Facebook from your own computer. Opus Clip also posts to TikTok, LinkedIn and X. |
+| The edit (captions, zooms, sounds) | **Close.** Six caption looks (word by word, accent colour, clear of faces and the apps' buttons), emojis on strong words, pauses and "um"s cut out, zooms on the beat, 1-2 whooshes, your own sound effects by mood, and a hook title when you ask (v2.2). Online clippers still have AI B-roll and brand templates (logo, intro, outro). |
+| Editing by hand | **Different.** Online clippers have a text and timeline editor. In ClipKaro you say it in words ("start clip 2 at...", "'bow' should be 'boat'"); a review studio is planned. |
+| Posting | **Close.** PostKaro schedules to YouTube, Instagram and Facebook from your own computer. Online clippers also post to TikTok, LinkedIn and X. |
 | Reliability of captions | **Better than v1.1, still behind.** Unclear speech gets no captions instead of wrong ones, and since v2.2 neither do made-up words during laughter, noise and loops. One long "word" hiding several still needs a fix by hand (`fixword`). |
-| Speed | **Fine with an NVIDIA card, slow without.** Opus Clip runs in the cloud. |
+| Speed | **Fine with an NVIDIA card, slow without.** Online clippers run in the cloud. |
 | Cost, privacy, control | **Ahead.** No watermark, no credits, nothing uploaded, every decision in a readable file. It needs a Claude plan (Pro or higher) for Claude Code; quick mode uses much less of it. |
 
 **So: industry grade for Hindi/Hinglish creators and streamers today; for everyone else, the gaps are
@@ -50,21 +50,21 @@ the polish items in section 3, and we know how to build them.**
 
 ## 2. How we compared
 
-- **What we looked at:** the published features of Opus Clip (its own site, checked again on
-  2026-11-13), Vizard, Klap, Submagic and similar tools, user reviews (G2, Trustpilot, review blogs),
+- **What we looked at:** the published features of the best-known online clippers (their own sites, checked on
+  2026-11-13), user reviews (G2, Trustpilot, review blogs),
   and our own test runs on the owner's videos.
-- **What we haven't done yet:** run the same videos through Opus Clip and ClipKaro side by side.
+- **What we haven't done yet:** run the same videos through an online clipper and ClipKaro side by side.
   ClipKaro's versions were blind-tested against each other (v2 against v1.1: 21 pairs), not against
-  Opus Clip. Until then, this comparison is based on features and reviews, not a measured test.
+  an online clipper. Until then, this comparison is based on features and reviews, not a measured test.
 - Sources are listed at the end.
 
 ---
 
 ## 3. Side by side: what each tool produces
 
-| Area | Opus Clip (and the best of the others) | ClipKaro v2.2 | Gap |
+| Area | The best online clippers | ClipKaro v2.2 | Gap |
 |---|---|---|---|
-| **Finding moments** | "ClipAnything" uses picture, sound and emotion cues; you can describe the moment you want. Reviewers say selection is uneven ("10 clips but only 3 good"). | Claude reads the whole transcript with written editor rules (hook, story, payoff). A blind critic scores every idea three times, and the clips with notes are repaired. You can ask in plain words ("only the parts about money"). Laughs and cross-talk are given as hints. | Picture cues (big movement, reactions); a raised voice. |
+| **Finding moments** | The best ones use picture, sound and emotion cues; you can describe the moment you want. Reviewers say selection is uneven ("10 clips but only 3 good"). | Claude reads the whole transcript with written editor rules (hook, story, payoff). A blind critic scores every idea three times, and the clips with notes are repaired. You can ask in plain words ("only the parts about money"). Laughs and cross-talk are given as hints. | Picture cues (big movement, reactions); a raised voice. |
 | **A score per clip** | A "virality score" (0-99) per clip. | A clip score out of 10 with reasons that quote the clip, and notes on what to fix. It ranks clips within one video and is not a prediction of views. | Learn from real views (planned). |
 | **Stories across a video** | Highlights can be rearranged into one short. | **Deep clips:** 2-3 moments far apart joined in the order said, kept only when they beat the best single stretch and pass three honesty judges. | Ahead. |
 | **Clip start and end** | Reviewers mention cut-off context and awkward starts and ends. | Snapped to whole words; checks for mid-sentence cuts, false starts and pieces that start on "he"; tighter cuts, preferred 8 of 8 in the owner's blind test. | Ahead; keep it. |
@@ -72,9 +72,9 @@ the polish items in section 3, and we know how to build them.**
 | **Long videos (1-3 h)** | Handled automatically. | Read in parts of about 21 minutes by several AI readers at once; transcribed in pieces, so a 3-hour video doesn't crash a laptop. | Even. |
 | **Live streams and gaming** | Reviewers say it is weaker on gaming. | Live streams and gameplay are recognised by themselves; break screens are left out; webcam layout; game characters' English is captioned right or not at all. | Ahead. |
 | **Transcription** | Claims 97%+ caption accuracy; about 25 languages, no Hindi. | Whisper large-v3-turbo, locally. Unclear speech is heard again, and stays uncaptioned if still unclear. Made-up words during laughter, noise and loops get no captions (v2.2). | One "word" hiding several; the speech-model test (planned). |
-| **Framing** | Follows speakers and moving objects ("ReframeAnything"). | One crop per camera shot on the face. In two-person podcasts, the person talking, with a split screen around laughs and cross-talk (since v1.1). Slides and things shown get the whole frame. | People who move; objects; 3+ people. |
-| **Captions** | Animated templates, emojis (Submagic), brand fonts. | Six looks (classic word by word, box, karaoke, minimal, bold, comic), key words in an accent colour taken from the video, emojis on strong words, clear of faces and the apps' buttons, Roman Hinglish, a [noun] for "this movie" (v2.2). | Close; your own brand fonts. |
-| **Edit polish** | AI B-roll (stock and generated), hook overlay, brand templates (logo, intro, outro); silence removal and music in Submagic. | Zooms on the beat (fewer on fast camera cuts), pauses and "um"s cut out, 1-2 soft whooshes plus your own sound effects by mood, a hook title when asked, loudness set for phones under a peak limit, smooth joins (v2.2). Background music is built but on hold. | B-roll, brand templates. |
+| **Framing** | Follows speakers and moving objects. | One crop per camera shot on the face. In two-person podcasts, the person talking, with a split screen around laughs and cross-talk (since v1.1). Slides and things shown get the whole frame. | People who move; objects; 3+ people. |
+| **Captions** | Animated templates, emojis, brand fonts. | Six looks (classic word by word, box, karaoke, minimal, bold, comic), key words in an accent colour taken from the video, emojis on strong words, clear of faces and the apps' buttons, Roman Hinglish, a [noun] for "this movie" (v2.2). | Close; your own brand fonts. |
+| **Edit polish** | AI B-roll (stock and generated), hook overlay, brand templates (logo, intro, outro); silence removal and music. | Zooms on the beat (fewer on fast camera cuts), pauses and "um"s cut out, 1-2 soft whooshes plus your own sound effects by mood, a hook title when asked, loudness set for phones under a peak limit, smooth joins (v2.2). Background music is built but on hold. | B-roll, brand templates. |
 | **Editing by hand** | Text and timeline editor; XML export to Premiere Pro. | Plain-words changes per clip; `fixword` fixes a caption word everywhere; every decision is in readable files. | Review studio (planned); XML export. |
 | **Posting** | Scheduler for YouTube, TikTok, Instagram, Facebook, LinkedIn and X. | PostKaro: YouTube, Instagram and Facebook, scheduled, from your own computer, with each platform's own text. | TikTok, LinkedIn (X not planned). |
 | **Languages** | About 25, no Hindi. | Hindi, Hinglish and English, on purpose. | We lead for Indian creators. |
@@ -112,7 +112,7 @@ and **how we'll measure** it.
 #### 1. Trim silences and filler words ("jump cuts") (S)
 - **Status (v2.2): done**, on in every clip: pauses of half a second or more shortened to 0.2 s, "um" / "uh" cut out, never across a laugh (`"jump_cuts": false` turns it off).
 - **Why:** Short-form viewers leave during pauses. Tight clips feel faster and keep people watching.
-  Submagic and others do this in one click.
+  Other clippers do this in one click.
 - **How:** We already have the exact time of every word. Inside each clip, cut pauses longer than
   about 0.35 s (keep a natural 0.1-0.15 s breath), and optionally filler words ("um", "uh"; for
   Hindi only clear fillers, chosen carefully). Each cut gets a small zoom change, which our camera
@@ -132,7 +132,7 @@ and **how we'll measure** it.
 - **Status: built (phase 1 of deep clips, item 17).** `run.py parts` splits a long transcript into
   parts of about 21 minutes with 2 minutes of context on each side; one reader per part works at
   the same time; `run.py topics` joins their answers into a topic map and one candidate list. On
-  the 2-hour Khan Sir podcast the readers found 62% of the creator's own chapter starts within
+  the 2-hour Hindi podcast the readers found 62% of the creator's own chapter starts within
   10 s (chapters hidden from them), copied all 254 key lines exactly, and spread their candidates
   10 / 10 / 10 over the video's thirds (one reading by hand: 5 / 2 / 3). Moving every cut by half a
   part changed little: 75% of topic starts stayed within 10 s. Without seeing the existing clips,
@@ -150,7 +150,7 @@ and **how we'll measure** it.
   changes a little from run to run, so compare transcripts with measures over many places, not by
   reading one spot.
 - **Why:** Podcasts are long. Reading a 2-hour transcript in one go makes the AI skim. For our
-  Khan Sir test we split it into four parts by hand, which gave much better picks.
+  2-hour podcast test we split it into four parts by hand, which gave much better picks.
 - **How:** a `run.py segments <project>` step that splits the transcript into ~25-minute windows
   with a small overlap. The skill tells the agent to find the 5 best candidates per window (in
   parallel, if the agent supports helpers), then rank **all** candidates together, remove repeats
@@ -166,10 +166,10 @@ and **how we'll measure** it.
   - **Consistent:** 20 ideas judged in two separate rounds ranked almost the same (rank correlation
     0.91, scores 0.23 apart on average, 7 of the top 8 the same). Within a round the pass/fail
     checks agreed 96-98% of the time. No link between the score and clip length or packet place.
-  - **Agrees with picks the user liked:** Khan Sir's top two were v1.1's first clip and a phase-1
-    favourite; all 14 earlier Khan Sir clips among the ideas were kept; the market video's top 4
+  - **Agrees with picks the user liked:** The podcast's top two were v1.1's first clip and a phase-1
+    favourite; all 14 earlier clips of that podcast among the ideas were kept; the market video's top 4
     were 4 of its 8 phase-1 picks.
-  - **Hints pay off where they exist:** the re-read of the Sam Altman teaser found the best idea of
+  - **Hints pay off where they exist:** the re-read of the English interview's teaser found the best idea of
     that video (7.4/10). Videos without hints lose nothing (the scores never see them).
   - **The repair round matters:** the critic only filters, so a weak shortlist stays weak. On the
     story video it dropped exactly what v1.1 had fixed by hand (a teaser without its answer, an
@@ -194,12 +194,12 @@ and **how we'll measure** it.
   - **Time:** the sound pass takes 13-36 s; the critic 2.5-4 minutes for 8-26 ideas and 8-11
     minutes for 40-56 Hinglish ideas (its 3 runs work at the same time).
 - **Lesson from phase 1:** the readers' 30 candidates covered 7 of the 10 "most replayed" peaks of
-  the Khan Sir podcast, but the top 10 picked from them covered only 2: rankers judge the words, and
+  the 2-hour Hindi podcast, but the top 10 picked from them covered only 2: rankers judge the words, and
   replay peaks can barely be predicted from words (position explains most of them; text adds about
   0.02-0.03 mAP; Arora & Arora, "Text Barely Beats Timing", a poster at the NewInML event of
   NeurIPS 2026). So the critic should get viewer replay peaks as a separate, local hint, and a
-  strong peak with no good candidate should trigger a focused re-read of that stretch. Headliner
-  and a few small clippers say they cut around replay peaks (vendor claims); Opus Clip only
+  strong peak with no good candidate should trigger a focused re-read of that stretch. A few
+  small clippers say they cut around replay peaks (vendor claims); the best-known one only
   suggests it as a recipe for your own AI agent.
   Replay graphs exist only for videos with tens of thousands of views, so it stays optional, and
   quality must then be judged by blind human ratings (replay peaks can't be both input and test).
@@ -227,13 +227,13 @@ and **how we'll measure** it.
   - Mark every word Whisper is unsure about (confidence below ~0.4), so the AI checks those first
     when it writes the captions.
   - **Repetition loops**: Whisper sometimes repeats one phrase for 20 s ("उसको क्या जाता है" again
-    and again in the Khan Sir podcast). Detect and collapse them.
+    and again in the 2-hour podcast). Detect and collapse them.
   - **One fix, three files**: a corrected word must reach `words.json`, `sentences.json` and
     `transcript.txt` together (a hand fix that changed only `words.json` showed up in v1.1 testing).
     A small `run.py` command for word fixes should rebuild all three.
   - **Stretched words** (found in v1.1 testing): sometimes Whisper writes one long "word" over a
-    stretch where several words were said, so those words are missing from the captions (a Khan
-    Sir clip lost "ki ye America ki chaal hai"). Find words longer than about 1 s over continuous
+    stretch where several words were said, so those words are missing from the captions (a podcast
+    clip lost "ki ye America ki chaal hai"). Find words longer than about 1 s over continuous
     speech, transcribe just that bit again, and replace them. In v1.1 two cases were fixed by hand.
 - **Measure:** caption word error rate on a hand-corrected 10-minute sample of each test video.
 
@@ -251,7 +251,7 @@ and **how we'll measure** it.
 #### 7. Caption placement that avoids faces and app buttons (S)
 - **Status (v1.1): partly done.** In the split screen the captions sit on the seam between the two
   people and never cover a face, even at a switch. Still open: in very tight close-ups the caption
-  line can sit on the chin or beard (seen in a Khan Sir clip).
+  line can sit on the chin or beard (seen in a podcast clip).
 - **Why:** Captions over a mouth or under TikTok's buttons hurt watch time.
 - **How:** We know where the face is in every shot. Move the caption line up or down when it would
   cover the face, and keep it inside the "safe zone" of TikTok, Reels and Shorts.
@@ -266,7 +266,7 @@ and **how we'll measure** it.
   It's also the base for items 9 and 10.
 - **How:** run a diarization model after transcription (options: pyannote.audio, NVIDIA NeMo, or
   WhisperX, which combines Whisper with diarization). Each word gets a speaker label (S1, S2, ...);
-  the transcript shows who speaks; Claude can name them from context ("Raj", "Khan Sir").
+  the transcript shows who speaks; Claude can name them from context ("the host", the guest's name).
 - **Watch out:** some models need a free Hugging Face token and accepting their terms. Check each
   model's licence before shipping it.
 - **Measure:** speaker labels right on a hand-checked sample.
@@ -275,7 +275,7 @@ and **how we'll measure** it.
 - **Status (v1.1): done for two people sitting still** (podcasts, interviews): `clipper/director.py`.
   On hand-checked clips the right framing was chosen 83% of the time (91% acceptable) and the wrong
   person only 1%. Still to do: smooth tracking of people who move, more than two people.
-- **Why:** This is the biggest visible gap with Opus Clip, Vizard and Klap. In a two-shot, or when
+- **Why:** This is the biggest visible gap with online clippers. In a two-shot, or when
   the camera stays on both people, the crop must follow the one who is talking.
 - **How:**
   1. Track faces through each shot (we already find faces with YuNet; add a simple tracker that
@@ -293,7 +293,7 @@ and **how we'll measure** it.
 - **Status (v1.1): two-person split screen done** (laughs, cross-talk, quick back-and-forth, wide
   shots). Picture-in-picture and 3-4 panels are still to do.
 - **Why:** In fast back-and-forth, switching every two seconds feels jumpy. Split-screen keeps both
-  faces visible (Klap and Vizard do this).
+  faces visible (other clippers do this).
 - **How:** if the speaker changes more than about every 4 seconds for a while, or both people react,
   use a stacked split-screen (one face per half), like our existing facecam layout. Picture-in-
   picture for remote guests; 3-4 panels for panels.
@@ -303,7 +303,7 @@ and **how we'll measure** it.
 - **Status (v1.1): laughter is heard** (YAMNet) and used for framing. Not yet shown to Claude as
   hints for picking moments.
 - **Why:** Some of the best moments are laughter, a reaction, a raised voice, or an action in a game,
-  and the transcript alone can't see them. This is what "multimodal" clippers like ClipAnything use.
+  and the transcript alone can't see them. This is what "multimodal" clippers use.
 - **How:** code computes simple signals and marks them in the transcript Claude reads, for example
   `[laughter]`, `[applause]`, `[voice rises]`, `[fast back-and-forth]`, `[big movement]`:
   - **sound:** a sound-event model for laughter and applause (for example YAMNet; check licence),
@@ -346,7 +346,7 @@ and **how we'll measure** it.
   20-100 ms as dialogue editors blend a change of room sound); a soft whoosh with the flash at each
   jump; an optional "27 MIN LATER" label; `cut --check` warns when a later piece opens on a
   pointing or answer word; and a one-time repair round for deep clips the honesty judges rejected
-  for something a few seconds fix. Tested on the Khan Sir podcast: a rejected clip came back, passed, and is now that video's one deep clip (with a note from one judge).
+  for something a few seconds fix. Tested on a 2-hour Hindi podcast: a rejected clip came back, passed, and is now that video's one deep clip (with a note from one judge).
 - **Phase 3 results:** the honesty check (pass B) was tested on clips built to mislead, each with
   an honest twin, never seen while the judges' instructions were written: all 29 misleading clips
   caught (the true miss rate is very likely under 10%). With "any one judge rejects", 3 of 27
@@ -356,17 +356,16 @@ and **how we'll measure** it.
   27 honest clips rejected, 1 kept with a note. On the practice set: 10 of 10 caught, 3 of 10
   honest rejected (all three judges agreed; a spot-check found real but mild problems in them: a
   made-up link between two topics, a qualification cut off). On real
-  videos, the Sam Altman interview kept 2 deep clips (both beat their best single stretch, 6.5 vs
-  5.8 and 4.8 vs 3.3); on the Khan Sir podcast none passed (the single stretch scored higher twice,
-  and the judges rejected a clip that pinned Khan Sir's answer to a question from the host's intro,
+  videos, an English interview kept 2 deep clips (both beat their best single stretch, 6.5 vs
+  5.8 and 4.8 vs 3.3); on the 2-hour Hindi podcast none passed (the single stretch scored higher twice,
+  and the judges rejected a clip that pinned the guest's answer to a question from the host's intro,
   a real catch). A deep pass took 10 minutes on the 68-minute interview and 13 on the 2-hour
   podcast. Decided with the owner: the narrator's own spoken intro may open a deep clip; a montage
   teaser (lines re-cut from later in the video) never.
 - **Why:** In a long podcast the best story is often in pieces: the setup at minute 3, the story at
   minute 41, the punchline at minute 88. A normal clip takes one stretch, so these stories are lost.
-  We're not the first: Opus Clip's ClipAnything says it "stitches together scenes from different
-  parts of the video to highlight a specific theme", and Kapwing says its clip maker stitches
-  relevant sections together. We can do it better by building a real story, explaining every choice
+  We're not the first: some online clippers say they stitch together scenes from different parts
+  of a video around one theme. We can do it better by building a real story, explaining every choice
   with exact times, never changing what someone meant, and doing it in Hinglish, free and locally.
 - **What already works:** a clip can join pieces from different times (`ranges`), and since v1.1
   the joins are frame-accurate. The AI editor already does it in simple cases: in the gamer video
@@ -441,14 +440,14 @@ and **how we'll measure** it.
 
 ---
 
-## 6. How we'll know we're as good as Opus Clip
+## 6. How we'll know we're as good as the best online clippers
 
 **Measure first, then improve.** Before building v2, create a small test set and a blind test:
 
 1. **Test set (12 videos):** 4 English (talk, podcast, interview), 4 Hindi/Hinglish (podcast, talk),
    2 gaming with a webcam, 2 multi-camera interviews. Use videos we have permission to use.
-2. **Run ClipKaro and Opus Clip** on the English and gaming ones (Opus Clip doesn't support Hindi;
-   compare Hinglish videos with a tool that does, such as Captions.ai or Vizard).
+2. **Run ClipKaro and the best-known online clipper** on the English and gaming ones (it doesn't support
+   Hindi; compare Hinglish videos with a clipper that does).
 3. **Blind rating:** 3-5 people watch the clips without knowing which tool made them, and score:
    hook, makes sense alone, ending, framing, caption accuracy, and "would you post it?"
 4. **Automatic numbers:** caption word error rate, percentage of time the active speaker is in
@@ -460,12 +459,12 @@ Keep the test set and run it after every big change, so improvements are real an
 
 **Progress (v1.1):** a first labelled set exists for framing: 9 two-person podcast clips (224 s)
 labelled moment by moment (who speaks, who laughs, ideal framing). Result: ideal framing 83%,
-acceptable 91%, wrong person 1%. The side-by-side test against Opus Clip is still to do.
+acceptable 91%, wrong person 1%. The side-by-side test against an online clipper is still to do.
 
 **Progress (v2.0):** the owner's blind comparison of v2 with v1.1 on five fresh videos (21 pairs):
 v2 found more postable moments (v2 3, v1.1 1, "post both" 6), every deep clip was postable and none
 misleading; the tighter cut won 8 of 8 where both versions cut the same moment. **Still to do (v2.2):
-the side-by-side test against Opus Clip** on English and gaming videos.
+the side-by-side test against an online clipper** on English and gaming videos.
 
 ---
 
@@ -506,9 +505,9 @@ The earlier plan, still valid after that:
 | 2 | Silence/filler trimming + hook title (items 1, 2) | S | The quickest visible jump in "viral feel" |
 | 3 | Long videos + second opinion (items 3, 4) | M | Better picks on podcasts, fewer weak clips |
 | 4 | Cleaner transcripts + automatic quality check (items 5, 6) | M | Professional captions without manual fixing |
-| 5 | Speaker diarization + active speaker framing + split-screen (items 8, 9, 10) | L | Closes the biggest visible gap with Opus Clip. **Done in v1.1 for two-person podcasts.** |
+| 5 | Speaker diarization + active speaker framing + split-screen (items 8, 9, 10) | L | Closes the biggest visible gap with online clippers. **Done in v1.1 for two-person podcasts.** |
 
-After these five, ClipKaro should match or beat Opus Clip on talking-head and podcast videos, and
+After these five, ClipKaro should match or beat the online clippers on talking-head and podcast videos, and
 stay clearly ahead for Hindi/Hinglish creators. With item 5 done first (v1.1), the next ones are
 the test set and blind test, then silence trimming and the hook title.
 
@@ -516,28 +515,5 @@ the test set and blind test, then silence trimming and the hook title.
 
 ## Sources
 
-- Opus Clip today (checked 2026-11-13): [opus.pro home](https://www.opus.pro/home) (features,
-  languages, plans), [OpusClip help: Hindi support](https://help.opus.pro/docs/article/does-opusclip-support-hindi)
-  ("OpusClip does not support Hindi at this time"), [Castmagic review](https://www.castmagic.io/software-reviews/opus-clip),
-  [SendShort review 2026](https://sendshort.ai/guides/opus-review/)
-
-- OpusClip features and reviews: [opus.pro](https://opus.pro/home-site),
-  [Castmagic review](https://www.castmagic.io/software-reviews/opus-clip),
-  [Shotkit review](https://shotkit.com/opus-clip-review-ai-viral-shorts/),
-  [MakerStack review](https://makerstack.co/reviews/opus-clip-review/),
-  [TheCMO review](https://thecmo.com/tools/opusclip-review/)
-- OpusClip and Hindi: [OpusClip help: Hindi support](https://help.opus.pro/docs/article/does-opusclip-support-hindi),
-  [OpusClip blog: multilingual captions](https://www.opus.pro/blog/multilingual-captions)
-- User complaints: [eesel.ai: OpusClip reviews](https://www.eesel.ai/blog/opusclip-reviews),
-  [G2: OpusClip reviews](https://www.g2.com/products/opusclip),
-  [Trustpilot: opus.pro](https://www.trustpilot.com/review/opus.pro?page=2)
-- Alternatives and comparisons: [Castmagic: OpusClip alternatives](https://www.castmagic.io/blog/opus-clip-alternatives),
-  [Choppity: best OpusClip alternatives](https://www.choppity.com/blog/best-opus-clip-alternatives/),
-  [Omid Saffari: alternatives compared](https://omidsaffari.com/blog/opus-clip-alternatives)
-- Submagic: [auto zooms](https://submagic.co/features/auto-zooms),
-  [auto video editor](https://www.submagic.co/features/auto-video-editor),
-  [UC Strategies review](https://ucstrategies.com/news/submagic-review-2026-pricing-features-is-it-worth-it-for-creators/)
-- Vizard and Klap: [Vizard: active speaker centring](https://vizard.ai/blog/vizard-now-automatically-centers-the-active-speaker),
-  [Vizard: speaker identification](https://vizard.ai/blog/vizards-speaker-identification-just-got-smarter),
-  [Klap: podcast clip maker](https://klap.app/tools/podcast-clip-maker)
-- Hinglish captions elsewhere: [Captions.ai: add captions](https://help.captions.ai/docs/captions/add-captions)
+The online clippers' own sites and help pages, and public user reviews (G2, Trustpilot, review
+blogs), checked on 2026-11-13. Research papers are named where they are used.

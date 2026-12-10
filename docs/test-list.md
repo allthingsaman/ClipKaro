@@ -62,7 +62,7 @@ python install.py
 | A long **Hinglish GTA stream** of yours with deaths, failed missions and a boast ("like a boss") | action pauses, game-over screens, boast-then-fail, only part of a video, bigger webcam, word check |
 | Your **last 3-4 streams**, already clipped | compilation |
 | An **English gameplay stream** with the game's subtitles on (yours, or a public one) | captions only for the streamer |
-| A **two-person podcast** (Khan Sir / Raj Shamani style) | silent laughs, Studio framing, nothing changed for podcasts |
+| A **two-person podcast** (a host and a guest) | silent laughs, Studio framing, nothing changed for podcasts |
 | A **panel or podcast with three people** in one wide shot | three people |
 | A talk or podcast that **names films, places or famous people** | b-roll |
 | Someone **walking around in front of a still camera** (a class at the board, a stage talk, a vlog) | following people who move |
@@ -195,7 +195,7 @@ reaction. Only when it's funny: never a clip for every random death.
 ### Only part of a video (v2.8, ask)
 **What it is.** For a stream that kept recording after you stopped playing: only the part you name is written down
 and clipped (faster). All times stay on the full video's clock.
-- [x] ✅ *Claude's test: used twice (a GTA stream, and a Khan Sir class: only 2:00 to 6:00 written down, clip times on the full clock).* Say "clip this: link, only the first hour". The transcript's first lines say which part was written down,
+- [x] ✅ *Claude's test: used twice (a GTA stream, and a teacher's class: only 2:00 to 6:00 written down, clip times on the full clock).* Say "clip this: link, only the first hour". The transcript's first lines say which part was written down,
   and every clip comes from that part.
 
 ### Word check done (v2.8, setting + ask)
@@ -218,7 +218,7 @@ by ear.
 **What it is.** ClipKaro hears laughs, but missed a listener who cracks up without a sound. Now it also reads faces.
 A strong silent laugh becomes a hint for picking moments, and in a two-person clip both people are shown while the
 listener laughs. Only strong reactions count. It adds about 4 minutes per hour of video to `fetch`.
-- [ ] 👀 *Claude's test: tuned on 6 minutes of one Khan Sir podcast; check on another podcast.* After fetch, `transcript.txt` has a few lines with `[a silent laugh on screen ~2 s]`. Are they real?
+- [ ] 👀 *Claude's test: tuned on 6 minutes of one Hindi podcast; check on another podcast.* After fetch, `transcript.txt` has a few lines with `[a silent laugh on screen ~2 s]`. Are they real?
 - [ ] 👀 In a clip where the listener laughs silently while the other talks, the split screen shows both, then goes
   back to the speaker.
 - [ ] 👀 People simply talking or smiling a little never trigger it.
@@ -227,7 +227,7 @@ listener laughs. Only strong reactions count. It adds about 4 minutes per hour o
 **What it is.** Before, a wide shot of three people was framed as if only two were there, so the third was never
 shown, even when talking. Now the one talking gets the crop (left, middle or right), and laughs or talking over each
 other show all three stacked.
-- [ ] 👀 *Claude's test: tested on one 3-minute panel (MensXP) only.* When one person talks for a while, the clip shows them, also the one in the middle.
+- [ ] 👀 *Claude's test: tested on one 3-minute panel only.* When one person talks for a while, the clip shows them, also the one in the middle.
 - [ ] 👀 Laughs and cross-talk show all three stacked; captions sit between the 2nd and 3rd person, never on a face.
 - [ ] 👀 "In clip 2, show the middle person at 0:14" works.
 
@@ -236,11 +236,11 @@ other show all three stacked.
 out of the clip. Now, only when the person would leave the crop, it follows them like a camera operator. It holds
 still for small moves and pans smoothly when they move away, also when they turn their back to the camera (a body
 finder fills in for the face). People who sit or stand still are framed exactly as before.
-- [ ] 👀 *Claude's test: tested on one Khan Sir class, from still frames every 0.5 s. Watch `output/zz-follow/clips/03-the-ias-officers-dog.mp4` playing.* The person stays in the clip while they walk, also with their back to the camera.
+- [ ] 👀 *Claude's test: tested on one teacher's class, from still frames every 0.5 s. Watch `output/zz-follow/clips/03-the-ias-officers-dog.mp4` playing.* The person stays in the clip while they walk, also with their back to the camera.
 - [ ] 👀 *Claude's test: only still frames were seen; only your eyes can judge jitter.* Smooth, not shaky: no jitter, no sudden jumps.
-- [x] ✅ *Claude's test: on the Khan Sir podcast and the panel, no shot started following.* A seated podcast looks exactly as before.
+- [x] ✅ *Claude's test: on a Hindi podcast and the panel, no shot started following.* A seated podcast looks exactly as before.
 - [x] ✅ *Claude's test: covered by a unit test: a framing you set always holds still.* "In clip 2, keep the left side from 0:14 to 0:20" holds the crop still there.
-- [x] ✅ *Claude's test: seen on the Khan Sir sheets.* On frame sheets (`run.py frames`), shots that follow say **FOLLOWS** and the green box moves.
+- [x] ✅ *Claude's test: seen on the class's sheets.* On frame sheets (`run.py frames`), shots that follow say **FOLLOWS** and the green box moves.
 
 ### B-roll (v2.14, ask)
 **What it is.** Say "add b-roll". When the words name a film, a place, a famous person or a product, a picture of it
@@ -372,8 +372,8 @@ projects; delete them whenever you like):
 
 | Folder in `output/` | Shows | Look at |
 |---|---|---|
-| `zz-follow` | following people who move (a Khan Sir map class: he walks across the screen and points at the board) | `clips/` (cut, not edited): clip 3 from 0:15 to 0:27, clip 2 from 0:00 to 0:20; `frames/` |
-| `zz-panel` | three people (a MensXP panel) and b-roll (the Taj Mahal photo at 0:20; the Animal trailer piece at 0:05 is switched off from the Studio test) | `edited/01-panel-test.mp4` |
+| `zz-follow` | following people who move (a map class: the teacher walks across the screen and points at the board) | `clips/` (cut, not edited): clip 3 from 0:15 to 0:27, clip 2 from 0:00 to 0:20; `frames/` |
+| `zz-panel` | three people (a panel podcast) and b-roll (the Taj Mahal photo at 0:20; the Animal trailer piece at 0:05 is switched off from the Studio test) | `edited/01-panel-test.mp4` |
 | `zz-landtest` | landscape copy, and the "like a boss ... FAILED" story clip | `edited/159-...-landscape.mp4`, `clips/161-...` |
 | `zz-comptest` | a compilation from 2 videos | `edited/01-test-glitches.mp4` |
 | `zz-subtest` | game subtitles read on an English test clip | `clips/01-subtitle-test.mp4` |

@@ -414,7 +414,7 @@ title, the game, the people in it), fix **only clear mishearings**:
 python run.py fixword <project> "सारी" "sorry" --at 898.6
 ```
 - an English word heard as a Hindi look-alike ("sorry" -> सारी, "phone" -> फून), or the other way round;
-- a name: a game, a game character (GTA, Wukong, Franklin, Trevor), a person (Raj Shamani, Khan Sir),
+- a name: a game, a game character (GTA, Wukong, Franklin, Trevor), a person (a host's or guest's name),
   a place or a brand (PS5, iPhone), spelled the way it is really written; the video's title helps;
 - a number said in words, when it is an amount, a count, a year, a price, a score or a percentage:
   write the digits ("दो हजार तेरा" -> 2013, "पांच लाख" -> 5 lakh, "eleven kills" -> 11 kills,
@@ -622,8 +622,8 @@ The critic scores every clip idea of a video, often 15-30, and only the best are
 kept: `post` ends with a line like "6 more good ideas not cut yet". Tell the user that in your final
 message ("6 more good ideas are saved: say 'more clips' to get them").
 
-When the user later asks for more clips from a video already clipped ("3 more clips from the Khan
-Sir video", "clips 9-12 too", "more clips", "add idea 2 and 5"), find its project in `output/` and
+When the user later asks for more clips from a video already clipped ("3 more clips from the cricket
+podcast", "clips 9-12 too", "more clips", "add idea 2 and 5"), find its project in `output/` and
 **don't read the transcript again**:
 ```
 python run.py more <project>              # the ideas not cut yet, best first (also in more.txt)
