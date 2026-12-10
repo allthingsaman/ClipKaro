@@ -68,8 +68,8 @@ Posting: [docs/postkaro.md](docs/postkaro.md).
 Right: the short ClipKaro made. Footage: Sam Altman on <i>Figuring Out</i> with Raj Shamani (YouTube), shown as a demo.</sub></p>
 
 Ask for them on a long podcast ("deep clip this"). The question at minute 8 and its answer at minute
-52, or a point and the moment that proves it, become **one short**, in the order they were said, with
-a white flash where it jumps. Three AI judges check that no join changes what anyone
+52, or a point and the moment that proves it, become **one short**, in the order they were said (or
+opening on the strongest line when it came later), with a white flash where it jumps. Three AI judges check that no join changes what anyone
 meant, and a deep clip is only kept when it scores at least as well as the best single stretch around it.
 
 ### 🎙️ Two people: the one talking, and both when it matters

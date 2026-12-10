@@ -57,20 +57,53 @@ never crossed: nothing sexual involving anyone under 18.
 - **Default: one continuous range.** It always sounds natural.
 - You may join **2–3 ranges** from the same video only when it clearly makes a better short. The
   usual case is a strong hook line from later in the video placed first, followed by the
-  explanation. Each joined piece must be whole sentences, and together they must read naturally.
+  explanation (see **Hook first** below). Each joined piece must be whole sentences, and together
+  they must read naturally.
   Never build a sentence the speaker didn't say.
 - Different clips may share seconds only as settings.json `"overlap_clips"` allows. By default
   (`"streams"`): in gameplay and streams when they clearly differ (a short and a long cut of a moment, a
   joined clip), never near-copies, at most 3 clips per moment; in every other video, never.
 
+## Hook first: open on the hook, even when it was said later (v2.18)
+Speakers often build up to their best line: the setup comes first, the hook a little later. A clip
+that starts at the setup opens weakly; one that starts at the hook loses the setup. Then **open on the
+hook and keep the rest**: the hook first, then what was said before it, then what comes after. Look
+for this in every topic you clip, in every video length (unless settings.json `"hook_first"` is
+`"off"`: then only a cold-open line of about 5 s, played once).
+- **The hook**: one or two whole sentences, **at most 15 s**, from the same topic, at most a few
+  minutes from the rest (farther is a deep clip). Its first 3 seconds must grab on their own. It may be
+  a bold claim, a question, a surprising fact, a strong opinion, "what happened" when the clip is about
+  how or why, or **a reaction first, then what caused it** (a scream, a big laugh, a shocked face), but
+  only where the reacting face is on screen (gameplay with a facecam, a podcast or talk on camera); in a
+  voice-over without a face a laugh heard first is just a random laugh.
+- **Never** as the hook: the punchline of a joke or the twist of a story (it spoils the payoff), an
+  answer before its own question, a reaction to something the clip doesn't show, a line that opens on
+  "he / वो / that / isliye" pointing at words before it, a line that sounds different heard first
+  (sarcasm, a quote, a "just kidding" left behind), an ad, or the creator's own montage teaser.
+- **How it plays** (write the `ranges` in play order; the order tells ClipKaro which it is):
+  - **played twice**: the hook first, then the clip from its start, so the hook comes again in its own
+    place: `[[241.3, 245.8], [198.9, 222.0], [229.0, 245.8]]`. **A hook of 5 s or less always plays
+    twice** (the owner's rule; settings.json `"short_hook": "once"` plays it only at the front).
+  - **played once**: the hook first and not again: `[[241.3, 245.8], [198.9, 222.0], [229.0, 241.1]]`.
+  - For a hook **longer than 5 s**, write either one: the critic judges the clip played once, played
+    twice and in the order said, blind, and the best wins (the order said wins a tie).
+  - **Your own order**: when the story is clearly better told another way, the pieces may go in any
+    order (up to 4 pieces). Every such clip is checked by three honesty judges before it is
+    cut, and the critic judges it next to the order said.
+- A hook played twice, or a cold open of about 5 s, needs no extra check: every line also plays in its
+  own place, or it is the rule ClipKaro always had. A longer hook played once gets one judge; your own
+  order gets three (`run.py honesty <project> --clips`, skill step 2a).
+- Viewers see the jump back after the hook: a short flash and a soft whoosh (`"hook_jump_cue"`).
+
 ## Never change what someone meant (joins and cold opens)
 A clip made of pieces must stay true to the full video. Check every join:
 1. **The full-video test.** Would the speaker be surprised by the clip? Would a viewer who then
    watched the full video feel misled? If maybe, use one continuous range.
-2. **Original order.** Pieces play in the order they were said. The one exception is a cold open:
-   one line of at most about 5 s that works without setup, raises a question instead of giving
-   away the answer, and means the same when heard first. Never a reaction, and never an answer
-   whose question isn't shown.
+2. **Order.** Pieces play in the order they were said, except a hook first (above): the opening hook
+   may come from later and may play again in its own place, and pieces may go in another order when
+   each still means what it meant in its own place (checked by the judges). Never an answer before a
+   question it didn't answer, never an effect after a cause it didn't have, never a reaction to
+   something the clip doesn't show.
 3. **Answers and reactions stay with their own question.** An answer only follows its own
    question; "haan", "bilkul", "exactly" or a laugh only follows the line it reacted to.
 4. **Keep how it was said.** Never cut a quote, a hypothetical, sarcasm, an impression or a game
@@ -250,7 +283,8 @@ Write `output/<project>/clips.json`:
   marks only for words actually said. Without it, the clip's `title` is used.
 - `emphasis`: 2–6 single words that carry the meaning (numbers, money, strong verbs, the key
   noun). They stay highlighted in the brand colour in the captions. Use the exact word as spoken.
-- `ranges`: one `[start, end]` pair, or 2–3 pairs for a splice (they play in the listed order).
+- `ranges`: one `[start, end]` pair, or 2–3 pairs for a splice (they play in the listed order; a hook
+  said later may go first, see **Hook first**).
 - `from`: the id the critic gave the clip idea: a candidate id for long videos (`"p3-c1"`, copy its
   `ranges` from `candidates.txt`; `cut --check` warns when they differ), or `"s3"` for the third
   clip of a short video's shortlist.
@@ -276,7 +310,8 @@ Write `output/<project>/clips.json`:
 
 ## Quality checklist (run it before you write the file)
 - [ ] Would a stranger understand it with zero context?
-- [ ] Is the first line a real hook, with no warm-up?
+- [ ] Is the first line a real hook, with no warm-up? If the best hook of the moment comes later
+      than its setup, open on it (**Hook first**).
 - [ ] Does it end on a payoff, not mid-thought?
 - [ ] Is it 15–90 s (ideally 25–60 s)?
 - [ ] One idea only, with nothing that refers outside the clip?

@@ -35,7 +35,10 @@ The owner watches every clip and decides what to post.
   exactly like the streamer's. A "boast, then fail" story (a promise or claim, then minutes later the
   fail, told in a few sharp cuts) is a complete clip when the fail pays off the boast: judge it as one
   story, not as separate moments.
-- `[--- cut ... ---]` means the clip joins a later moment of the video.
+- `[--- cut ... ---]` means the clip joins another moment of the video: "from later" (a jump forward),
+  or "from EARLIER": the clip opened on a line said later (its hook) and now goes back to what came
+  before it. A clip may also play its opening line again in its own place (CHECKED BY CODE says so).
+  Both are on purpose.
 - CHECKED BY CODE: facts measured on the word times, e.g. the clip ends mid-sentence (the speaker
   goes on after it) or may start with a false start. They are reliable: a sentence that goes on
   after the clip fails the ending gate unless what follows is clearly a new thought; a false start
@@ -116,6 +119,13 @@ Use "unsure" only when you really can't tell.
   - Without that line: judge the craft, never the subject, and never add points for outrage or
     boldness either.
 - You judge how well-made a clip is, not how many views it will get.
+- **Hook first.** Some ideas come more than once, in other orders: the same words with a line said
+  later moved to the front (played only there, or played again in its own place), or in the order
+  they were said. Judge each one on its own, as viewers hear it, and don't give them the same scores
+  because the words are the same. Ask: does the opening make a stranger stop? After the jump back, does
+  the setup still make sense and pull towards the payoff? Does a line heard twice land harder the
+  second time, or feel like a repeat? Does the opening give away the punchline or the twist (a lower
+  payoff)? The extra seconds of a repeat must earn their place, like any other seconds.
 
 ## Tags (optional list)
 - `"check-by-watching"`: the moment lives in timing, a face, a laugh or a local reference you can't
@@ -145,6 +155,17 @@ the speaker finishes the point. Only what the viewer truly wouldn't miss; otherw
 If the hook is 0 or 1, quote (exact words from the clip) a later line that would make a stronger
 first line, but only if everything the viewer needs still follows it. Otherwise `null`.
 
+## hook_move
+If the hook is 0, 1 or 2 and a stronger opening line is said **later in the clip**, while what comes
+before that line is worth keeping (the setup it needs, a story, a funny line: not a warm-up), quote
+that line: `{"from": "<its first words>", "to": "<its last words>"}`, exact words from the clip, one or
+two whole sentences of at most 15 s. The clip would then open on it and go back to what came before.
+It must work heard first: a bold claim, a question, a surprising fact, a strong opinion, or a reaction
+whose cause the clip then shows. Never the punchline of a joke or the twist of a story, never an answer
+before its own question, never a line that opens on "he / वो / that / isliye" pointing at words before
+it. When what comes before the line is only warm-up, use `better_start` or a lead-in `trim` instead.
+Otherwise `null`.
+
 ## Format (write exactly this shape; reasons that quote words keep the script and spelling)
 ```json
 {"run": 2, "clips": [
@@ -152,6 +173,6 @@ first line, but only if everything the viewer needs still follows it. Otherwise 
    "alone": ["pass", "<reason>"], "ending": ["fail", "the answer comes after: \"...\""],
    "hook": [4, "<reason>"], "payoff": [3, "<reason>"], "emotion": [2, "<reason>"],
    "share": [3, "<reason>"], "quote": [4, "<reason>"],
-   "tags": [], "fixes": [], "trim": [], "better_start": null}
+   "tags": [], "fixes": [], "trim": [], "better_start": null, "hook_move": null}
 ]}
 ```

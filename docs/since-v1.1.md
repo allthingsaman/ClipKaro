@@ -16,6 +16,8 @@ its line here, in the same commit.** Released so far:
 - **v2.6** (2026-11-17): the lines marked v2.6;
 - **v2.7.1** (2026-11-21, published together with v2.7): the lines marked v2.7 and v2.7.1.
 
+Built since, to be released together as **v3.0**: the lines marked v2.8 to v2.18.
+
 **The marks**
 - ⬆ **Upgrade**: v1.1 does this too, and now it's better; or it's new and changes nothing
   unless you use it.
@@ -253,6 +255,32 @@ changed. Only new ones were added.
   exact-frame sheet to put the start and the sound on the right frame. Costs about 15-20 % more Claude
   usage on a gameplay video (about 1,550 tokens per sheet). Podcasts and talks never get it. *(v2.7, 2026-11-20)*
   - Way back: `"watch_gameplay": false`; `"event_lead_in": false` keeps clips starting at the first word.
+- ⬆ ⚠ **Hook first** *(v2.18, 2026-12-10)*. v1.1 allowed one short cold-open line (about 5 s, played once).
+  Now, when the strongest line of a topic was said after its setup, the clip can open on it and then go
+  back, in every mode but live clipping, on videos of every length. A hook of 5 s or less plays twice (at
+  the start and in its own place); a longer one (up to 15 s) is scored by the critic in each order (once,
+  twice, the order said), blind, and the best one is made, a tie keeping the order said. Reaction first in
+  gameplay with a webcam and in talks on camera; pieces in their own order (up to 4) too. The critic also
+  suggests a hook-first version of a plain clip whose best line comes later (`hook?`). A clip that moves more
+  than a short cold open (a longer hook played once, or its own order) goes to the honesty judges first, and
+  back to the order said when they reject it. Nothing is lost: every clip v1.1 could make can still be made,
+  and the normal order is always one of the versions the critic compares.
+  - Way back: "no hook first" in a message; `"hook_first": "off"` for every video (exactly v2.17's rule:
+    only the cold open of about 5 s, played once); "clip 3 in normal order" for one clip after it is made
+    (the review Studio's `order` change).
+  - Tested *(2026-12-10)* on three of the owner's explainer videos already on the laptop: every
+    hook-first idea beat its normal order in the critic's blind scoring (4.8 vs 4.1, 5.5 vs 4.9, 5.3 vs 4.2,
+    6.7 vs 5.6); the judges passed the two fair hook-first clips and rejected the five made to twist or
+    muddle the meaning (an answer moved before its question, a line moved so it seemed to be about someone
+    else, one person's plan made to sound like another's, a story played backwards, a group's belief made to
+    sound like the narrator's own), each for the right reason; one clip was cut, edited and switched to normal order and back.
+  - Fixed along the way *(v2.18)*: a hook played twice got its planned framing from the wrong piece when
+    both started at the same second; the critic warns about a clip whose pieces look out of order instead
+    of stopping; the honesty packet lists the exact words cut between two close pieces and the sentences cut
+    at the clip's edges; "more clips" no longer offers an idea again when its normal order won; the review
+    Studio forgets the hook-first order once the clip's edges change.
+- ↔ **A short hook now plays twice** *(v2.18)*: the cold open of before played its line once; the owner chose
+  to hear it again in its own place, so the story still ends on it. Way back: `"short_hook": "once"`.
 
 ## Cutting and editing
 
@@ -498,6 +526,16 @@ changed. Only new ones were added.
   was no b-roll at all. Free stock video only with your own Pexels / Pixabay key. PostKaro 0.10.1's Studio
   switches a piece off. A little extra Claude usage (looking at one sheet per mark), only when asked.
   *(v2.14, 2026-11-23)*
+- ↔ **The jump back after a hook gets a flash and a whoosh** *(v2.18)*: before, only jumps of more than 20 s got
+  them, so a cold open's short jump back had none; the owner wants viewers to see that the clip went back.
+  Way back: `"hook_jump_cue": "long_jumps"`.
+- ⬆ **A line played twice gets its emoji and sound both times** *(v2.18)*, and the code's "starts / ends
+  mid-sentence" facts no longer fire on words that play in another piece of the same clip. One word said
+  twice in a sentence ("sher ... aap sher ko") is no longer taken for a false start.
+- ⬆ **Fixes for clips joined from several pieces** *(v2.18)*: the critic was told every jump came "from later"
+  and read "after the clip" from the hook; a trim inside a later piece was dropped; the review Studio put an
+  added moment before the hook and framed the clip from the wrong span; a gameplay event moved the hook
+  instead of the story; `learn` counted cold opens as stories; the honesty packet showed a jump back as "0:00".
 
 ## Posting
 
@@ -572,6 +610,9 @@ changed. Only new ones were added.
 - ⬆ **Docs** *(2026-11-26)*: `BE-SMART-USER.md` at the root (linked at the top of the README): which mode fits which
   video (never deep clips under 21 minutes), what to type for each kind of video, and the habits that save the Claude
   plan, time and disk. EditKaro and PostKaro have their own.
+- ⬆ New settings `hook_first` (auto / off), `short_hook` (twice / once) and `hook_jump_cue` (always /
+  long_jumps), the command `run.py honesty <project> --clips` and the Studio change `{"order": "normal"}` /
+  `{"order": "hook"}`. *(v2.18)*
 
 ## Cost
 
@@ -594,6 +635,10 @@ changed. Only new ones were added.
   - **Way back: quick mode** *(2026-11-13)*. Say "quick clip this" or "use fewer tokens", and
     Claude picks like v1.1 (one read, no helpers, no critic), with every other upgrade kept. It uses
     about half of standard.
+- ⚠ **Hook first** *(v2.18)*: an idea that opens on a hook is scored in 2-3 orders, each one more clip in the
+  critic's packets (about 1,000-2,000 tokens a run, three runs). A longer hook played once costs one judge,
+  a clip in its own order three (about 30,000 tokens a judge, measured 2026-12-10). A hook played twice, the
+  usual case, needs no judge. Way back: `"hook_first": "off"`.
 
 ---
 

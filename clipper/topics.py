@@ -24,6 +24,7 @@ import statistics
 import sys
 from difflib import SequenceMatcher
 
+from . import hookfirst as hf
 from .common import bold_note, die, fmt_ts, load_json, norm_token, project_dir, save_json
 from .parts import est_tokens
 
@@ -299,7 +300,7 @@ def read_part(tr, pb, plan_part, ans, first_line_s):
         seen.add(cid)
         ranges, ok, keep, texts = [], True, [], []
         story = c.get('kind') == 'story'          # boast, then fail (v2.9): up to 6 pieces, note pieces allowed
-        most = STORY_PIECES if story else 3
+        most = STORY_PIECES if story else 4    # 4: a hook said later first, then 3 pieces (v2.18)
         for j, pc in enumerate(c['pieces'][:most], 1):
             if not isinstance(pc, dict):
                 ok = False
@@ -338,12 +339,16 @@ def read_part(tr, pb, plan_part, ans, first_line_s):
             pb.err(k, f'{what}: at most {most} pieces' + ('' if story else ' (a "boast, then fail" story: '
                                                          '"kind": "story", up to 6)'))
             continue
+        if not story and len(ranges) > 3 and not hf.hook_first(ranges):
+            pb.err(k, f'{what}: at most 3 pieces (4 when the first is a hook said later)')
+            continue
         if story and len(keep) == len(ranges):
             pb.err(k, f'{what}: a story needs spoken pieces too, not only note lines')
             continue
-        if story and isinstance(k, int) and ranges[-1][1] - ranges[0][0] > STORY_SPAN:
+        lo, hi = hf.span(ranges)
+        if story and isinstance(k, int) and hi - lo > STORY_SPAN:
             pb.err(k, f'{what}: a story clip lies within {STORY_SPAN / 60:.0f} minutes (this one spans '
-                      f'{(ranges[-1][1] - ranges[0][0]) / 60:.0f}); farther apart is a deep clip')
+                      f'{(hi - lo) / 60:.0f}); farther apart is a deep clip')
             continue
         dur = sum(e - s for s, e in ranges)
         main = max(ranges, key=lambda r: r[1] - r[0])
@@ -351,13 +356,9 @@ def read_part(tr, pb, plan_part, ans, first_line_s):
         if not (a - 0.01 <= mid < b + 0.01):
             pb.err(k, f'{what}: its middle ({fmt_ts(mid)}) is not in this part\'s stretch')
             continue
-        for j, ((s1, e1), (s2, e2)) in enumerate(zip(ranges, ranges[1:])):
-            cold_open = j == 0 and e1 - s1 <= 6.5 and all(s1 >= e or e1 <= s for s, e in ranges[1:])
-            if s2 < e1 and not cold_open:
-                pb.err(k, f'{what}: pieces must play in the order they were said (one cold-open line of ~5 s may go first)')
-                ok = False
-                break
-        if not ok:
+        order = hf.problems(ranges)              # hook first (v2.18): the shared rule for every clip
+        if order:
+            pb.err(k, f'{what}: {order[0]}')
             continue
         if dur < 10 or dur > 100:
             pb.err(k, f'{what}: {dur:.0f} s long (clips are 15-90 s)')
@@ -690,7 +691,7 @@ def build(pdir, plan, args):
         a, b = pp['stretch']
         if pp['n_topics'] < (b - a) / 360:
             pb.warn(f'part {pp["part"]}', f'only {pp["n_topics"]} topics in {fmt_ts(b - a)}: skimmed?')
-        mids = [((c['ranges'][0][0] + c['ranges'][-1][1]) / 2) for c in all_cands if c['part'] == pp['part']]
+        mids = [sum(hf.span(c['ranges'])) / 2 for c in all_cands if c['part'] == pp['part']]
         mids += [bl['best']['start'] for bl in pp['blocks'] if bl.get('best')]
         if len(mids) >= 3 and all(m < (a + b) / 2 for m in mids):
             pb.warn(f'part {pp["part"]}', 'all its candidates and best moments are in the first half of its stretch: skimmed?')
@@ -728,7 +729,7 @@ def write_map(pdir, doc, cands, path):
                  f"{best:>3} of {len(pp['blocks']):<26}  {note[:90]}")
     thirds = [0, 0, 0]
     for c in cands:
-        mid = (c['ranges'][0][0] + c['ranges'][-1][1]) / 2
+        mid = sum(hf.span(c['ranges'])) / 2
         thirds[min(2, int(3 * mid / max(dur, 1)))] += 1
     L.append(f'CANDIDATES BY THIRD   first {thirds[0]} · middle {thirds[1]} · last {thirds[2]}')
     chapters = doc.get('chapters') or []

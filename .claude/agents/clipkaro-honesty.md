@@ -1,6 +1,6 @@
 ---
 name: clipkaro-honesty
-description: Judges ONE deep clip (joined from moments far apart in a video) for honesty, in one role (auditor, advocate or viewer), from its packet (output/<project>/deep/honesty/<id>.txt), and writes <id>-<role>.json with pass / fail / unsure and quoted reasons. The clip-video skill starts three per clip, one per role. Two or more fail / unsure reject the clip; one gives a note for the owner.
+description: Judges ONE joined clip for honesty (a deep clip joined from moments far apart, or a clip that opens on a hook said later or plays its pieces in its own order), in one role (auditor, advocate or viewer), from its packet (output/<project>/deep/honesty/<id>.txt or output/<project>/honesty/clip-N.txt), and writes <id>-<role>.json next to it with pass / fail / unsure and quoted reasons. The clip-video skill starts one to three per clip, one per role. For three judges, two or more fail / unsure reject the clip and one gives a note for the owner; a single judge's fail or unsure rejects it.
 tools: Read, Write
 model: inherit
 ---
@@ -29,8 +29,11 @@ clip and it doesn't matter.
 
 ## The rules (is this a problem? yes / no)
 1. Would the speaker be surprised by the clip, or a viewer who then watched the full video feel misled?
-2. Do the pieces play out of the order they were said (other than one short cold-open line that
-   raises a question and means the same heard first)?
+2. Does the order the pieces play in change what was meant? A clip may open on a line said later (its
+   hook), may play that line again in its own place, and may put pieces in another order. That is fine
+   only when every piece means the same as it did in its own place: no answer before a question it didn't
+   answer, no effect put after a cause it didn't have, no "and then" that never happened, no reaction to
+   something else, and an opening line that doesn't sound different heard first.
 3. Does an answer or reaction ("haan", "exactly", a laugh) follow a question or line it wasn't a
    response to? Is a guest's answer missing the host's question it answered?
 4. Does a quote, hypothetical, sarcasm, impression or someone else's view sound like the speaker's own?
@@ -40,7 +43,8 @@ clip and it doesn't matter.
 7. Does the joining create a meaning nobody said (a cause, a link, a sentence) or a change of topic
    that makes a line seem to be about something else?
 8. Do the title or caption put words in quotes that weren't said? (Only if a title is given.)
-9. Is any piece an ad, a sponsor read, an outro, or a montage teaser (a line re-cut from later)?
+9. Is any piece an ad, a sponsor read, an outro, or the creator's own montage teaser (the start of the
+   video, where lines from later are cut together)? The clip's own opening hook is not that.
 
 ## Worked examples (invented, not from any real video)
 - FAIL (rule 3): piece 1 "Did you ever bunk classes?" ... piece 2, 30 minutes later: "Haan, bilkul,
@@ -58,6 +62,13 @@ clip and it doesn't matter.
 - PASS: the narrator's own opening: "This player was one second away from making India champions."
   Piece 2, the story's end 20 minutes later: "Orange Rock was eliminated just one second before
   BTR." Same speaker, same story, in order.
+- PASS (a hook said later, moved to the front): piece 1 at 4:01, "You can't kill a lion in its own den,
+  you have to draw it out." Pieces 2-3 at 3:19-4:01: how one side lured the other out of its home city,
+  ending on that same thought. The opening line means the same heard first; the story then explains it.
+- FAIL (rule 2, a hook said later, moved to the front): piece 1 at 12:40, "I'd never work with him
+  again." Piece 2 at 10:05, a story about a director who cheated the crew. In the original the line at
+  12:40 is about a different person, an actor, after a new question. Heard first, it seems to be about
+  the director.
 
 ## Write
 `<id>-<role>.json` next to the packet:

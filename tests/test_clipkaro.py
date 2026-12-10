@@ -3221,3 +3221,351 @@ class NormalVideosUntouched(unittest.TestCase):
             self.assertEqual(common.overlap_mode(p), 'avoid')                       # one clip per moment, as in v2.6
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(voices.game_words(Path(d), p, [W('hello', 0.0, 0.4)]), set())   # no game-voice rule
+
+
+class HookFirst(unittest.TestCase):
+    """v2.18: a clip may open on its hook when the hook was said later than its setup (the owner's plan of
+    10 Dec 2026): a hook of 5 s or less plays twice, a longer one is compared by the critic (once, twice, the
+    order said), any order goes to the three judges, and the jump back after the hook gets the flash."""
+
+    ZEKE = [[241.35, 245.76], [198.87, 221.96], [228.97, 241.11]]   # a real cold open: its hook comes after the story
+    EREN = [[377.7, 383.1], [341.25, 377.7], [383.1, 393.27]]      # a 5.4 s hook from between its own pieces
+
+    @contextlib.contextmanager
+    def cfg(self, **kw):
+        from clipper import common
+        saved = common.settings
+        common.settings = lambda: dict(common.DEFAULT_SETTINGS, **kw)
+        try:
+            yield
+        finally:
+            common.settings = saved
+
+    def project(self, d):
+        """A toy video: a setup (10 s), a short hook (20 s), something after (30 s), a long hook (40 s), more (60 s)."""
+        words = (sentence('pehle ki baat suno ek din wo aaya.', 10.0) + sentence('sher ke den mein sher nahi maarte.', 20.0)
+                 + sentence('ab agla topic dekhte hain.', 30.0)
+                 + sentence('aur yahi wajah hai ki koi bhi is baat par usko defend nahi kar sakta chahe fan ho ya na ho.', 40.0)
+                 + sentence('phir sab badal gaya.', 60.0))
+        bounds, k = [], 0
+        for n in (8, 7, 5, 21, 4):
+            bounds.append((k, k + n - 1))
+            k += n
+        lines = [{'s': words[a]['s'], 'e': words[b]['e'], 'i0': a, 'i1': b,
+                  'text': ' '.join(w['w'] for w in words[a:b + 1])} for a, b in bounds]
+        pdir = Path(d) / 'output' / 'hook-test'
+        (pdir / 'transcript').mkdir(parents=True)
+        (pdir / 'transcript' / 'words.json').write_text(json.dumps(words))
+        (pdir / 'transcript' / 'sentences.json').write_text(json.dumps(lines))
+        (pdir / 'project.json').write_text(json.dumps({'language': 'hinglish', 'duration': 70.0}))
+        return pdir, words
+
+    def test_shapes_and_their_limits(self):
+        from clipper import hookfirst as hf
+        self.assertEqual(hf.shape([[10, 20], [30, 40]]), 'plain')
+        self.assertEqual(hf.shape([[10, 20]]), 'plain')
+        self.assertEqual((hf.shape(self.ZEKE), hf.shape(self.EREN)), ('move', 'move'))
+        self.assertEqual(hf.shape([[100, 104], [90, 120]]), 'twice')                 # the hook again in its own place
+        self.assertEqual(hf.shape([[50, 60], [30, 40], [10, 20]]), 'reorder')
+        self.assertEqual(hf.shape([[100, 120], [10, 20]]), 'reorder')                # a "hook" of 20 s is not a hook
+        self.assertEqual(hf.problems(self.ZEKE), [])
+        self.assertIn('overlap', hf.problems([[10, 20], [15, 30]])[0])               # the same words twice, by mistake
+        self.assertIn('at most 15 s', ' '.join(hf.problems([[100, 117], [90, 130]])))
+        self.assertEqual(hf.story_start(self.ZEKE), 1)
+        self.assertEqual(hf.span(self.ZEKE), (198.87, 245.76))
+        # "hook_first": "off": the rule before v2.18, a cold open of about 5 s played once and nothing else
+        self.assertEqual(hf.problems(self.EREN, 'off'), [])
+        self.assertTrue(hf.problems([[100, 110], [10, 20]], 'off'))
+        self.assertTrue(hf.problems([[100, 104], [90, 120]], 'off'))
+
+    def test_the_orders_follow_the_owners_rule(self):
+        from clipper import hookfirst as hf
+        with self.cfg():
+            v = dict(hf.versions(self.ZEKE))                     # 4.4 s: played twice, and the order said
+            self.assertEqual(sorted(v), ['', '~plain'])
+            self.assertEqual(hf.shape(v['']), 'twice')
+            self.assertEqual(v[''][-1], [241.35, 245.76])        # ends on the hook again: it closes the loop
+            self.assertEqual(v['~plain'], sorted(self.ZEKE))
+            v = dict(hf.versions(self.EREN))                     # 5.4 s: the critic compares all three
+            self.assertEqual(sorted(v), ['', '~plain', '~twice'])
+            self.assertEqual(v['~twice'], [[377.7, 383.1], [341.25, 393.27]])
+            self.assertEqual(v['~plain'], [[341.25, 393.27]])
+            self.assertEqual([s for s, _ in hf.versions([[50, 60], [30, 40], [10, 20]])], ['', '~plain'])
+            self.assertEqual(hf.versions([[10, 20], [30, 40]]), [])
+            self.assertEqual(hf.once(hf.twice(self.ZEKE)), self.ZEKE)                 # once <-> twice
+        with self.cfg(short_hook='once'):
+            self.assertEqual(hf.shape(dict(hf.versions(self.ZEKE))['']), 'move')
+
+    def test_which_clips_the_judges_see(self):
+        from clipper import hookfirst as hf
+        self.assertEqual(hf.judges([[10, 20], [30, 40]]), ())
+        self.assertEqual(hf.judges([[100, 110], [90, 120]]), ())                    # played twice: every line in place
+        self.assertEqual(hf.judges(self.ZEKE), ())                                  # the cold open of before
+        self.assertEqual(hf.judges([[100, 110], [10, 20]]), ('viewer',))             # a longer hook moved: one judge
+        self.assertEqual(hf.judges([[50, 60], [30, 40], [10, 20]]), hf.ROLES)       # its own order: three
+
+    def test_the_jump_back_is_shown(self):
+        from clipper import hookfirst as hf
+        meta = {'jumps': [{'t': 4.4, 'gap': -12.0}, {'t': 20.0, 'gap': 7.0}, {'t': 30.0, 'gap': 45.0}]}
+        with self.cfg():
+            self.assertEqual((hf.shown_jump(-12), hf.shown_jump(-0.5), hf.shown_jump(7), hf.shown_jump(25)),
+                             (True, False, False, True))
+            self.assertEqual([j['t'] for j in plan.long_jumps(meta)], [4.4, 30.0])   # the flash and the whoosh
+        with self.cfg(hook_jump_cue='long_jumps'):
+            self.assertEqual([j['t'] for j in plan.long_jumps(meta)], [30.0])         # as before
+        with self.cfg(hook_first='off'):
+            self.assertFalse(hf.shown_jump(-12))
+
+    def test_the_critic_reads_the_jump_back(self):
+        from clipper import critic
+        with tempfile.TemporaryDirectory() as d:
+            pdir, words = self.project(d)
+            tr = critic.Transcript(pdir)
+            moved = critic.clip_block(tr, None, 'K7', [[20.0, 22.6], [10.0, 13.1]])
+            self.assertIn('comes from EARLIER in the video', moved)
+            after = moved.split('AFTER THE CLIP')[1]
+            self.assertIn('ab agla topic', after)                 # after the hook (said last), never the hook itself
+            self.assertNotIn('sher', after)
+            twice = critic.clip_block(tr, None, 'K8', [[20.0, 22.6], [10.0, 22.6]])
+            self.assertIn('plays again at [0:12], in its own place', twice)
+            self.assertIn('comes from later', critic.clip_block(tr, None, 'K9', [[10.0, 13.1], [20.0, 22.6]]))
+
+    def test_words_heard_elsewhere_in_the_clip_are_not_cut(self):
+        words = sentence('pehle ki baat suno ek din wo aaya', 10.0) + sentence('usne sher ko dekha aur bhaag gaya.', 12.88)
+        hook, setup = [12.88, 14.35], [10.0, 12.8]                     # "usne sher ko dekha" runs on: "aur bhaag gaya."
+        got = lambda rs: cut.boundary_warnings(rs, words)              # noqa: E731
+        kinds = lambda rs: [w.split(',')[0].split(':')[0] for w in got(rs)]   # noqa: E731
+        self.assertEqual(kinds([hook]), ['starts mid-sentence', 'ends mid-sentence'])
+        # played twice: the front copy really stops mid-sentence; the rest is heard later, after the jump
+        twice = got([hook, [10.0, 15.5]])
+        self.assertEqual(len(twice), 2)
+        self.assertIn('heard later in the clip, after a jump', twice[1])
+        self.assertEqual(kinds([hook, setup]), ['starts mid-sentence', 'ends mid-sentence', 'ends mid-sentence'])
+        self.assertEqual(got([setup, [12.88, 15.5]]), [])               # straight on: "usne" follows "aaya"
+        once = got([hook, setup, [14.35, 15.5]])                        # the rest after the setup: nothing is cut
+        self.assertFalse(any('cut out' in w for w in once))
+        self.assertTrue(any('play elsewhere in the clip' in w for w in once))
+
+    def test_a_word_said_twice_in_one_sentence_is_no_false_start(self):
+        sher = sentence('Sher ke den mein jaakar aap sher ko nahin maar sakte.', 10.0)
+        self.assertIsNone(cut.false_start(sher, 0, len(sher) - 1))          # it opened hook-first clips with a doubt
+        restart = sentence('1992 se leke, 1992 peak ho gaya tha.', 10.0)
+        self.assertEqual(cut.false_start(restart, 0, len(restart) - 1)[0], '1992')
+        two = sentence('ye jo hai, ye jo hai na sabse bada scam.', 10.0)
+        self.assertEqual(cut.false_start(two, 0, len(two) - 1)[0], 'ye jo hai,')
+
+    def test_trims_inside_the_later_pieces_are_kept(self):
+        from clipper import critic
+        with tempfile.TemporaryDirectory() as d:
+            pdir, _ = self.project(d)
+            tr = critic.Transcript(pdir)
+            runs = [{'run': r, 'trim': [{'kind': 'lead-in', 'until': 'ek din wo aaya'}]} for r in (1, 2)] + [{'run': 3}]
+            got = critic.merge_trims(tr, [[20.0, 22.6], [10.0, 13.1]], runs)
+            self.assertEqual([(t['kind'], t['b']) for t in got], [('lead-in', 11.52)])
+            self.assertAlmostEqual(got[0]['saves'], 4.1, places=1)            # on the clip's clock, not the video's
+            runs = [{'run': r, 'trim': [{'kind': 'detour', 'from': 'sher ke den', 'to': 'ek din wo aaya.'}]} for r in (1, 2)]
+            self.assertEqual(critic.merge_trims(tr, [[20.0, 22.6], [10.0, 13.1]], runs), [])   # across the jump back
+
+    def test_the_critic_can_ask_for_a_hook_first(self):
+        from clipper import critic
+        with tempfile.TemporaryDirectory() as d:
+            pdir, _ = self.project(d)
+            tr = critic.Transcript(pdir)
+            hm = {'from': 'sher ke den mein', 'to': 'sher nahi maarte.'}
+            runs = [{'run': 1, 'hook_move': hm}, {'run': 2, 'hook_move': hm}, {'run': 3, 'hook_move': None}]
+            with self.cfg():
+                got = critic.merge_hook_move(tr, [[10.0, 22.6]], runs)
+                self.assertEqual((got['a'], got['b']), (20.0, 22.58))
+                self.assertEqual(got['try'], [[20.0, 22.58], [10.0, 22.6]])          # 2.6 s: played twice
+                self.assertIsNone(critic.merge_hook_move(tr, [[10.0, 22.6]], runs[1:]))   # one run is not enough
+                self.assertIsNone(critic.merge_hook_move(tr, [[20.0, 22.6], [10.0, 13.1]], runs))   # it opens on one already
+            with self.cfg(short_hook='once'):
+                self.assertEqual(critic.merge_hook_move(tr, [[10.0, 22.6]], runs)['try'], [[20.0, 22.58], [10.0, 20.0]])
+            with self.cfg(hook_first='off'):
+                self.assertIsNone(critic.merge_hook_move(tr, [[10.0, 22.6]], runs))
+
+    def test_the_best_order_wins(self):
+        from clipper import critic
+
+        def r(i, shape, score, dur, of='s1'):
+            return {'id': i, 'version_of': of, 'shape': shape, 'clip_score': score, 'duration': dur, 'ranges': [[0, dur]]}
+        out = critic.best_orders([r('s1', 'twice', 7.5, 30), r('s1~plain', 'plain', 7.5, 26)])
+        self.assertEqual(out[0]['id'], 's1~plain')                                  # a tie keeps the order said
+        out = critic.best_orders([r('s1', 'twice', 7.6, 30), r('s1~plain', 'plain', 7.5, 26)])
+        self.assertEqual((out[0]['id'], [v['id'] for v in out[0]['versions']]), ('s1', ['s1', 's1~plain']))
+        out = critic.best_orders([r('s1', 'twice', 7.8, 30), r('s1~once', 'move', 7.8, 26), r('s1~plain', 'plain', 7.0, 26)])
+        self.assertEqual(out[0]['id'], 's1~once')                                   # of two hook-first ties, the shorter
+        lone = {'id': 's2', 'shape': 'plain', 'clip_score': 6.0, 'duration': 20, 'ranges': [[0, 20]]}
+        self.assertEqual(critic.best_orders([lone]), [lone])
+
+    def test_the_critic_judges_each_order(self):
+        from clipper import critic
+        pool = [{'id': 's1', 'ranges': self.ZEKE}, {'id': 's2', 'ranges': [[10, 20]]}]
+        with self.cfg():
+            got = critic.with_versions(pool)
+            self.assertEqual([(c['id'], c['shape']) for c in got],
+                             [('s1', 'twice'), ('s1~plain', 'plain'), ('s2', 'plain')])
+            self.assertEqual({c.get('version_of') for c in got[:2]}, {'s1'})
+        with self.cfg(hook_first='off'):
+            self.assertEqual([c['id'] for c in critic.with_versions(pool)], ['s1', 's2'])     # as before
+        with tempfile.TemporaryDirectory() as d:
+            pdir, _ = self.project(d)
+            (pdir / 'clips.json').write_text(json.dumps({'clips': [{'title': 'x', 'ranges': [[10.0, 20.0], [15.0, 25.0]]}]}))
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                kind, pool = critic.load_pool(pdir, 'clips')        # a broken order is named; nothing is refused
+            self.assertIn('WARNING', out.getvalue())
+            self.assertEqual(len(pool), 1)
+
+    def test_the_meaning_check_for_clips(self):
+        from clipper import honesty
+        with tempfile.TemporaryDirectory() as d:
+            pdir, _ = self.project(d)
+            hook, setup = [40.0, 47.9], [10.0, 13.1]                # a 7.9 s hook: longer than the cold open
+            (pdir / 'clips.json').write_text(json.dumps({'clips': [
+                {'id': 1, 'title': 'twice', 'ranges': [hook, [10.0, 47.9]]},          # every line in its place: none
+                {'id': 2, 'title': 'moved', 'ranges': [hook, setup]},                 # one judge
+                {'id': 3, 'title': 'own order', 'ranges': [[60.0, 61.5], hook, setup]}]}))   # three judges
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                honesty.clip_checks(pdir)
+            self.assertIn('clip-2.txt', out.getvalue())
+            self.assertIn('one judge, role viewer', out.getvalue())
+            self.assertIn('three judges', out.getvalue())
+            self.assertFalse((pdir / 'honesty' / 'clip-1.txt').exists())
+            packet = (pdir / 'honesty' / 'clip-2.txt').read_text(encoding='utf-8')
+            self.assertIn('the next piece was said 0:30 before the piece just heard', packet)   # 40.0 -> 10.0
+            self.assertIn('(word for word, 26.9 s) sher ke den mein sher nahi maarte. ab agla topic', packet)
+            self.assertIn('WHAT WAS CUT BETWEEN THE PIECES (in video order)', packet)
+            self.assertIn('between piece 2 and piece 1', packet)
+            ans = lambda v: json.dumps({'verdict': v, 'rules': {}, 'reason': f'{v} because'})   # noqa: E731
+            (pdir / 'honesty' / 'clip-2-viewer.json').write_text(ans('fail'))
+            for role, v in (('auditor', 'pass'), ('advocate', 'unsure'), ('viewer', 'pass')):
+                (pdir / 'honesty' / f'clip-3-{role}.json').write_text(ans(v))
+            with contextlib.redirect_stdout(io.StringIO()):
+                honesty.clip_checks(pdir)
+            clips = json.loads((pdir / 'clips.json').read_text())['clips']
+            self.assertEqual(clips[1]['ranges'], [setup, hook])                       # back to the order said
+            self.assertEqual((clips[1]['hook_check']['verdict'], clips[1]['hook_check']['was']), ('fail', [hook, setup]))
+            self.assertTrue(clips[1]['honesty_note'].startswith('put back in the order said: viewer: fail because'))
+            self.assertEqual(clips[2]['hook_check']['verdict'], 'check')              # one objection of three: a note
+            self.assertIn('unsure because', clips[2]['honesty_note'])
+            self.assertEqual(clips[2]['ranges'], [[60.0, 61.5], hook, setup])
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                honesty.clip_checks(pdir)
+            self.assertIn('no clip needs the meaning check', out.getvalue())
+            # cut --check: the order the judges chose is no "drift" from the critic's idea
+            critic_list = {'s2': {'ranges': [hook, setup]}}
+            self.assertEqual(cut.drift_warnings(dict(clips[1], **{'from': 's2'}), critic_list), [])
+            self.assertTrue(cut.drift_warnings({'from': 's2', 'ranges': [setup, hook]}, critic_list))   # by hand: asked
+
+    def test_a_line_touching_a_piece_is_not_marked_inside(self):
+        from clipper import honesty
+        lines = [{'s': 146.66, 'e': 148.982, 'text': 'Vah vahaan par sabhi Marleyans ko khatam kar sakta hai.'},
+                 {'s': 148.98, 'e': 152.72, 'text': 'Second reason friend yah hua.'}]
+        self.assertEqual(honesty.fmt_lines(lines, [[148.98, 165.92]]),
+                         ['[146.7] Vah vahaan par sabhi Marleyans ko khatam kar sakta hai.',
+                          '>>> [149.0] Second reason friend yah hua. <<<'])
+
+    def test_the_studio_keeps_the_hook_first(self):
+        from clipper import studio
+        clip = {'id': 4, 'ranges': [[100.0, 104.0], [80.0, 92.0], [95.0, 99.0]], 'framing': [[80.0, 104.0, 'left']]}
+        self.assertEqual(studio.framing_now(clip), 'left')                         # the whole clip, whatever the order
+        c, _ = studio.change_clip(clip, {'add': [[92.0, 95.0]]}, [])
+        self.assertEqual(c['ranges'], [[100.0, 104.0], [80.0, 99.0]])              # the hook stays in front
+        self.assertEqual(c['framing'], [[80.0, 104.0, 'left']])
+        n, _ = studio.change_clip(clip, {'order': 'normal'}, [])
+        self.assertEqual((n['ranges'], n['hook_order']), ([[80.0, 92.0], [95.0, 99.0], [100.0, 104.0]], clip['ranges']))
+        back, _ = studio.change_clip(n, {'order': 'hook'}, [])
+        self.assertEqual((back['ranges'], 'hook_order' in back), (clip['ranges'], False))
+        with self.assertRaises(ValueError):
+            studio.change_clip(clip, {'add': [[97.0, 102.0]]}, [])                 # would play part of the hook twice
+        with self.assertRaises(ValueError):
+            studio.change_clip({'id': 5, 'ranges': [[10.0, 20.0]]}, {'order': 'hook'}, [])
+        trimmed, _ = studio.change_clip(n, {'end': 103.0}, [])                    # new edges: the old order no longer fits
+        self.assertEqual((trimmed['ranges'][-1], 'hook_order' in trimmed), ([100.0, 103.0], False))
+        with self.assertRaises(ValueError):
+            studio.change_clip(trimmed, {'order': 'hook'}, [])
+
+    def test_more_clips_skips_an_idea_whose_normal_order_won(self):
+        from clipper import more
+        with tempfile.TemporaryDirectory() as d:
+            pdir = Path(d)
+            (pdir / 'critic').mkdir()
+            (pdir / 'critic' / 'critic.json').write_text(json.dumps({'clips': [
+                {'id': 'c3~plain', 'version_of': 'c3', 'ranges': [[10.0, 20.0], [40.0, 44.0]], 'clip_score': 5.0}]}))
+            (pdir / 'candidates.json').write_text(json.dumps([
+                {'id': 'c3', 'ranges': [[40.0, 44.0], [10.0, 20.0]], 'score': 8},
+                {'id': 'c4', 'ranges': [[60.0, 70.0]], 'score': 6}]))
+            self.assertEqual([x['id'] for x in more.ideas(pdir)], ['c3~plain', 'c4'])
+
+    def test_a_reaction_first_clip_starts_its_story_at_the_event(self):
+        from clipper import watch
+        with tempfile.TemporaryDirectory() as d:
+            pdir = Path(d)
+            (pdir / 'frames').mkdir()
+            (pdir / 'project.json').write_text('{}')
+            (pdir / 'clips.json').write_text(json.dumps({'clips': [
+                {'id': 1, 'ranges': [[120.0, 123.0], [110.0, 140.0]]}]}))          # the reaction first, then the story
+            (pdir / 'frames' / 'events.json').write_text(json.dumps([
+                {'spot': 1, 'event_at': 100.0, 'end': 140.0, 'where': 'game', 'title': 'A', 'why': ''}]))
+            with mock.patch.object(watch, '_video', return_value=Path('v.mp4')), mock.patch.object(watch, 'exact_sheet'):
+                done = watch.apply_events(pdir)
+            self.assertEqual([w for w, _, _ in done], ['starts at its event'])
+            ranges = json.loads((pdir / 'clips.json').read_text())['clips'][0]['ranges']
+            self.assertEqual(ranges, [[120.0, 123.0], [98.5, 140.0]])                 # the story starts earlier, not the hook
+
+    def test_sounds_and_emojis_land_both_times(self):
+        from clipper import edit
+        meta = {'parts': [[20.0, 22.6], [10.0, 22.6]]}
+        self.assertEqual(edit.mood_marks([[21.0, 'shock']], meta), [(1.0, 'shock'), (13.6, 'shock')])
+        self.assertEqual([m[2] for m in edit.emoji_times([['sher', 'x', 21.0]], meta)], [1.0, 13.6])
+        self.assertEqual(edit.mood_marks([[15.0, 'funny']], {'parts': [[10.0, 15.0], [15.0, 20.0]]}), [(5.0, 'funny')])
+
+    def test_learn_tells_hook_first_apart(self):
+        from clipper import learn
+        with tempfile.TemporaryDirectory() as d:
+            pdir = Path(d)
+            (pdir / 'project.json').write_text(json.dumps({'language': 'hinglish'}))
+            (pdir / 'clips.json').write_text(json.dumps({'clips': [{'id': 1, 'title': 'T', 'ranges': self.ZEKE}]}))
+            f = learn.clip_facts(pdir, 1, {})
+        self.assertEqual((f['order'], f['story'], f['pieces']), ('move', False, 3))   # not a "story" any more
+        rows = [{'result': x, 'numbers': {'watched_pct': w}, 'facts': {'order': o}}
+                for x, w, o in ((0.8, 90, 'twice'), (0.7, 80, 'move'), (0.6, 70, 'twice'), (0.2, 40, 'plain'))]
+        self.assertEqual(learn.group_line(rows, 'hook first', lambda r: r['facts']['order'] != 'plain', watched=True),
+                         'hook first: 3 clips, typical result 0.7, typical watched 80 %')
+
+    def test_part_readers_may_open_on_the_hook(self):
+        from clipper import topics as tp
+        words = (sentence('pehle ye samjho ki unke paas koi option hi nahi bacha tha yaar.', 100.0)
+                 + sentence('dono taraf se pressure aa raha tha aur time bhi kam tha bhai.', 105.0)
+                 + sentence('sher ke den mein jaakar sher nahi maarte.', 110.0)
+                 + sentence('isliye unhone pehle usko bahar nikala tha dekho.', 114.0))
+        bounds, k = [], 0
+        for n in (12, 13, 8, 8):
+            bounds.append((k, k + n - 1))
+            k += n
+        lines = [{'s': words[a]['s'], 'e': words[b]['e'], 'i0': a, 'i1': b} for a, b in bounds]
+        tr = tp.Transcript(words, lines, [])
+        piece = lambda f, fl, l, ll: {'first': f, 'first_line': fl, 'last': l, 'last_line': ll}   # noqa: E731
+        hook = piece('sher ke den mein jaakar', 110.0, 'jaakar sher nahi maarte.', 110.0)
+        setup = piece('pehle ye samjho ki unke', 100.0, 'jaakar sher nahi maarte.', 110.0)
+        part = {'part': 1, 'stretch': [0.0, 400.0], 'context': [0.0, 400.0], 'blocks': []}
+        cand = {'id': 'c1', 'title': 'Sher ka den', 'hook_type': 'contrarian', 'score': 8, 'why': 'hook first',
+                'pieces': [hook, setup]}                                  # the hook, then the story with it again
+        pb = tp.Problems()
+        _, cands, _, _ = tp.read_part(tr, pb, part, {'topics': [], 'blocks': [], 'candidates': [cand]}, 10.0)
+        self.assertEqual(pb.errors, [])
+        self.assertEqual(len(cands[0]['ranges']), 2)
+        four = dict(cand, pieces=[hook, piece('pehle ye samjho ki unke', 100.0, 'koi option hi nahi bacha tha yaar.', 100.0),
+                                  piece('dono taraf se pressure aa', 105.0, 'time bhi kam tha bhai.', 105.0),
+                                  piece('isliye unhone pehle usko bahar', 114.0, 'bahar nikala tha dekho.', 114.0)])
+        pb = tp.Problems()
+        tp.read_part(tr, pb, part, {'topics': [], 'blocks': [], 'candidates': [four]}, 10.0)
+        self.assertEqual(pb.errors, [])                                    # 4 pieces: the first is a hook said later
+        flat = dict(four, pieces=four['pieces'][1:3] + [hook] + four['pieces'][3:])
+        pb = tp.Problems()
+        tp.read_part(tr, pb, part, {'topics': [], 'blocks': [], 'candidates': [flat]}, 10.0)
+        self.assertTrue(any('at most 3 pieces' in m for _, m in pb.errors))
+        overlap = dict(cand, pieces=[setup, piece('dono taraf se pressure aa', 105.0, 'bahar nikala tha dekho.', 114.0)])
+        pb = tp.Problems()
+        tp.read_part(tr, pb, part, {'topics': [], 'blocks': [], 'candidates': [overlap]}, 10.0)
+        self.assertTrue(any('overlap' in m for _, m in pb.errors))

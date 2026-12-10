@@ -45,8 +45,10 @@ or pay off the setup, said by the right person, meaning the same thing? If not, 
 
 Then build **up to 2 deep clips** and **the best continuous clip** around the payoff (one piece,
 15-75 s; it is the fair comparison: a deep clip is kept only if it scores at least as high).
-- **2-3 pieces**, in the order they were said. One exception: a cold-open line of 2-5 s may go
-  first if it raises the question (never the answer) and means the same when heard first.
+- **2-3 pieces**, in the order they were said. One exception, a **hook first**
+  (`picking-moments.md`, that section): a hook of 2-15 s said later may go first, as an extra piece,
+  when it means the same heard first; it may play again in its own place (a hook of 5 s or less always
+  does). Never the answer or the payoff as the hook.
 - **A boast-fail thread** (the file says BOAST-FAIL): a story clip, `"kind": "story"`, of **up to 6
   pieces** in the order they happened: the boast, the beats that build it, the fail, the reaction. A
   piece may be a line without words (the game-over screen, a crash): `{"note_line": <its start seconds>}`.

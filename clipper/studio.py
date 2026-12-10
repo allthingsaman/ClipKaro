@@ -23,8 +23,11 @@ The changes (any of them):
      "add": [[402.1, 409.5]],                             (v2.10.1) another moment added (in time order)
      "emoji_add": [["girne", "💥", 10034.1]],               (v2.10.1) your own emoji on the word said at that second
      "sfx_add": [[10021.3, "funny"]],                     (v2.10.1) your own sound (a mood of your sound library)
-     "broll_off": [1]}                                    (v2.14) the b-roll pieces switched off (by their number), the
+     "broll_off": [1],                                    (v2.14) the b-roll pieces switched off (by their number), the
                                                           rest on
+     "order": "normal" | "hook"}                          (v2.18) a clip that opens on a hook from later played in
+                                                          the order said (its hook-first order is kept in
+                                                          "hook_order"), or back to the hook-first order
 
 It writes the same clips.json fields Claude writes ("ranges", "framing", "emoji", "sfx"; a switched-off emoji or
 sound waits in "emoji_off" / "sfx_off", so it can come back), fixes words like `fixword --at` (or marks them
@@ -41,6 +44,7 @@ import sys
 import time
 from pathlib import Path
 
+from . import hookfirst as hf
 from .common import die, load_json, project_dir, save_json
 
 FRAMINGS = ('auto', 'left', 'right', 'center', 'split', 'full')
@@ -95,7 +99,7 @@ def nearest_word(words, s, within=0.3):
 
 def framing_now(clip):
     fr, sf = clip.get('framing') or [], clip.get('show_full') or []
-    a, b = clip['ranges'][0][0], clip['ranges'][-1][1]
+    a, b = hf.span(clip['ranges'])                  # the clip's stretch of the video, whatever the play order
     if not fr and not sf:
         return 'auto'
     if len(fr) == 1 and not sf and fr[0][0] <= a + 0.05 and fr[0][1] >= b - 0.05:
@@ -157,6 +161,8 @@ def info(pdir, cid):
         'captions': groups, 'hidden': hidden, 'pieces_words': pieces,
         'moods_available': [{'mood': m, 'sounds': n} for m, n in moods],
         'framing': framing_now(clip), 'framings': [] if layout in ('facecam', 'horizontal') else list(FRAMINGS),
+        'order': hf.shape(clip['ranges']), 'order_label': hf.label(clip['ranges']),
+        'can_hook_order': bool(clip.get('hook_order')),
         'emoji': [{'word': e[0], 'char': e[1], 'at': e[2] if len(e) > 2 else None, 'on': True} for e in clip.get('emoji') or []]
                  + [{'word': e[0], 'char': e[1], 'at': e[2] if len(e) > 2 else None, 'on': False}
                     for e in clip.get('emoji_off') or []],
@@ -194,6 +200,17 @@ def change_clip(clip, ch, words):
     from .fixword import replace_at
     c = json.loads(json.dumps(clip))
     rs = c['ranges']
+    if 'order' in ch:                                           # hook first (v2.18): the normal order and back
+        if ch['order'] == 'normal':
+            if hf.hook_first(rs):
+                c['hook_order'] = rs
+                rs = [[round(a, 3), round(b, 3)] for a, b in hf.plain_order(rs)]
+        elif ch['order'] == 'hook':
+            if not c.get('hook_order'):
+                raise ValueError('this clip has no hook-first order to go back to')
+            rs = c.pop('hook_order')
+        else:
+            raise ValueError('order must be "normal" or "hook"')
     if 'start' in ch:
         s = float(ch['start'])
         if not 0 <= s < rs[0][1] - 1.0:
@@ -214,13 +231,19 @@ def change_clip(clip, ch, words):
         a, b = float(a), float(b)
         if b - a < 1.0:
             raise ValueError('an added moment must be at least 1 s long')
-        rs = merge(rs + [[round(a, 2), round(b, 2)]])
+        rs = add_moment(rs, [round(a, 2), round(b, 2)])
     rs = [r for r in rs if r[1] - r[0] >= MIN_PIECE]
     if not rs:
         raise ValueError('nothing would be left of the clip')
+    if c.get('hook_order') and any(k in ch for k in ('start', 'end', 'cut', 'add')):
+        c.pop('hook_order')                     # the saved hook-first order no longer fits the new edges
+    order = hf.problems(rs)
+    if order:
+        raise ValueError(order[0])
     c['ranges'] = rs
+    lo, hi = hf.span(rs)
     if whole and c.get('framing'):
-        c['framing'] = [[rs[0][0], rs[-1][1], c['framing'][0][2]]]
+        c['framing'] = [[lo, hi, c['framing'][0][2]]]
     total = sum(b - a for a, b in rs)
     if not 3.0 <= total <= 600.0:
         raise ValueError(f'the clip would be {total:.0f} s long')
@@ -231,7 +254,7 @@ def change_clip(clip, ch, words):
         c.pop('framing', None)
         c.pop('show_full', None)
         if f != 'auto':
-            c['framing'] = [[rs[0][0], rs[-1][1], f]]
+            c['framing'] = [[lo, hi, f]]
     if 'emoji_off' in ch:
         off = set(ch['emoji_off'] or [])
         every = (c.get('emoji') or []) + (c.get('emoji_off') or [])
@@ -297,6 +320,25 @@ def subtract(ranges, a, b):
         if b < y:
             out.append([round(b, 2), y])
     return out
+
+
+def add_moment(ranges, new):
+    """The clip with another moment added in time order (v2.10.1). A clip that opens on a hook from later
+    keeps it in front (v2.18); in a clip in its own order the moment joins the piece it touches, or goes
+    right after the piece that comes before it in the video."""
+    sh = hf.shape(ranges)
+    if sh == 'plain':
+        return merge(ranges + [new])
+    if sh in ('move', 'twice'):
+        return [list(ranges[0])] + merge(ranges[1:] + [new])
+    rs = [list(r) for r in ranges]
+    for r in rs:
+        if new[0] <= r[1] + 0.05 and r[0] <= new[1] + 0.05:
+            r[0], r[1] = min(r[0], new[0]), max(r[1], new[1])
+            return rs
+    before = [i for i, r in enumerate(rs) if r[1] <= new[0]]
+    at = max(before, key=lambda i: rs[i][1]) + 1 if before else min(range(len(rs)), key=lambda i: rs[i][0])
+    return rs[:at] + [new] + rs[at:]
 
 
 def merge(ranges):

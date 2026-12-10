@@ -19,6 +19,8 @@ still matter.
      in the middle of a good moment** ("comment karo agar dekh rahe ho", "subscribe", reading a donation):
      cut it out as a gap between pieces, in the order said. `cut` may then warn "starts mid-sentence" for
      the piece after the gap: that's expected when the piece starts right after the cut-out ask.
+     No **hook first** here (a hook moved from later, or played twice): live clips are posted at once,
+     with no critic and no judges, so live clipping keeps the order said, as before.
    - Notes like `[voice raised]`, `[shouting]`, `[explosion]`, `[big action on screen]`,
      `[chat exploded ~15 s: KEKW]`, `[viewers clipped this x2]` show where to look. The audience notes
      come a few seconds late and are approximate: find the real moment in the words just before them.

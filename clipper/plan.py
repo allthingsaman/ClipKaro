@@ -17,7 +17,8 @@ import re
 import struct
 from pathlib import Path
 
-from .common import FPS, H, JUMP_FLASH, W, has_devanagari, is_sentence_end, norm_token
+from .common import FPS, H, W, has_devanagari, is_sentence_end, norm_token
+from . import hookfirst as hf
 from . import layout
 from . import sfx as sfxlib
 from . import stars as starlib
@@ -519,8 +520,9 @@ def sfx_cues(transitions, beats, duration, mode='auto', fps=FPS, jumps=(), moods
 
 
 def long_jumps(meta):
-    """Joins that skip more than JUMP_FLASH seconds of the video (the ones cut shows with a flash)."""
-    return [j for j in meta.get('jumps', []) if abs(j['gap']) > JUMP_FLASH]
+    """The joins cut shows with a flash: those that skip more than JUMP_FLASH seconds of the video, and (v2.18)
+    every jump back after a hook ("hook_jump_cue")."""
+    return [j for j in meta.get('jumps', []) if hf.shown_jump(j['gap'])]
 
 
 def jump_labels(jumps, duration, upper=True):

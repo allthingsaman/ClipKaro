@@ -36,11 +36,13 @@ import argparse
 import bisect
 import csv
 import hashlib
+import math
 import random
 import shutil
 import statistics
 import time
 
+from . import hookfirst as hf
 from . import sound
 from .cut import boundary_warnings
 from .common import OUTPUT, bold_note, die, fmt_ts, load_json, norm_token, overlap_mode, project_dir, save_json
@@ -131,8 +133,9 @@ def clip_block(tr, cues, label, ranges):
     rows = [f'## {label} ({dur:.0f} s)']
     off = 0.0
     for k, (a, b) in enumerate(ranges):
-        if k:
-            rows.append('[--- cut: the next piece comes from later in the video ---]')
+        if k:                                    # v2.18: a hook-first clip jumps back to what came before
+            back = a < ranges[k - 1][0] - 0.05
+            rows.append(f'[--- cut: the next piece comes from {"EARLIER" if back else "later"} in the video ---]')
         lines = sorted(tr.lines_in(a, b) + [(n['s'], n['note']) for n in tr.silent if a <= n['s'] < b])
         marks = sound.markers(cues, a, b)
         starts = [t0 for t0, _ in lines]
@@ -144,9 +147,15 @@ def clip_block(tr, cues, label, ranges):
             rows.append(f'[{mmss(off + t0 - a)}] {text}' + (f' {here}' if here else ''))
         off += b - a
     facts = boundary_warnings(ranges, tr.words)
+    again = hf.repeat_at(ranges)
+    if again:
+        facts.append(f'the opening line ({again[1]:.0f} s) plays again at [{mmss(again[0])}], in its own place: '
+                     f'on purpose (the clip opens on it as a teaser)')
     if facts:
         rows.append('CHECKED BY CODE (facts): ' + '; '.join(facts))
-    rows.append(f'AFTER THE CLIP (NOT IN THE CLIP, the viewer never hears this): {tr.after(ranges[-1][1]) or "(the video ends)"}')
+    # what comes right after the latest moment of the clip (a hook taken from after the story is in the clip)
+    rows.append(f'AFTER THE CLIP (NOT IN THE CLIP, the viewer never hears this): '
+                f'{tr.after(hf.span(ranges)[1]) or "(the video ends)"}')
     return '\n'.join(rows)
 
 
@@ -161,17 +170,38 @@ def load_pool(pdir, source):
                          'twin': c.get('twin')} for c in cands]
     cands = load_json(pdir / 'candidates.json')
     if source != 'clips' and cands:
-        return 'candidates', [{'id': c['id'], 'ranges': c['ranges'], 'title': c.get('title'),
-                               'topic': c.get('topic'), 'sensitive': c.get('sensitive')} for c in cands]
+        return 'candidates', with_versions([{'id': c['id'], 'ranges': c['ranges'], 'title': c.get('title'),
+                                             'topic': c.get('topic'), 'sensitive': c.get('sensitive')} for c in cands])
     clips = load_json(pdir / 'clips.json')
     if not clips:
         die(f'nothing to judge in {pdir.name}: write a shortlist to clips.json (short video) or run '
             f'`python run.py topics` (long video) first')
     clips = clips.get('clips', clips) if isinstance(clips, dict) else clips
+    bad = [f's{i + 1} "{c.get("title") or ""}": {p}' for i, c in enumerate(clips) for p in hf.problems(c['ranges'])]
+    if bad and hf.mode() != 'off':                # v2.18: the play order is checked (a warning: nothing is refused)
+        print('WARNING: the order of these clips\' pieces looks wrong; fix clips.json and start again with --fresh '
+              'unless it is on purpose:\n   ' + '\n   '.join(bad))
     # "from": the idea's id in the round before (a repaired clip keeps its original's id)
-    return 'clips', [{'id': f's{i + 1}', 'ranges': c['ranges'], 'title': c.get('title'), 'clip_index': i,
-                      **({'origin': c['from']} if c.get('from') else {})}
-                     for i, c in enumerate(clips)]
+    return 'clips', with_versions([{'id': f's{i + 1}', 'ranges': c['ranges'], 'title': c.get('title'),
+                                    'clip_index': i, **({'origin': c['from']} if c.get('from') else {})}
+                                   for i, c in enumerate(clips)])
+
+
+def with_versions(pool):
+    """Hook first (v2.18): a clip that opens on a hook said later is judged in its other orders too, blind,
+    next to the others: a short hook played twice (or once, "short_hook"), a longer one once and twice, and
+    each next to its normal order. merge() keeps the best of each idea. "hook_first": "off": as before."""
+    if hf.mode() == 'off':
+        return [dict(c, shape=hf.shape(c['ranges'])) for c in pool]
+    out = []
+    for c in pool:
+        vs = [] if hf.problems(c['ranges']) else hf.versions(c['ranges'])   # a broken order: judged as it is
+        if not vs:
+            out.append(dict(c, shape=hf.shape(c['ranges'])))
+            continue
+        for suffix, rs in vs:
+            out.append(dict(c, id=c['id'] + suffix, ranges=rs, shape=hf.shape(rs), version_of=c['id']))
+    return out
 
 
 def signature(pool):
@@ -299,41 +329,45 @@ def check_run(plan, r, ans):
     return probs
 
 
-def locate(tr, ranges, quote):
-    """Start time of a quoted line inside the clip, or None."""
+def find_quote(tr, ranges, quote, end=False):
+    """(video second, piece index) of a quoted line inside the clip, the first time it plays (its first word's
+    start, or with end=True its last quoted word's end), or None. Pieces are searched in play order."""
     q = [t for t in (norm_token(x) for x in quote.split()) if t]
     if len(q) < 2:
         return None
-    ws = [w for a, b in ranges for w in tr.words_in(a, b)]
-    toks = [norm_token(w['w']) for w in ws]
+    ws = [(w, k) for k, (a, b) in enumerate(ranges) for w in tr.words_in(a, b)]
+    toks = [norm_token(w['w']) for w, _ in ws]
     n = min(len(q), 6)
     for i in range(len(toks) - n + 1):
         if toks[i:i + n] == q[:n]:
-            return ws[i]['s']
+            if not end:
+                return ws[i][0]['s'], ws[i][1]
+            j = i + n - 1
+            while j + 1 < len(toks) and j + 1 - i < len(q) and toks[j + 1] == q[j + 1 - i]:
+                j += 1
+            return ws[j][0]['e'], ws[j][1]
     return None
+
+
+def locate(tr, ranges, quote):
+    """Start time of a quoted line inside the clip, or None."""
+    got = find_quote(tr, ranges, quote)
+    return got[0] if got else None
 
 
 def locate_end(tr, ranges, quote):
     """End time of a quoted line inside the clip (its last quoted word), or None."""
-    q = [t for t in (norm_token(x) for x in quote.split()) if t]
-    if len(q) < 2:
-        return None
-    ws = [w for a, b in ranges for w in tr.words_in(a, b)]
-    toks = [norm_token(w['w']) for w in ws]
-    n = min(len(q), 6)
-    for i in range(len(toks) - n + 1):
-        if toks[i:i + n] == q[:n]:
-            j = i + n - 1
-            while j + 1 < len(toks) and j + 1 - i < len(q) and toks[j + 1] == q[j + 1 - i]:
-                j += 1
-            return ws[j]['e']
-    return None
+    got = find_quote(tr, ranges, quote, end=True)
+    return got[0] if got else None
 
 
 def merge_trims(tr, ranges, runs):
     """Trims ("dead weight") that most runs agree on, with their times: lead-in (start later), tail (end
-    earlier), detour (cut out of the middle). Proposed by at least 2 of 3 runs (times within 1.5 s)."""
-    start, end = ranges[0][0], ranges[-1][1]
+    earlier), detour (cut out of the middle). Proposed by at least 2 of 3 runs (times within 1.5 s).
+    Measured on the clip's own clock, so a hook-first clip (v2.18) keeps the trims inside its later pieces;
+    a detour lies inside one piece unless the pieces play in the order said."""
+    dur = sum(b - a for a, b in ranges)
+    plain = not hf.hook_first(ranges)
     found = []
     for x in runs:
         for t in x.get('trim') or []:
@@ -341,17 +375,23 @@ def merge_trims(tr, ranges, runs):
                 continue
             k = t.get('kind')
             if k == 'lead-in' and t.get('until'):
-                a = locate(tr, ranges, t['until'])
-                if a is not None and a - start >= 1.0:
-                    found.append({'kind': k, 'a': start, 'b': a, 'text': t['until'], 'run': x['run']})
+                got = find_quote(tr, ranges, t['until'])
+                if got and hf.play_at(ranges, *got) >= 1.0:
+                    found.append({'kind': k, 'a': ranges[0][0], 'b': got[0], 'saves': hf.play_at(ranges, *got),
+                                  'text': t['until'], 'run': x['run']})
             elif k == 'tail' and t.get('after'):
-                b = locate_end(tr, ranges, t['after'])
-                if b is not None and end - b >= 1.0:
-                    found.append({'kind': k, 'a': b, 'b': end, 'text': t['after'], 'run': x['run']})
+                got = find_quote(tr, ranges, t['after'], end=True)
+                if got and dur - hf.play_at(ranges, *got) >= 1.0:
+                    found.append({'kind': k, 'a': got[0], 'b': ranges[-1][1], 'saves': dur - hf.play_at(ranges, *got),
+                                  'text': t['after'], 'run': x['run']})
             elif k == 'detour' and t.get('from') and t.get('to'):
-                a, b = locate(tr, ranges, t['from']), locate_end(tr, ranges, t['to'])
-                if a is not None and b is not None and b - a >= 2.0 and a > start and b < end:
-                    found.append({'kind': k, 'a': a, 'b': b, 'text': f"{t['from']} ... {t['to']}", 'run': x['run']})
+                ga, gb = find_quote(tr, ranges, t['from']), find_quote(tr, ranges, t['to'], end=True)
+                if not ga or not gb or not (plain or ga[1] == gb[1]):
+                    continue
+                pa, pb_ = hf.play_at(ranges, *ga), hf.play_at(ranges, *gb)
+                if pb_ - pa >= 2.0 and pa > 0 and pb_ < dur:
+                    found.append({'kind': k, 'a': ga[0], 'b': gb[0], 'saves': pb_ - pa,
+                                  'text': f"{t['from']} ... {t['to']}", 'run': x['run']})
     need = len(runs) // 2 + 1
     out = []
     for f in found:
@@ -359,8 +399,36 @@ def merge_trims(tr, ranges, runs):
         if len({g['run'] for g in same}) >= need and not any(o['kind'] == f['kind'] and abs(o['a'] - f['a']) <= 1.5
                                                             and abs(o['b'] - f['b']) <= 1.5 for o in out):
             out.append({'kind': f['kind'], 'a': round(f['a'], 2), 'b': round(f['b'], 2), 'text': f['text'],
-                        'saves': round(f['b'] - f['a'], 1)})
+                        'saves': round(f['saves'], 1)})
     return out
+
+
+def merge_hook_move(tr, ranges, runs):
+    """The critics' "hook_move" (v2.18): a stronger opening line said later in the clip, to open on while what
+    comes before it stays. Kept when most runs name the same line (times within 1.5 s). Returns {'a', 'b',
+    'text', 'try': the ranges to judge in the repair round} or None."""
+    if hf.hook_first(ranges) or hf.mode() == 'off':
+        return None
+    found = []
+    for x in runs:
+        hm = x.get('hook_move')
+        if not (isinstance(hm, dict) and hm.get('from') and hm.get('to')):
+            continue
+        ga, gb = find_quote(tr, ranges, hm['from']), find_quote(tr, ranges, hm['to'], end=True)
+        if not ga or not gb or ga[1] != gb[1] or not 1.0 <= gb[0] - ga[0] <= hf.HOOK_MAX + 0.01:
+            continue
+        if hf.play_at(ranges, *ga) < 2.0:          # it already opens the clip
+            continue
+        found.append((ga[0], gb[0], f"{hm['from']} ... {hm['to']}", x['run']))
+    need = len(runs) // 2 + 1
+    for a, b, text, _ in found:
+        same = {r for a2, b2, _, r in found if abs(a2 - a) <= 1.5 and abs(b2 - b) <= 1.5}
+        if len(same) >= need:
+            # 2 decimals: the start rounded down and the end up, or the captions lose the hook's first word
+            a2, b2 = math.floor(a * 100) / 100, math.ceil(b * 100) / 100
+            return {'a': a2, 'b': b2, 'text': text,
+                    'try': [[round(x, 2), round(y, 2)] for x, y in hf.opened_on(ranges, a2, b2)]}
+    return None
 
 
 def peaks(project, topics):
@@ -476,6 +544,29 @@ def keep_place(res, prev):
         res['rank_score'] = max(res['rank_score'], before.get('rank_score', before['clip_score']))
 
 
+def best_orders(results):
+    """Hook first (v2.18): of the orders an idea was judged in, only the best stays in the list (the owner's
+    rule, 10 Dec 2026): a hook-first order must score more than the normal order (a tie keeps the normal
+    order), and of two hook-first orders that tie, the shorter wins. The winner lists all of them under
+    "versions" (best first)."""
+    groups, out = {}, []
+    for r in results:
+        groups.setdefault(r.get('version_of') or r['id'], []).append(r)
+    for members in groups.values():
+        if len(members) == 1:
+            out.append(members[0])
+            continue
+        plain = next((m for m in members if m.get('shape') == 'plain'), None)
+        hooks = [m for m in members if m.get('shape') != 'plain']
+        best = max(hooks, key=lambda m: (m['clip_score'], -m['duration'])) if hooks else plain
+        win = best if plain is None or best['clip_score'] > plain['clip_score'] else plain
+        win['versions'] = [{'id': m['id'], 'shape': m.get('shape'), 'clip_score': m['clip_score'],
+                            'duration': m['duration'], 'ranges': m['ranges']}
+                           for m in sorted(members, key=lambda m: (-m['clip_score'], m['duration']))]
+        out.append(win)
+    return out
+
+
 def merge(pdir, plan, answers, prev=None):
     project = load_json(pdir / 'project.json', {}) or {}
     from .learn import learned_weights              # v2.11: the weights learned from your clips' real views
@@ -544,22 +635,30 @@ def merge(pdir, plan, answers, prev=None):
             notes.append({'lead-in': f"trim? lead-in: start at {fmt_ts(t['b'])} (\"{t['text']}\"), saves {t['saves']} s",
                           'tail': f"trim? tail: end at {fmt_ts(t['a'])} (after \"{t['text']}\"), saves {t['saves']} s",
                           'detour': f"trim? detour {fmt_ts(t['a'])}-{fmt_ts(t['b'])}: cut \"{t['text']}\" out, saves {t['saves']} s"}[t['kind']])
-        res['status'] = 'fix' if failed else 'check' if split or res['trims'] else 'clean'
+        res['hook_move'] = merge_hook_move(tr, c['ranges'], runs)
+        if res['hook_move']:            # a stronger opener said later: open on it, keep what comes before (v2.18)
+            hm = res['hook_move']
+            notes.append(f"hook? a stronger opening line is said later, at {fmt_ts(hm['a'])} (\"{hm['text']}\", "
+                         f"{hm['b'] - hm['a']:.0f} s): open on it and keep what comes before it: try {hm['try']}")
+        res['status'] = 'fix' if failed else 'check' if split or res['trims'] or res['hook_move'] else 'clean'
         res['notes'] = notes
         res['reason'] = '; '.join(notes)
         res['hints'] = hints(c, pk, teased, cues)
         res['rank_score'] = round(res['clip_score'] + bonus(res['hints']), 2)
-        keep_place(res, prev)
         out.append(res)
+    judged = out
+    out = best_orders(out)
+    for res in out:                     # after choosing the order: the versions compare this round's scores
+        keep_place(res, prev)
     out.sort(key=lambda x: (-x['rank_score'], x['ranges'][0][0]))
-    checks = {
-        'score_vs_length': spearman([x['clip_score'] for x in out], [x['duration'] for x in out]),
-        'score_vs_position': spearman([x['clip_score'] for x in out], [x['position'] for x in out]),
-        'gate_agreement': round(sum(1 for x in out for g in GATES
+    checks = {                          # over every judged clip, the other orders of an idea included
+        'score_vs_length': spearman([x['clip_score'] for x in judged], [x['duration'] for x in judged]),
+        'score_vs_position': spearman([x['clip_score'] for x in judged], [x['position'] for x in judged]),
+        'gate_agreement': round(sum(1 for x in judged for g in GATES
                                     if x['gates'][g]['pass'] in (0, x['runs']) and not x['gates'][g]['unsure'])
-                                / max(1, 2 * len(out)), 2),
+                                / max(1, 2 * len(judged)), 2),
         'mean_spread': round(statistics.mean(max(x['scores'][d]['runs']) - min(x['scores'][d]['runs'])
-                                             for x in out for d in DIMS), 2),
+                                             for x in judged for d in DIMS), 2),
     }
     return {'project': pdir.name, 'pool': plan['pool'], 'weights': weights, 'weights_from': weights_from,
             'runs': len(answers),
@@ -600,12 +699,21 @@ def write_txt(pdir, doc, path):
             '# clip. Phase-1 rules still apply: ' + ('no overlap, one per topic, coverage.'
                                                     if overlap_mode(load_json(pdir / 'project.json', {}) or {}) == 'avoid' else
             'clips may share seconds when they clearly differ (a short and a long cut, a joined clip), never '
-            'near-copies, at most 3 per moment; coverage.'), '']
+            'near-copies, at most 3 per moment; coverage.'),
+            '# Hook first: an idea that opens on a line said later was judged in its other orders too ("orders",',
+            '# the normal order wins a tie). Only the best order is listed: copy its ranges and its id. A "hook?"',
+            '# note: a stronger opening line comes later in the clip; judge the "try" version in the repair round',
+            '# (it is scored next to its other orders there: once, twice and the order said, by itself).',
+            '']
     for n, x in enumerate(cl, 1):
         span = ' + '.join(f'{fmt_ts(a).split(".")[0]}-{fmt_ts(b).split(".")[0]}' for a, b in x['ranges'])
         topic = f"  [{x['topic']}]" if x.get('topic') else ''
+        order = f"  [{hf.label(x['ranges'])}]" if hf.hook_first(x['ranges']) else ''
         rows.append(f"{n:>2}. {x['id']:<7} {x['clip_score']:>4}/10 {x['band']:<9} {span} ({x['duration']:.0f} s)  "
-                    f"\"{x.get('title') or ''}\"{topic}")
+                    f"\"{x.get('title') or ''}\"{topic}{order}")
+        if x.get('versions'):
+            rows.append('    orders: ' + ' · '.join(f"{hf.LABELS.get(v['shape'], v['shape'])} {v['clip_score']}"
+                                                    f"{' (chosen)' if v['id'] == x['id'] else ''}" for v in x['versions']))
         sc = x['scores']
         rows.append('    ' + ' · '.join(f"{d} {sc[d]['mean']:.1f} \"{sc[d]['why']}\"" for d in DIMS))
         for note in x.get('notes') or []:
@@ -749,7 +857,8 @@ def main():
         return
     print(f'\nnext: read {txt.relative_to(pdir.parent.parent)}, repair the top clips that have a '
           f'note (once; each repaired clip keeps "from": its original id), and write the final clips.json '
-          f'from the top, each with "from": "<id>"')
+          f'from the top, each with "from": "<id>"; then  python run.py honesty {pdir.name} --clips  '
+          f'(the meaning check for clips that open on a hook moved from later, or play in their own order)')
 
 
 if __name__ == '__main__':

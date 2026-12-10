@@ -31,6 +31,7 @@ from difflib import SequenceMatcher
 
 from .common import NEAR_SAME, die, fmt_ts, load_json, norm_token, overlap_mode, project_dir, save_json
 from .parts import est_tokens, line_text
+from . import hookfirst as hf
 from . import topics as tp
 from .cut import boundary_warnings
 
@@ -90,7 +91,7 @@ def write_map(pdir, doc, project, regular):
             f"# Write {(pdir / 'deep' / 'threads.json').relative_to(pdir.parent.parent).as_posix()} "
             f"as your instructions say (up to {MAX_THREADS} threads, or none).",
             '# Regular clips already made (a deep clip must not reuse their core): ' +
-            (' · '.join(f"{ts(r[0][0])}-{ts(r[-1][1])}" for r in regular) or 'none'), '',
+            (' · '.join(f"{ts(hf.span(r)[0])}-{ts(hf.span(r)[1])}" for r in regular) or 'none'), '',
             '## SEEDS (found by code: possible ends of a thread; read them, they can be wrong)']
     rows += [f'- {s}' for s in seeds(doc, project)] or ['- none']
     from . import gameover                     # v2.9: the payoff of a "boast-fail" thread is often only on screen
@@ -188,7 +189,7 @@ def write_thread(pdir, tr, doc, th, k, regular):
             f"# SETUP at {ts(th['marks']['setup'])}: \"{th['setup']['words']}\"",
             f"# PAYOFF at {ts(th['marks']['payoff'])}: \"{th['payoff'].get('words') or 'the game-over screen'}\"",
             '# Regular clips already made (do not reuse their core): ' +
-            (' · '.join(f"{ts(r[0][0])}-{ts(r[-1][1])}" for r in regular) or 'none'),
+            (' · '.join(f"{ts(hf.span(r)[0])}-{ts(hf.span(r)[1])}" for r in regular) or 'none'),
             '# format: [start_seconds-end_seconds] text', '']
     for n, (a, b) in enumerate(spans):
         if n:
@@ -297,7 +298,8 @@ def check_deep(c, doc, tr, regular, first_content, pb, where):
     if len(rs) < 2:
         pb.err(where, f"{c['id']}: a deep clip has 2-3 pieces (one piece is a regular clip)")
         return False
-    if max(rs[j + 1][0] - rs[j][1] for j in range(len(rs) - 1)) < MIN_GAP:
+    tsort = hf.merge_touching(rs)                 # far apart in the video, whatever the play order (v2.18)
+    if len(tsort) < 2 or max(tsort[j + 1][0] - tsort[j][1] for j in range(len(tsort) - 1)) < MIN_GAP:
         pb.warn(where, f"{c['id']}: its pieces are less than {MIN_GAP:.0f} s apart")
     bad = None
     for a, b in rs:

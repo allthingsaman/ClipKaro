@@ -1,5 +1,38 @@
 # What's new
 
+## v2.18 (hook first, December 2026)
+
+- **Hook first.** When the strongest line of a topic was said after its setup, a clip can now open on
+  that line, then go back and play the setup and the rest. In every mode but live clipping, for videos
+  of every length.
+  - A hook of 5 s or less plays at the start and again in its own place ("played twice").
+    `"short_hook": "once"` plays it only at the start.
+  - A longer hook (up to 15 s): the critic scores the clip in each order (hook once, hook twice, the
+    order said), blind, and the best one is made. A tie keeps the order said.
+  - Reaction first: in gameplay with a webcam, and in podcasts and talks on camera, the reaction can
+    open the clip, then what caused it.
+  - Pieces in their own order (up to 4) are allowed too, after the three honesty judges of deep clips
+    check them; a longer hook played once gets one judge. A clip the judges reject goes back to the order
+    said by itself (`run.py honesty <project> --clips`).
+  - The critic also finds plain clips whose best line comes later, and suggests the hook-first version
+    (a `hook?` note).
+  - A white flash and a soft whoosh at the jump back after the hook. `"hook_jump_cue": "long_jumps"`
+    keeps them only for jumps of more than 20 s, as before.
+  - "No hook first" in a message, or `"hook_first": "off"`, keeps v2.17's clips exactly. "Clip 3 in
+    normal order" makes one clip again in the order said.
+- **Fixed along the way:** the critic read every jump as "from later", even a jump back; it read "after
+  the clip" from the hook instead of the clip's real end; a trim inside a later piece was dropped; the
+  code's "starts / ends mid-sentence" facts fired on words that play in another piece of the same clip;
+  one word said twice in a sentence ("sher ... aap sher ko") was taken for a false start; the honesty
+  packet showed a backward jump as "0:00" and marked a line that only touches a piece as inside it; the
+  review Studio put an added moment before the hook and framed the clip from the wrong span; a gameplay
+  event moved the hook instead of the story; `learn` counted cold opens as stories; a word heard twice
+  got its emoji and sound only once; a hook played twice took its framing from the wrong piece when both
+  started at the same second; "more clips" offered an idea again when its normal order had won.
+- **The honesty packet shows more:** the exact words cut between two close pieces, and the sentences cut
+  at the clip's edges. A clip the judges send back to the order said keeps their reason in
+  `honesty_note`.
+
 ## v2.17 (round logos, December 2026)
 
 - **No more square in the corner.** A logo that is a picture with its own background, such as a channel

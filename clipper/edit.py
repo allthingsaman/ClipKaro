@@ -157,39 +157,47 @@ def css_to_ass_size(px, font_file):
         return round(px * 1.2)
 
 
+def clip_times(t, meta):
+    """A source second -> every second of the clip's clock where it plays (through the cut's pieces, jump
+    cuts included). Usually one; two in a clip that plays its opening hook again in its own place (v2.18).
+    A moment on the edge of two pieces next to each other counts once."""
+    out, at = [], 0.0
+    for a, b in meta.get('parts', []):
+        if a - 0.05 <= t <= b + 0.05:
+            c = round(at + min(max(t, a), b) - a, 3)
+            if not out or c - out[-1] > 0.3:
+                out.append(c)
+        at += b - a
+    return out
+
+
 def mood_marks(marks, meta):
     """clips.json "sfx": [[source seconds, mood], ...] -> [(clip seconds, mood)], through the cut's
-    pieces (jump cuts included). A mark outside the clip is skipped with a note."""
+    pieces (jump cuts included); a hook played twice gets its sound both times. A mark outside the clip is
+    skipped with a note."""
     out = []
     for m in marks or []:
         if not (isinstance(m, (list, tuple)) and len(m) == 2):
             continue
         t, mood = float(m[0]), str(m[1]).lower()
-        at = 0.0
-        for a, b in meta.get('parts', []):
-            if a - 0.05 <= t <= b + 0.05:
-                out.append((round(at + min(max(t, a), b) - a, 3), mood))
-                break
-            at += b - a
-        else:
+        at = clip_times(t, meta)
+        if not at:
             print(f'   ! sfx "{mood}" at {t} s is not inside this clip (source seconds, as in the transcript)')
+        out += [(c, mood) for c in at]
     return out
 
 
 def emoji_times(marks, meta):
     """clips.json "emoji" marks with a source second ([word, "🔥", 10034.1], set in the review studio, v2.10.1)
-    -> the same second on the clip's clock, so the emoji goes on the word said then (not on its first time)."""
+    -> the same second on the clip's clock, so the emoji goes on the word said then (not on its first time);
+    a hook played twice gets it both times (v2.18)."""
     out = []
     for m in marks or []:
         if isinstance(m, (list, tuple)) and len(m) == 3 and isinstance(m[2], (int, float)):
-            t, at = float(m[2]), 0.0
-            for a, b in meta.get('parts', []):
-                if a - 0.05 <= t <= b + 0.05:
-                    out.append([m[0], m[1], round(at + min(max(t, a), b) - a, 3)])
-                    break
-                at += b - a
-            else:                                 # its word was cut out of the clip: the emoji goes too
+            at = clip_times(float(m[2]), meta)
+            if not at:                            # its word was cut out of the clip: the emoji goes too
                 print(f'   ! emoji {m[1]} on "{m[0]}" left out: that moment is no longer in the clip')
+            out += [[m[0], m[1], c] for c in at]
         else:
             out.append(m)
     return out

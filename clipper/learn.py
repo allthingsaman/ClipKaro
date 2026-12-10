@@ -78,8 +78,11 @@ def clip_facts(pdir, clip_no, cache):
     if not c:
         return None
     cr = crit.get(c.get('from')) or {}
-    return {'kind': kind, 'title': c.get('title'), 'hook_type': c.get('hook_type'),
-            'pieces': len(c.get('ranges') or []), 'story': bool(c.get('keep_whole')) or len(c.get('ranges') or []) >= 3,
+    from . import hookfirst as hf
+    order = hf.shape(c.get('ranges') or [])          # v2.18: plain, move, twice or reorder
+    return {'kind': kind, 'title': c.get('title'), 'hook_type': c.get('hook_type'), 'order': order,
+            'pieces': len(c.get('ranges') or []),
+            'story': bool(c.get('keep_whole')) or (len(c.get('ranges') or []) >= 3 and order == 'plain'),
             'deep': bool(c.get('deep')), 'compilation': bool(c.get('compilation')),
             'emoji': len(c.get('emoji') or []), 'sounds': len(c.get('sfx') or []),
             'clip_score': cr.get('clip_score') or c.get('clip_score'),
@@ -176,12 +179,15 @@ def median(xs):
     return round(statistics.median(xs), 2) if xs else None
 
 
-def group_line(rows, label, pick):
-    """'label: N clips, median result 0.62' for the rows `pick` chooses, or None."""
+def group_line(rows, label, pick, watched=False):
+    """'label: N clips, median result 0.62' for the rows `pick` chooses, or None. watched: also the typical
+    share of the clip people watched (hook first, v2.18: does opening on the hook keep them watching?)."""
     rs = [r for r in rows if pick(r)]
     if len(rs) < 3:
         return None
-    return f"{label}: {len(rs)} clips, typical result {median([r['result'] for r in rs])}"
+    w = median([(r['numbers'] or {}).get('watched_pct') for r in rs]) if watched else None
+    return f"{label}: {len(rs)} clips, typical result {median([r['result'] for r in rs])}" + \
+        (f", typical watched {w} %" if w is not None else '')
 
 
 def report(data, rows, learned, applied):
@@ -211,7 +217,13 @@ def report(data, rows, learned, applied):
         lines = [group_line(rs, lab, lambda r, a=a, b=b: r.get('duration') and a <= r['duration'] < b) for a, b, lab in LENGTHS]
         lines += [group_line(rs, 'joined clips (several pieces)', lambda r: (r['facts'] or {}).get('pieces', 0) and r['facts']['pieces'] > 1),
                   group_line(rs, 'one piece', lambda r: (r['facts'] or {}).get('pieces') == 1),
-                  group_line(rs, '"boast, then fail" / action stories', lambda r: (r['facts'] or {}).get('story') is True)]
+                  group_line(rs, '"boast, then fail" / action stories', lambda r: (r['facts'] or {}).get('story') is True),
+                  # hook first (v2.18): do clips that open on a hook said later hold viewers better?
+                  group_line(rs, 'hook first (opens on a line said later)',
+                             lambda r: (r['facts'] or {}).get('order') in ('move', 'twice', 'reorder'), watched=True),
+                  group_line(rs, 'hook first, the hook played twice', lambda r: (r['facts'] or {}).get('order') == 'twice',
+                             watched=True),
+                  group_line(rs, 'in the order said', lambda r: (r['facts'] or {}).get('order') == 'plain', watched=True)]
         for ht in sorted({(r['facts'] or {}).get('hook_type') for r in rs} - {None}):
             lines.append(group_line(rs, f'hook: {ht}', lambda r, ht=ht: r['facts'] and r['facts']['hook_type'] == ht))
         lines = [x for x in lines if x]

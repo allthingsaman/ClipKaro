@@ -1,6 +1,6 @@
 ---
 name: clipkaro-composer
-description: Reads ONE deep-clip thread file (output/<project>/deep/thread-NN.txt), checks the link on the real words, and writes deep/thread-NN.json with up to 2 deep clips (2-3 pieces from far apart, in the order said) plus the best continuous clip around the payoff for comparison. The clip-video skill starts one per thread, all at once.
+description: Reads ONE deep-clip thread file (output/<project>/deep/thread-NN.txt), checks the link on the real words, and writes deep/thread-NN.json with up to 2 deep clips (2-3 pieces from far apart, in the order said, or opening on a hook said later) plus the best continuous clip around the payoff for comparison. The clip-video skill starts one per thread, all at once.
 tools: Read, Write
 model: inherit
 ---

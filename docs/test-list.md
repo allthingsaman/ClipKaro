@@ -1,7 +1,8 @@
 # Testing guide for v3.0
 
 Everything built after **v2.7.1** (the last stable version, the one you have on GitHub) is tested here, by you,
-before it becomes **v3.0**. That is ClipKaro **v2.8 to v2.17** and PostKaro **0.9.0 to 0.10.1**.
+before it becomes **v3.0**. That is ClipKaro **v2.8 to v2.18** and PostKaro **0.9.0 to 0.10.1** (plus the Studio's hook switch, PostKaro
+0.18.1).
 
 How it goes (decided 2026-11-23):
 1. You test with your own videos, using this guide.
@@ -17,9 +18,10 @@ How it goes (decided 2026-11-23):
   real clipping chat) or only automatic tests cover it.
 - ❓ **Needs your answer.**
 
-Of the 59 checks: **21 ticked** (✅), **15 quick looks** (👀), **22 to test** (🧪) and **1 answer** (❓).
+Of the 85 checks: **27 ticked** (✅), **20 quick looks** (👀), **37 to test** (🧪) and **1 answer** (❓).
+(Hook first, v2.18, was added on 2026-12-10: section 3.)
 
-The automatic tests (`python run.py test --full`: 186 tests, including a tiny made-up video from start to end) all
+The automatic tests (`python run.py test --full`: 220 tests, including a tiny made-up video from start to end) all
 pass. They prove the code works, not that the clips look right.
 
 ---
@@ -92,13 +94,66 @@ words in your message.
 | Three people in one shot | v2.13 | **By itself** | a `framing` in clips.json |
 | B-roll | v2.14 | **Ask:** "add b-roll", "b-roll on clip 3" | (just don't ask); the Studio switches a piece off |
 | Following people who move | v2.15 | **By itself** | `"follow_moving": false` |
+| Hook first: open on the best line, even when it was said later | v2.18 | **By itself** (every mode but live clipping) | "no hook first" in your message; `"hook_first": "off"`; "clip 3 in normal order" for one clip |
 
 Everything else you already know (captions, emojis, credit, logo, outro, careful listening, live clipping) works as
 in v2.7.1.
 
 ---
 
-## 3. Gameplay and streams
+## 3. Every video: hook first (v2.18, by itself)
+
+**What it is.** When the strongest line of a topic was said *after* its setup, the clip opens on that line, then
+goes back and plays the setup and the rest. A hook of 5 s or less plays at the start **and again in its own
+place**. For a longer hook (up to 15 s) the critic scores the clip in each order (hook once, hook twice, the order
+you said it) and the best one is made; a tie keeps the order said. In gameplay with your webcam and in talks on
+camera, your reaction can open the clip, then what caused it. A white flash and a whoosh show the jump back. A clip
+that moves more than that (a longer hook played once, or pieces in their own order) goes to the honesty judges
+first; if they say the order changes what you meant, it goes back to the order said by itself.
+**Needs:** a video of yours where the best line comes after its setup (most explainers have one); for reaction
+first, a stream with your webcam or a podcast.
+- [x] ✅ *Claude's test: three of your explainers already on the laptop (Zeke, the Marvel food one, Eren), with the
+  same critic helpers.* Every hook-first idea beat its normal order in the blind scoring (4.8 vs 4.1, 5.5 vs 4.9,
+  5.3 vs 4.2, 6.7 vs 5.6). Where hook once and hook twice tied, the shorter one was picked.
+- [x] ✅ *Claude's test: 7 test clips from those videos, 2 fair and 5 made to twist the meaning (an answer before its
+  question, a line moved so it seems to be about Levi, Zeke's plan made to sound like Eren's, the effect played
+  before its cause, a group's view made to sound like yours).* The judges passed both fair ones and rejected all
+  five, each for the right reason; the rejected clips went back to the order said by themselves.
+- [x] ✅ *Claude's test: the Zeke clip cut and edited, frames and brightness checked.* The flash and whoosh are at
+  the jump back (0:04), there is no flash where the hook plays again in its own place (0:40), and the captions
+  show both times.
+- [x] ✅ *Claude's test: on the same clip, from the command line.* "Clip 1 in normal order" made it again in the
+  order said (40 s), and `{"order": "hook"}` put the hook back.
+- [ ] 👀 Watch Claude's test clip: `output/zz-hf-zeke/edited/01-sher-ke-den-mein-sher-nahi-maarte.mp4`. Does the
+  hook first, played twice, feel natural? Is the flash at 0:04 right, or too much?
+- [ ] 👀 Blind test, 4 pairs: `output/zz-hf-pairs/`. Each pair is the same clip twice, once hook first and once
+  in the order said, named A and B at random. Watch both, pick the one you would post, and only then open
+  `key.txt`. If you pick the order said most of the time, tell Claude: hook first can be made rarer.
+- [ ] 🧪 Clip a new video of yours in standard mode where the best line comes after its setup. Claude's summary
+  marks the hook-first clips ("hook first, played twice"). Watch two or three: hook, flash and whoosh, the story,
+  the hook again in its place. Would you post them? If one feels wrong, write down the clip and the time.
+- [ ] 🧪 A hook longer than 5 s: `critic.txt` has an `orders:` line under that clip. Does the chosen order look
+  right to you?
+- [ ] 🧪 Gameplay with your webcam: when Claude makes a reaction-first clip (your reaction, then what caused it),
+  does it work?
+- [ ] 🧪 A podcast or a talk on camera: a hook-first clip shows the right person on every piece.
+- [ ] 🧪 When Claude says a clip went back to the order said (the meaning check), read why. Do you agree?
+- [ ] 🧪 Quick mode: only short hooks (5 s or less) open a clip, played twice; nothing longer.
+- [ ] 🧪 Deep mode on a long video: a deep clip may open on its hook too.
+- [ ] 🧪 "no hook first" at the end of your message: every clip in the order said.
+- [ ] 🧪 After clipping, say "clip 3 in normal order" in the chat: only clip 3 is made again, in the order said.
+- [ ] 👀 *Claude's test: the switch is in the page's code and a test shows PostKaro sends the change to ClipKaro,
+  but nobody has clicked it in a browser yet.* In PostKaro's Studio, a hook-first clip has an **Open on the hook**
+  switch under Start and End. Off, then **Make the clip again**: the order said. On again: the hook is back.
+- [ ] 🧪 Live clipping: no hook-first clips, as before.
+- [ ] 🧪 Later, after about 10 hook-first clips are posted and have numbers: "how are my clips doing?" compares them
+  with clips in the order said.
+- [ ] 👀 The ways back, if you don't like something: `"short_hook": "once"` (the hook only at the start),
+  `"hook_jump_cue": "long_jumps"` (no flash on short jumps back), `"hook_first": "off"` (exactly as before).
+
+---
+
+## 4. Gameplay and streams
 
 ### Smarter action pauses (v2.8, by itself)
 **What it is.** ClipKaro cuts quiet pauses out of clips. In v2.7.1, a pause where the picture changed a lot was
@@ -157,7 +212,7 @@ by ear.
 
 ---
 
-## 4. Podcasts and talks
+## 5. Podcasts and talks
 
 ### Silent laughs (v2.12, by itself)
 **What it is.** ClipKaro hears laughs, but missed a listener who cracks up without a sound. Now it also reads faces.
@@ -203,7 +258,7 @@ the ad money goes to the studio); you can switch any piece off in PostKaro's Stu
 
 ---
 
-## 5. Extras you ask for
+## 6. Extras you ask for
 
 ### Landscape copy (v2.8, ask)
 **What it is.** The clips stay standing, and a wide 1920x1080 copy is made next to each, for normal YouTube
@@ -253,7 +308,7 @@ some). Every moment is checked on its frames first, so it takes a while and uses
 
 ---
 
-## 6. PostKaro
+## 7. PostKaro
 
 ### The Studio: fix a clip by clicking (v2.10, PostKaro 0.9.0)
 **What it is.** Every clip of a ClipKaro video has a **Fix** button, and there is a **Studio** tab. You change a
@@ -298,7 +353,7 @@ leans towards what really did well on your channels. It only changes the order; 
 
 ---
 
-## 7. Nothing you liked should have changed
+## 8. Nothing you liked should have changed
 
 v1.1 and v2.7.1 are the baseline: everything new must be an upgrade.
 - [ ] 👀 A normal two-person podcast clip looks like before (framing, captions, emojis, sounds).
@@ -310,7 +365,7 @@ v1.1 and v2.7.1 are the baseline: everything new must be an upgrade.
 
 ---
 
-## 8. Claude's own test runs, if you want to look first
+## 9. Claude's own test runs, if you want to look first
 
 Claude tested each part on public YouTube videos while building it. You can look at the results (they are scratch
 projects; delete them whenever you like):
@@ -323,10 +378,14 @@ projects; delete them whenever you like):
 | `zz-comptest` | a compilation from 2 videos | `edited/01-test-glitches.mp4` |
 | `zz-subtest` | game subtitles read on an English test clip | `clips/01-subtitle-test.mp4` |
 | `zz-parttest` | only part of a video | its `transcript/` |
+| `zz-hf-zeke` | hook first, played twice ("Sher ke den mein", the flash at 0:04, the hook again at 0:40) | `edited/01-sher-ke-den-mein-sher-nahi-maarte.mp4`, `critic.txt` |
+| `zz-hf-food`, `zz-hf-eren` | the critic comparing the orders; a `hook?` suggestion (food, the shawarma clip) | `critic.txt` |
+| `zz-hf-honesty`, `zz-hf-honesty-eren` | the meaning check: the test clips and the judges' answers | `honesty/`, `clips.json` (`hook_check`) |
+| `zz-hf-pairs` | the 4 blind pairs, hook first vs the order said (links to the clips above, no extra space) | `pair-N-A.mp4`, `pair-N-B.mp4`, then `key.txt` |
 
 ---
 
-## 9. Writing down a problem
+## 10. Writing down a problem
 
 Under the box that failed, write:
 - **the video** (link or file) and the **clip number**;

@@ -61,6 +61,9 @@ In every mode (quick, standard, deep), with nothing to say:
   caption stays empty. The sound itself stays in the clip.
 - **Captions out of the way**: off faces in close-ups, and clear of the apps' buttons.
 - **Emojis** on up to 3 strong words, unless you say "no emojis".
+- **Hook first** (v2.18): when the best line of a moment was said after its setup, the clip opens on it,
+  then goes back (a white flash and a whoosh show the jump). A hook of 5 s or less plays again in its own
+  place. Not in live clipping. Say "no hook first" to keep every clip in the order said.
 - **No sound too loud**: the loudest moments stay under the apps' limit, so they don't crackle after
   upload.
 - **Credit to the source**: a small "© Channel name" in the bottom-left corner of clips made from a
@@ -140,6 +143,7 @@ captions". To have one every time, add it to your preferences.
 | "hook title" / "change clip 3's title to ..." | **a hook title**: 3-6 big words on a coloured box for the first 2-3 seconds ("PAKISTAN KA PM BANOGE?"), in the upper part of the picture, never on a face (`edit --hook-title`). Off unless you ask |
 | "captions lower" / "captions higher" | moves the captions down or up (on that exact line: they don't move off faces then) |
 | "box captions" / "karaoke captions" / "minimal captions" / "bold captions" / "comic captions" | another **caption look**: on a dark box; each word filling with colour as it's said; smaller in normal case; big Anton letters; tilted comic letters (`--look box`, or `"caption_look"` in settings.json to keep it). Normally the classic look |
+| (nothing) / "no hook first" / "clip 3 in normal order" | **hook first**: a clip may open on its best line when that was said later, then go back (a short hook plays again in its own place). "No hook first" keeps every clip of the video in the order said; "clip 3 in normal order" makes one clip again in the order said |
 | (nothing) | **emojis** on up to 3 strong words ("paisa" 💰, "shocking" 😱): they pop in above or beside the caption when the word is said, never on a face. Claude picks them; "no emojis" turns them off for that clip or that video |
 | "no stars" | rude words in full in the captions (normally "F******": the first letter, then stars). The sound is the same either way: nothing is ever bleeped |
 | "bigger captions" / "smaller captions" | changes the caption size |
@@ -434,6 +438,9 @@ Claude to change them.
   "bold_clips": "boost",
   "star_words": true,
   "joined_note": false,
+  "hook_first": "auto",
+  "short_hook": "twice",
+  "hook_jump_cue": "always",
   "hook_title": false,
   "safe_zones": true,
   "jump_cuts": true,
@@ -494,6 +501,9 @@ over `settings.json`, and it is never committed to GitHub, so a channel name sta
 | `overlap_clips` | `streams` | in gameplay and streams, two clips may share some seconds when they clearly differ (a short and a long cut of one moment, a joined clip), so you choose which to post; never near-copies, at most 3 clips per moment. Other videos keep one clip per moment. `allow`: overlaps everywhere; `avoid`: nowhere, as before v2.7 |
 | `bold_clips` | `boost` | `boost`: bold, honest takes (an unpopular opinion, a roast, a rant, a dark joke, gaali said with feeling, taboo talk, an A-rated moment) rank higher when Claude picks and when the second editor judges; `neutral`: they rank like any other moment, as before. Either way nothing is cut, bleeped or scored down because of the words |
 | `joined_note` | `false` | a clip joined from moments far apart (deep clips): its titles and captions say nothing about it; where the moments are stays in clips.json and Claude's report. `true`: "From 2 moments of the full video: ..." first and "(2 moments joined)" in the YouTube title, as before |
+| `hook_first` | `auto` | a clip may open on its best line when that was said after its setup, then go back (v2.18); not in live clipping. `off`: only a cold open of about 5 s played once, as before ("no hook first" in a message does it for one video) |
+| `short_hook` | `twice` | a hook of 5 s or less plays at the start and again in its own place; `once`: only at the start |
+| `hook_jump_cue` | `always` | a white flash and a soft whoosh at the jump back after the hook; `long_jumps`: only for jumps of more than 20 s, as before v2.18 |
 | `star_words` | `true` | abusive and taboo words written with stars in the captions and the posting texts ("F******"); the sound keeps every word. `false`: every word in full ("no stars" does it for one video) |
 | `hook_title` | `false` | `true`: a 3-6 word title on screen for the first seconds of every clip ("hook title") |
 | `caption_look` | `classic` | `classic`, `box`, `karaoke`, `minimal`, `bold`, `comic` |
@@ -573,7 +583,7 @@ python run.py edit <project>                    # 5. the edit → output/<projec
 | `run.py hints <project>` | the notes next to the words: a raised voice, shouting, game sounds, big action on screen, other voices in gameplay; for videos fetched before v2.3 (`fetch` does it by itself) |
 | `run.py critic <project>` | `--fresh` (start over), `--from clips\|candidates\|deep` (what to judge), `--runs 3` |
 | `run.py deep <project>` | run again after each helper step, it does the next stage itself; `--fresh` (start over; earlier files go to `deep/old/`) |
-| `run.py honesty <project>` | first run: one packet per deep clip for the three honesty judges; second run: merges their verdicts; `--fresh` (start over) |
+| `run.py honesty <project>` | first run: one packet per deep clip for the three honesty judges; second run: merges their verdicts; `--fresh` (start over); `--clips`: the same meaning check for clips that open on a hook played once (one judge) or play in their own order (three judges); a rejected clip goes back to the order said |
 | `run.py asr-bench make` / `run [model]` / `report` | a small speech-to-text test on your own videos (Hindi, Hinglish, English): `make` cuts four ~3-minute snippets and draft texts into `output/_asrbench/`; correct the texts by ear once; `run` scores a model (the share of words wrong, compared by sound so Devanagari and Roman Hinglish count the same); `report` lists every model tried, best first, per test set. `public` also downloads two public test sets with checked texts (Hinglish conversation, everyday Hindi). A model can be one folder of a repo: `owner/repo:int8`. Switch models only when one clearly wins |
 | `run.py relisten <project>` | listens again to unclear speech (game voices, film clips) in videos transcribed before Nov 2026: clear English replaces nonsense, the rest gets no captions; then re-cut the clips it names. `--stretched`: hears again the words Whisper skipped (one "word" stretched over several), for videos transcribed before v2.3. `--current`: starts from the words as they are now (caption fixes stay, hidden words stay hidden) |
 | `run.py frames <project>` | `--clips 1,3`, `--every 1.5`: picture sheets showing what the crop keeps, before or after cutting |

@@ -28,6 +28,14 @@ DEFAULT_SETTINGS = {
                                    # owner's choice, 2026-11-21); {"left": 60, "right": 60, "top": 90, "bottom": 30}
                                    # is the layout before
     'jump_label': False,           # true: a small "27 MIN LATER" label where a joined clip jumps in time
+    'hook_first': 'auto',          # auto: a clip may open on its hook when the hook was said later than its setup
+                                   # (hookfirst.py, v2.18; the owner's choice, 2026-12-10); off: only the cold
+                                   # open of before (one line of about 5 s moved to the front, played once)
+    'short_hook': 'twice',         # twice: a hook of 5 s or less plays at the front and again in its own place;
+                                   # once: only at the front (the cold open of before). Longer hooks: the critic
+                                   # compares once, twice and the normal order
+    'hook_jump_cue': 'always',     # always: the jump back after a hook gets the short flash and whoosh; long_jumps:
+                                   # only jumps of more than 20 s get them, as before
     'deep_clips': 'ask',           # ask (videos over 21 min: ask once) | always | never
     'max_clips': 20,               # the most clips the default count gives (a number the user asks for wins)
     'careful_listening': True,     # Hindi / Hinglish gameplay and streams on an NVIDIA card: a second hearing for the

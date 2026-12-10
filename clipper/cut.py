@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 from . import facecam as fclib
+from . import hookfirst as hf
 from .common import (H, JUMP_FLASH, W, die, out_fps, ffmpeg, fmt_ts, is_sentence_end, load_json, norm_token, probe, project_dir, save_json,
                      open_video, overlap_mode, overlap_problem, ROOT, settings, slugify)
 from .reframe import analyse_range, crop_width, crop_x, plan_shots, shot_filter, split_box
@@ -468,8 +469,15 @@ PIECE_ANSWERS = {'yes', 'yeah', 'yep', 'no', 'nope', 'exactly', 'absolutely', 'c
 
 def boundary_warnings(ranges, words):
     """Flag clips that start or end mid-sentence (the most common clipping mistake), and a later
-    piece of a joined clip that opens on a word pointing at (or answering) words that were cut."""
+    piece of a joined clip that opens on a word pointing at (or answering) words that were cut.
+    v2.18: a piece that runs straight on from the piece played before it (or into the one after) cuts
+    nothing there. Words heard elsewhere in the clip (a hook played first, then the rest from where it
+    stood) are said to be heard elsewhere, not cut out."""
     warns = []
+
+    def elsewhere(w, k):                         # the word plays in another piece of the clip
+        mid = (w['s'] + w['e']) / 2
+        return any(a <= mid <= b for j, (a, b) in enumerate(ranges) if j != k)
     for k, (s, e) in enumerate(ranges):
         snapped = snap_range(s, e, words)
         if not snapped:
@@ -477,16 +485,26 @@ def boundary_warnings(ranges, words):
         _, _, i0, i1 = snapped
         prev, last = (words[i0 - 1] if i0 > 0 else None), words[i1]
         nxt = words[i1 + 1] if i1 + 1 < len(words) else None
-        if prev and not is_sentence_end(prev['w']) and words[i0]['s'] - prev['e'] < 0.6:
-            warns.append(f'starts mid-sentence, right after "...{" ".join(w["w"] for w in words[max(0, i0 - 5):i0])}"')
-        if nxt and not is_sentence_end(last['w']) and nxt['s'] - last['e'] < 0.6:
+        # straight on: the piece played before this one ends right where this one starts (and the same at the end)
+        from_prev = k > 0 and prev is not None and abs(ranges[k - 1][1] - s) <= 0.6 and prev['s'] < ranges[k - 1][1]
+        into_next = k < len(ranges) - 1 and nxt is not None and abs(ranges[k + 1][0] - e) <= 0.6 \
+            and nxt['e'] > ranges[k + 1][0]
+        if prev and not from_prev and not is_sentence_end(prev['w']) and words[i0]['s'] - prev['e'] < 0.6:
+            warns.append(f'starts mid-sentence, right after "...{" ".join(w["w"] for w in words[max(0, i0 - 5):i0])}"'
+                         + (' (those words play elsewhere in the clip)' if k > 0 and elsewhere(prev, k) else ''))
+        if nxt and not into_next and not is_sentence_end(last['w']) and nxt['s'] - last['e'] < 0.6:
             warns.append(f'ends mid-sentence: "...{" ".join(w["w"] for w in words[max(0, i1 - 5):i1 + 1])}" '
-                         f'is followed by "{" ".join(w["w"] for w in words[i1 + 1:i1 + 7])}..."')
+                         f'is followed by "{" ".join(w["w"] for w in words[i1 + 1:i1 + 7])}..."'
+                         + (' (heard later in the clip, after a jump)' if elsewhere(nxt, k) else ''))
         first = norm_token(words[i0]['w'])
-        if k > 0 and (first in PIECE_POINTERS or first in PIECE_ANSWERS):
+        if k > 0 and not from_prev and (first in PIECE_POINTERS or first in PIECE_ANSWERS):
             what = 'answer a question' if first in PIECE_ANSWERS else 'point at words'
-            warns.append(f'piece {k + 1} opens on "{words[i0]["w"].strip()}", which may {what} that were cut out: '
-                         f'start it earlier, or make sure the clip still says what was meant')
+            if prev is not None and elsewhere(prev, k):
+                warns.append(f'piece {k + 1} opens on "{words[i0]["w"].strip()}", which may {what} heard elsewhere in '
+                             f'the clip, not just before it: make sure it is still clear')
+            else:
+                warns.append(f'piece {k + 1} opens on "{words[i0]["w"].strip()}", which may {what} that were cut '
+                             f'out: start it earlier, or make sure the clip still says what was meant')
         fs = false_start(words, i0, i1)
         if fs:
             warns.append(f'may start with a false start: "{fs[0]}" is said again {fs[1]:.1f} s later; if it is '
@@ -502,7 +520,8 @@ def false_start(words, i0, i1, max_k=3, within=3.5, gap_words=5):
         head = toks[:k]
         if not all(head) or (k == 1 and len(head[0]) < 3):
             continue                             # one short word ("to", "ki") repeats by chance
-        for j in range(k, min(len(toks) - k + 1, 2 * k + gap_words + 1)):
+        reach = 4 if k == 1 else 2 * k + gap_words + 1   # one word: back within 2 words ("1992 se leke, 1992"),
+        for j in range(k, min(len(toks) - k + 1, reach)):  # not later in the same sentence ("sher ... aap sher ko")
             if toks[j:j + k] == head and words[i0 + j]['s'] - words[i0]['s'] <= within:
                 return ' '.join(w['w'].strip() for w in words[i0:i0 + k]), \
                     words[i0 + j]['s'] - words[i0]['s'], words[i0 + j]['s'] - 0.12
@@ -527,6 +546,9 @@ def drift_warnings(clip, cands, repairs=None):
         return [f'"from": "{src}" is not in candidates.json or the critic\'s list']
     mine, theirs = clip['ranges'], c['ranges']
     if _same_ranges(mine, theirs) or any(_same_ranges(mine, r) for r in (repairs or {}).get(src, [])):
+        return []
+    was = (clip.get('hook_check') or {}).get('was')     # the meaning check put it back in the order said (v2.18)
+    if was and _same_ranges(was, theirs):
         return []
     return [f'ranges differ from candidate {src} {theirs}: on purpose?']
 
@@ -738,7 +760,10 @@ def piece_fades(ranges, k, start, end, dur, first_word, last_word):
 
 def build_clip(video, info, clip, words, out_mp4, horizontal=False, fc=None, planned=None, auto=None, game=()):
     src_w, src_h = info['width'], info['height']
-    planned_by_start = {round(p[0], 3): p[2] for p in planned or []}
+    def planned_for(start, dur):
+        # a hook played twice can start on the same word as a later, longer piece (v2.18): match the length too
+        same = [p for p in planned or [] if abs(p[0] - start) < 0.0005]
+        return min(same, key=lambda p: abs(p[1] - dur))[2] if same else None
     fps = out_fps(info.get('fps', 30))
     parts, inputs, chains, labels, masks = [], [], [], [], []
     timeline = 0.0
@@ -773,7 +798,7 @@ def build_clip(video, info, clip, words, out_mp4, horizontal=False, fc=None, pla
             chains.append(f'[{src}]fps={fps},setsar=1,format=yuv420p[v{n}]')
             shots = [{'a': 0, 'b': dur, 'mode': 'horizontal', 'focus': [src_w / 2, src_h * 0.4]}]
         else:
-            shots = planned_by_start.get(round(start, 3)) or plan_shots(
+            shots = planned_for(start, dur) or plan_shots(
                 analyse_range(video, start, dur, src_w, src_h), src_w, src_h)
             shots = apply_framing(shots, auto or [], start, dur, src_w, src_h)           # the director
             shots = apply_framing(shots, framing_spans(clip), start, dur, src_w, src_h)   # hand-picked wins
@@ -830,7 +855,7 @@ def build_clip(video, info, clip, words, out_mp4, horizontal=False, fc=None, pla
         chains.append(f'[{n}:v]format=gray,split={len(masks)}' + ''.join(f'[{m}]' for m in masks))
     # joins across time (deep clips, long splices) are shown, not hidden: a short white flash
     jumps = [{'t': splices[i], 'gap': round(parts[i + 1][0] - parts[i][1], 1)} for i in range(len(splices))]
-    flashes = [j['t'] for j in jumps if abs(j['gap']) > JUMP_FLASH]
+    flashes = [j['t'] for j in jumps if hf.shown_jump(j['gap'])]   # v2.18: every jump back after a hook too
     out_v = 'outv'
     if flashes:
         out_v = 'outvf'
@@ -949,6 +974,10 @@ def main():
         if total and not 15 <= total <= 90:
             msgs.append(f'length {total:.0f}s is outside 15-90 s')
         msgs += drift_warnings(clip, cands, repairs)
+        msgs += [f'ORDER: {p}' for p in hf.problems(clip['ranges'])]           # hook first (v2.18)
+        if hf.judges(clip['ranges']) and (clip.get('hook_check') or {}).get('ranges') != clip['ranges']:
+            msgs.append(f'opens on a hook moved from later, or plays its pieces in its own order ({hf.label(clip["ranges"])}): '
+                        f'it needs the meaning check first:  python run.py honesty {pdir.name} --clips')
         for r0, r1 in clip['ranges']:            # unclear speech (relisten marked it): no captions there
             uw = [w for w in words if w.get('unsure') and r0 <= w['s'] < r1]
             if uw:

@@ -3,6 +3,10 @@ speaker meant?
 
     python run.py honesty <project>     1st time: one packet per deep clip (deep/honesty/<id>.txt);
                                         run again when the judges have answered: merges them
+    python run.py honesty <project> --clips
+                                        (v2.18) the same for clips in clips.json that open on a hook moved
+                                        from later (one judge) or play in their own order (three judges):
+                                        honesty/clip-N.txt; a rejected clip goes back to the order said
 
 Three fresh judges read every packet, each in its own role (.claude/agents/clipkaro-honesty.md):
 the rules auditor, the speaker's advocate, and a viewer who then watches the full video. When two
@@ -54,7 +58,8 @@ def lines_between(tr, a, b):
 def fmt_lines(lines, mark=None):
     out = []
     for ln in lines:
-        inside = mark and any(ln['s'] < e and ln['e'] > s for s, e in mark)
+        # a line that only touches a piece's edge (it ends where the piece starts) is not in it
+        inside = mark and any(min(ln['e'], e) - max(ln['s'], s) > 0.1 for s, e in mark)
         out.append(f"{'>>> ' if inside else ''}[{ln['s']:.1f}] {ln['text']}{' <<<' if inside else ''}")
     return out
 
@@ -83,6 +88,12 @@ def flags(tr, ranges):
                            f'(a possible softener, correction or "but": is it cut off?)')
                 break
     return out
+
+
+def cut_words(tr, a, b):
+    """The words said between a and b (seconds), as text pieces."""
+    i0, i1 = tr.word_range(a - 1.0, b + 1.0)
+    return [w['w'].strip() for w in tr.words[i0:i1] if a < (w['s'] + w['e']) / 2 < b]
 
 
 def gap_text(tr, a, b, names):
@@ -121,10 +132,16 @@ def _packet(tr, doc, cid, ranges, BEFORE, AFTER):
             '', '## THE CLIP AS VIEWERS WILL HEAR IT (pieces in this order)']
     for k, (a, b) in enumerate(ranges, 1):
         if k > 1:
-            gap = a - ranges[k - 2][1]
-            rows.append(f'[--- a jump: {ts(gap)} {"later" if gap > 0 else "EARLIER (moved before)"} in the video ---]')
+            pa, pb = ranges[k - 2]
+            if a >= pb - 0.05:                   # forward: the seconds skipped
+                rows.append(f'[--- a jump: {ts(a - pb)} later in the video ---]')
+            else:                                # back: said this long before the piece just heard (v2.18)
+                rows.append(f'[--- a jump back: the next piece was said {ts(max(0.0, pa - a))} before the piece just '
+                            f'heard (EARLIER in the video, moved after it) ---]')
         words = ' '.join(w['w'].strip() for w in tr.words[slice(*tr.word_range(a - 0.005, b))] if w['e'] <= b + 0.01)
-        rows.append(f'piece {k} ({ts(a)}-{ts(b)}): {words}')
+        again = k > 1 and ranges[0][0] >= a - 0.05 and ranges[0][1] <= b + 0.05
+        rows.append(f'piece {k} ({ts(a)}-{ts(b)}): {words}'
+                    + ('   (piece 1, the opening hook, plays again inside this piece, in its own place)' if again else ''))
     rows += ['', '## THE ORIGINAL AROUND EACH PIECE (word for word; >>> <<< marks the piece; [seconds] are video times)']
     for k, (a, b) in enumerate(ranges, 1):
         lo = a - BEFORE
@@ -134,11 +151,38 @@ def _packet(tr, doc, cid, ranges, BEFORE, AFTER):
         rows.append(f'### piece {k} ({ts(a)}-{ts(b)})')
         rows += fmt_lines(lines_between(tr, max(0.0, lo), b + AFTER), mark=[(a, b)])
     if len(ranges) > 1:
-        rows += ['', '## WHAT WAS CUT BETWEEN THE PIECES']
-        for k in range(1, len(ranges)):
-            a, b = ranges[k - 1][1] + AFTER, ranges[k][0] - BEFORE
-            rows.append(f'### between piece {k} and piece {k + 1}')
-            rows += gap_text(tr, a, b, names) if b > a else ['(already shown above)']
+        # in video order: a clip that opens on a hook from later (v2.18) jumps back, and what lies between two
+        # pieces is what lies between them in the video
+        cut_rows = []
+        order = sorted(range(len(ranges)), key=lambda i: tuple(ranges[i]))
+        reach, last = ranges[order[0]][1], order[0]      # the furthest second played so far, and its piece
+        for j in order[1:]:
+            s, e = ranges[j]
+            if s > reach + 0.05:                 # a real gap (a piece inside another, e.g. a hook again, has none)
+                a, b = reach + AFTER, s - BEFORE
+                cut = cut_words(tr, reach, s)
+                if b > a:
+                    cut_rows.append(f'### between piece {last + 1} and piece {j + 1} ({ts(reach)}-{ts(s)})')
+                    cut_rows += gap_text(tr, a, b, names)
+                elif cut or s - reach >= 2.0:   # short: the exact words left out (a short pause is not listed)
+                    cut_rows.append(f'### between piece {last + 1} and piece {j + 1} ({ts(reach)}-{ts(s)})')
+                    cut_rows.append(f'(word for word, {s - reach:.1f} s) ' + (' '.join(cut) if cut else '(no words: a pause)'))
+            if e > reach:
+                reach, last = e, j
+        rows += ['', '## WHAT WAS CUT BETWEEN THE PIECES (in video order)'] + (cut_rows or ['(nothing: only short pauses)'])
+    lo, hi = min(a for a, _ in ranges), max(b for _, b in ranges)
+    edge = []                                    # the clip starts or ends inside a sentence: the rest of it
+    for ln in tr.lines:
+        if ln['s'] < lo - 0.05 < ln['e'] - 0.1:
+            before = cut_words(tr, ln['s'] - 0.01, lo)
+            if before:
+                edge.append(f'- the clip starts inside a sentence ([{ln["s"]:.1f}]); not played before it: "...{" ".join(before[-12:])}"')
+        if ln['s'] + 0.1 < hi + 0.05 < ln['e']:
+            after = cut_words(tr, hi, ln['e'] + 0.01)
+            if after:
+                edge.append(f'- the clip ends inside a sentence ([{ln["s"]:.1f}]); not played after it: "{" ".join(after[:12])}..."')
+    if edge:
+        rows += ['', '## CUT AT THE CLIP\'S EDGES (in video order)'] + edge
     others = [t for t in topics if t not in mine and names & {norm_token(x) for x in t.get('terms') or []}][:3]
     if others:
         rows += ['', '## OTHER MOMENTS OF THE VIDEO ABOUT THE SAME NAMES (key lines, word for word)']
@@ -186,12 +230,116 @@ def merge(hdir, clips):
     return out, probs, missing
 
 
+def verdict_of(roles, verdicts):
+    """One judge (a longer hook move): fail or unsure rejects it. Three: REJECT_AT of them reject, one gives a
+    note for the owner ('check')."""
+    bad = [r for r in roles if verdicts.get(r) != 'pass']
+    if len(roles) == 1:
+        return 'fail' if bad else 'pass'
+    return 'fail' if len(bad) >= REJECT_AT else 'check' if bad else 'pass'
+
+
+def clip_checks(pdir, fresh=False):
+    """Hook first (v2.18): the meaning check for the clips in clips.json that open on a hook moved from later
+    (longer than the cold open of before: one judge) or play their pieces in their own order (three judges).
+    A clip played twice keeps every line in its own place and needs none. 1st run: the packets; run again
+    when the judges have answered: a rejected clip goes back to the order it was said, in clips.json, by itself
+    (its hook-first order is kept under "hook_check": "was"); one objection of three gives an "honesty_note"."""
+    from . import hookfirst as hf
+    picks = load_json(pdir / 'clips.json', {}) or {}
+    clips = picks.get('clips') or []
+    need = []
+    for k, c in enumerate(clips, 1):
+        roles = hf.judges(c.get('ranges') or [])
+        done = c.get('hook_check') or {}
+        if roles and (fresh or done.get('ranges') != c['ranges']):
+            need.append((int(c.get('id', k)), c, roles))
+    if not need:
+        print('-> no clip needs the meaning check (every clip plays in the order said, opens on a short cold '
+              'open, or plays its hook twice), or every one has been checked.')
+        return
+    hdir = pdir / 'honesty'
+    hdir.mkdir(parents=True, exist_ok=True)
+    words = load_json(pdir / 'transcript' / 'words.json')
+    lines = load_json(pdir / 'transcript' / 'sentences.json')
+    tr = tp.Transcript(words, lines)
+    doc = load_json(pdir / 'topics.json')
+    made = load_json(hdir / 'packets.json', {}) or {}
+    new = []
+    for cid, c, roles in need:
+        name = f'clip-{cid}'
+        if fresh or made.get(name) != c['ranges'] or not (hdir / f'{name}.txt').exists():
+            text, n = build_packet(pdir, tr, doc, name, c['ranges'], c.get('title', ''))
+            (hdir / f'{name}.txt').write_text(text, encoding='utf-8')
+            for old in hdir.glob(f'{name}-*.json'):          # answers about other ranges are no use now
+                old.unlink()
+            made[name] = c['ranges']
+            new.append((name, roles, n))
+    if new:
+        save_json(hdir / 'packets.json', made)
+        rel = hdir.relative_to(pdir.parent.parent).as_posix()
+        for name, roles, n in new:
+            print(f"   {name}.txt  ({n:,} tokens): {'one judge, role viewer' if len(roles) == 1 else 'three judges'}")
+        print(f'-> {len(new)} packet(s). next: start the judges listed, all at once (`clipkaro-honesty`, prompt e.g. '
+              f'"Role: viewer. Packet: {rel}/{new[0][0]}.txt"); each writes <packet>-<role>.json next to it. '
+              f'Then run  python run.py honesty {pdir.name} --clips  again')
+        return
+    waiting, changed = [], 0
+    for cid, c, roles in need:
+        name, judges_, probs = f'clip-{cid}', {}, []
+        for role in roles:
+            f = hdir / f'{name}-{role}.json'
+            if not f.exists():
+                waiting.append(f.name)
+                continue
+            ans = load_json(f)
+            err = check_answer(ans, name, role)
+            if err:
+                probs.append(f'{f.name}: {err}')
+                waiting.append(f.name)
+                continue
+            judges_[role] = ans
+        for p in probs:
+            print(f'   ! {p} (start that judge again)')
+        if len(judges_) < len(roles):
+            continue
+        verdicts = {r: j['verdict'] for r, j in judges_.items()}
+        v = verdict_of(roles, verdicts)
+        reason = '; '.join(f"{r}: {judges_[r].get('reason', '')}" for r in roles if verdicts[r] != 'pass')
+        check = {'verdict': v, 'judges': verdicts, 'reason': reason, 'ranges': c['ranges']}
+        if v == 'fail':                          # back to the order it was said: nothing is lost
+            check['was'] = c['ranges']
+            c['ranges'] = [[round(a, 3), round(b, 3)] for a, b in hf.plain_order(c['ranges'])]
+            check['ranges'] = c['ranges']
+            # what the judges saw can still be there in the order said (a piece opening on "vah" after a cut)
+            c['honesty_note'] = 'put back in the order said: ' + reason
+        elif v == 'check':
+            c['honesty_note'] = reason
+        c['hook_check'] = check
+        changed += 1
+        print(f"   clip {cid:<3} {v.upper():<5} " + ' '.join(f'{r}:{x}' for r, x in verdicts.items())
+              + (' -> back to the order it was said' if v == 'fail' else '')
+              + (f"  ({reason[:150]})" if reason else ''))
+    if changed:
+        save_json(pdir / 'clips.json', picks)
+    if waiting:
+        print(f"-> waiting for: {', '.join(waiting)}")
+        raise SystemExit(1)
+    print('-> the meaning check is done. next: python run.py cut ' + pdir.name + ' --check')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('project')
     ap.add_argument('--fresh', action='store_true', help='write new packets (earlier answers are kept)')
+    ap.add_argument('--clips', action='store_true',
+                    help='the clips in clips.json that open on a hook moved from later or play in their own order '
+                         '(hook first, v2.18), instead of the deep clips')
     a = ap.parse_args()
     pdir = project_dir(a.project)
+    if a.clips:
+        clip_checks(pdir, a.fresh)
+        return
     cands = load_json(pdir / 'deep' / 'candidates.json')
     if not cands:
         die(f'no deep/candidates.json: run  python run.py deep {pdir.name}  first')

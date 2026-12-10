@@ -40,11 +40,14 @@ def ideas(pdir):
     for f in rounds:
         doc = load_json(f) or {}
         for x in doc.get('clips', []):
-            key = x.get('origin') or x['id']      # a repaired version replaces its original
+            # a repaired version replaces its original; the winning order of a hook-first idea ("c3~plain",
+            # v2.18) stands for the idea itself, so its reader candidate "c3" is not offered again
+            key = x.get('origin') or x.get('version_of') or x['id']
             old = next((k for k, v in seen.items() if k == key or _same(v['ranges'], x['ranges'])), None)
             if old:
                 seen.pop(old)
-            seen[key] = {'id': key, 'ranges': x['ranges'], 'title': x.get('title') or '',
+            seen[key] = {'id': x['id'] if x.get('version_of') and not x.get('origin') else key,
+                         'ranges': x['ranges'], 'title': x.get('title') or '',
                          'score': x.get('clip_score'), 'rank': x.get('rank_score', x.get('clip_score')),
                          'band': x.get('band'), 'scored_by': 'critic',
                          'notes': [n for n in x.get('notes') or [] if isinstance(n, str)]}

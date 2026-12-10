@@ -176,7 +176,9 @@ clipper/                     the toolbox (Python)
     motion.py     gameplay: where the game picture moves most (big action on screen)
     critic.py     the blind second opinion: critic packets, merging the runs, clip scores, hints
     deep.py       deep clips: the map for the thread finder, thread files, checks, the report
-    honesty.py    deep clips: honesty packets for three judges, and merging their verdicts
+    honesty.py    deep clips and hook-first clips: honesty packets for the judges, and merging their verdicts
+    hookfirst.py  hook first (v2.18): a clip's shape (plain, hook once, hook twice, own order), its limits,
+                  the orders the critic compares, which judges it needs, and when a jump gets the flash
     post.py       hands the finished clips to PostKaro: post.json, and PostKaro's link when installed
     gpu.py        NVIDIA GPU detection, CUDA libraries, GPU self-test
     models.py     Whisper model downloads from Hugging Face (with retry/resume)
@@ -493,6 +495,8 @@ The AI editor follows [`references/picking-moments.md`](../.claude/skills/clip-v
   subscribe", tangents, retakes.
 - **Continuous ranges first**; splice 2-3 ranges only when it clearly makes a better short, with
   whole sentences, never building a sentence the speaker didn't say. Clips never overlap.
+- **Hook first** (v2.18, section 5.4c-2): when the hook was said after its setup, the clip may open on it
+  and then go back; a hook of 5 s or less plays twice.
 - **How many**: `parts` prints a range (`parts.clip_target`). A number the user asked for ("at least
   10", "at most 5", "give me 8") always wins. Otherwise every decent clip from 3 up to 8 (v1.1's range,
   `V11_MAX`) or about one per 7 minutes of real video (break screens don't count), whichever is more,
@@ -834,6 +838,49 @@ about twice the clips wanted that the AI editor writes for a short video.
   names the earlier id in `"from"`, or it has the same ranges) keeps its earlier score when the new
   one is lower; `critic.txt` says "kept its place". `cut --check` treats a repaired version judged in
   the repair round as on purpose (no "ranges differ" warning).
+
+### 5.4c-2 Hook first (v2.18: `hookfirst.py`, `critic.py`, `honesty.py`)
+A clip's `ranges` play in the order listed. When a topic's strongest line was said after its setup, the
+clip may open on it, then go back. `hookfirst.shape` names the four shapes:
+- **plain**: in the order said (every clip before v2.18 but the cold opens);
+- **move**: the first piece is a hook of at most 15 s (`HOOK_MAX`) said later; the rest is in the order
+  said. A move of up to about 6.5 s (`COLD_OPEN`) is the cold open of before;
+- **twice**: the hook plays first and again inside a later piece, in its own place;
+- **reorder**: any other order (up to 4 pieces).
+
+`hookfirst.problems` is the one check for every path that writes ranges (part readers' candidates,
+deep clips, the critic's pool, `cut --check`, the review Studio): no overlap between pieces except a
+hook played again, a hook of at most 15 s, and with `"hook_first": "off"` only the old cold open.
+
+**The critic compares the orders, blind** (`critic.with_versions`, `critic.best_orders`). An idea that
+opens on a hook goes into the packets in each order the owner's rule allows (`hookfirst.versions`): a
+hook of 5 s or less as "played twice" plus the order said (`~plain`); a longer one as given plus
+`~once` or `~twice` plus `~plain`; its own order plus `~plain`. Each version is scored like any idea;
+the best one is listed, with an `orders:` line. A tie keeps the order said; of two tied hook-first
+versions the shorter wins. `keep_place` runs after the winner is chosen.
+
+**The critic can ask for it.** Its answer has a `hook_move` field (the quote of a stronger opening
+line later in a plain clip). When 2 of 3 runs name the same line, `critic.merge_hook_move` writes a
+`hook?` note with the times of the hook-first version to try in the repair round (the start rounded
+down, the end rounded up, so the first word is never lost).
+
+**The meaning check** (`honesty.clip_checks`, `run.py honesty <project> --clips`): a clip played twice
+or a cold open needs none (every line also plays in its own place, or it is the rule of before). A
+longer hook played once gets one judge (the viewer); its own order gets the three judges of deep clips.
+The packet lists the clip in play order, each piece's original around it, and what was cut between the
+pieces in video order. A fail (for three judges: 2 of 3) puts the clip back in the order said
+(`hook_check.was` keeps the old ranges, so `cut --check` sees no drift); one objection of three keeps the
+clip with an `honesty_note`.
+
+**Cutting and editing.** The jump back after the hook gets the white flash and whoosh of deep clips
+(`hookfirst.shown_jump`: always, or only past 20 s with `"hook_jump_cue": "long_jumps"`). A word heard
+twice gets its emoji and sound both times (`edit.clip_times`). `cut.boundary_warnings` no longer calls
+a piece "mid-sentence" when the words next to it play in another piece of the clip. The review Studio
+keeps the hook first when a moment is added, frames the whole clip across every piece, and has an
+`order` change (`normal` / `hook`). Gameplay events move the story's start, never the hook
+(`watch.apply_events`). `learn` records each clip's shape and compares hook-first clips with plain ones.
+
+Live clipping keeps the order said, as before.
 
 ### 5.4d-2 Compilations across videos (v2.9: `compile.py`, advanced mode only)
 `compile <name> --from a,b` writes `compile/sources.txt` (each source's topics, clips, screens, frame sheets);

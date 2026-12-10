@@ -101,8 +101,11 @@ every decent one up to that number; never pad with weak ones.
 
 - Its **middle must lie inside your stretch** (it may run into the context lines).
 - One continuous range by default. A splice (2-3 pieces) only when it clearly wins, all pieces from
-  this part, in the order they were said, except one cold-open line of at most ~5 s that raises a
-  question and means the same when heard first.
+  this part, in the order they were said, except a **hook first** (`picking-moments.md`, that
+  section): when the moment's best hook (at most 15 s) comes after its setup, the hook goes first as
+  its own piece, then the rest. A hook of 5 s or less plays twice: list it first, then the moment from
+  its start, so the hook comes again in its own place (4 pieces at most then). The pieces may also go
+  in another order when the story is clearly better told that way (judges check it later).
 - Never from a structural topic (teaser, sponsor, intro, outro, housekeeping).
 - **Gameplay: "boast, then fail" stories** (`picking-moments.md`, that section): a candidate with
   `"kind": "story"` may have **up to 6 pieces** within **10 minutes**, all with their middle story in your

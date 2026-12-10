@@ -26,6 +26,7 @@ import subprocess
 
 import numpy as np
 
+from . import hookfirst as hf
 from .common import fmt_ts, imread, imwrite, load_json, norm_token, save_json, settings
 
 EVERY = 10.0               # seconds between overview frames
@@ -418,15 +419,17 @@ def apply_events(pdir, dry=False):
         start = round(max(0.0, at - LEAD_IN), 2)
         # a clip that already starts at the event (up to 5 s before it, never after it: then its first seconds
         # would still be missing), or one that already holds it: another would only repeat it (v2.7.1 review)
-        twin = next((c for c in clips if c.get('ranges') and at - 5 <= c['ranges'][0][0] <= at + 0.3), None)
+        # where a clip's story starts: after its hook when it opens on one said later (v2.18)
+        first = lambda c: c['ranges'][hf.story_start(c['ranges'])]                        # noqa: E731
+        twin = next((c for c in clips if c.get('ranges') and at - 5 <= first(c)[0] <= at + 0.3), None)
         inside = twin or next((c for c in clips for a, b in c.get('ranges', []) if a <= at < b), None)
         if inside:
             done.append(('already shows it', inside.get('id'), ev))
             continue
         after = next((c for c in clips if c.get('event_at') is None and c.get('ranges')
-                      and at < c['ranges'][0][0] <= at + 30), None)
-        if after and move and length(after) + (after['ranges'][0][0] - start) <= MAX_CLIP_S:
-            after['ranges'][0][0] = start         # the clip that starts on the reaction starts at its cause
+                      and at < first(c)[0] <= at + 30), None)
+        if after and move and length(after) + (first(after)[0] - start) <= MAX_CLIP_S:
+            first(after)[0] = start               # the clip that starts on the reaction starts at its cause
             after['event_at'], after['event_where'] = at, ev['where']
             done.append(('starts at its event', after.get('id'), ev))
             continue

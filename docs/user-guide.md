@@ -208,6 +208,25 @@ alone, like the first versions did. It's faster and much lighter, but the picks 
 and the captions no check. "Deep clip this" (or "advanced mode") adds clips that join moments far
 apart. The README has a chart of all three.
 
+**Hook first.** People decide in the first second or two whether to keep watching. When the
+strongest line of a topic was said *after* you set it up ("Sher ke den mein jaakar sher ko nahin maar
+sakte" at 4:01, after the story that leads to it), the clip can now open on that line, then go back
+and play the story. This works in every mode and for videos of every length.
+- A hook of 5 seconds or less plays at the start **and again in its own place**, so the story still
+  ends on it. (`"short_hook": "once"` in settings.json plays it only at the start.)
+- A longer hook (up to 15 seconds): the second AI editor scores the clip in each order (hook once,
+  hook twice, the order you said it) and the best one is made. When they score the same, the
+  normal order wins.
+- In gameplay with your webcam, and in podcasts and talks on camera, your reaction can open the
+  clip, then what caused it.
+- A white flash and a soft whoosh show where the clip jumps back in time.
+- A clip that changes order more than that (a longer hook played once, or pieces in their own
+  order) first goes to the same honesty judges as deep clips. If they say the order changes what
+  you meant, the clip goes back to the order you said it, by itself.
+- "No hook first" in your message keeps every clip in the order said; `"hook_first": "off"` in
+  settings.json does it for every video. After the clips are made, "clip 3 in normal order" makes
+  that one clip again in the order said.
+
 **Want more clips later?** ClipKaro judges every possible clip in a video, often 15 to 30, and
 makes only the best ones. The rest are saved. Days later you can say "3 more clips from the Khan
 Sir video" and get them in a few minutes, without the video being read again.
@@ -279,8 +298,8 @@ the word was heard, and the clips that have it are made again.
 **Deep clips**: for a video longer than 21 minutes, Claude asks you once at the start whether you
 want them. You can also say so in your first message: "deep clip this: (link)" or "clip this,
 use deep clipping". After the normal clips, Claude looks for a story that is spread across the video, like a
-question at minute 3 and its answer at minute 41, and joins those moments into one short, always in
-the order they were said. Three separate checks make sure the joined clip doesn't change what
+question at minute 3 and its answer at minute 41, and joins those moments into one short, in the
+order they were said (or opening on the strongest line when that came later, as above). Three separate checks make sure the joined clip doesn't change what
 anyone meant (if only one of them has a doubt, Claude keeps the clip and tells you why, so you can
 decide), and a short white flash with a soft whoosh shows where it jumps in time (ask "show how
 much time was skipped" to also see a small "27 MIN LATER"). Often no deep clip is good

@@ -183,7 +183,13 @@ let the critic judge them (section 2a).
 
 Good clip ideas are self-contained (hook → story → payoff, 25–60 s ideal), in the clips.json
 format of `references/picking-moments.md`. Prefer continuous ranges; splice only when it clearly
-makes a better short.
+makes a better short. **Hook first** (`references/picking-moments.md`, that section; every mode and
+video length): when a moment's best hook was said after its setup, open on the hook, then the setup,
+then the rest; a hook of 5 s or less plays twice (again in its own place). **"No hook first"** in the
+message: every clip of this video keeps the order said (pick the critic's `~plain` versions; for every
+video: settings.json `"hook_first": "off"`). **"Clip 3 in normal order"** after the clips are made:
+`echo '{"order": "normal"}' | python run.py studio <project> --clip 3 --apply -` makes only that clip
+again in the order said (`{"order": "hook"}` puts the hook back; `--undo` works too).
 
 **Quick mode** (only when the user asked for it): no helpers and no critic. One part: read
 `transcript.txt` in full. Several parts: read the part files yourself, one at a time and in order
@@ -194,7 +200,9 @@ every clip's `caption`, `post` and `clarify` as in step 6 of 2a. Also list up to
 you'd cut next under `"spare"` in clips.json (`[{"title", "ranges", "score"}]`, no posting text), so
 "more clips" later works without reading again (section 7). Skip 2a and 2d; apply the misheard
 words you noticed yourself (2e); then 2b, 3, 5 and 6 as usual. In the results table give your own
-score (1-10) instead of a clip score.
+score (1-10) instead of a clip score. Hook first in quick mode: only hooks of 5 s or less (played
+twice, or once with settings.json `"short_hook": "once"`); a longer hook or your own order needs the
+critic and the judges, so not in quick mode.
 
 ## 2a. The critic: a blind second opinion (standard and deep modes)
 ```
@@ -218,7 +226,9 @@ sees your scores, titles, the replay curve or anything about the channel.
    the critic never throws a clip away (in the user's blind check, clips it would have dropped were
    ones they'd post). The score ranks clips **within this video**; calm, informative clips are fine.
 4. Pick the final clips from the top: every decent one within the range `parts` printed
-   (`-> clips: 3 to 13`), at least the lower number. **Overlaps** (settings.json `"overlap_clips"`, default
+   (`-> clips: 3 to 13`), at least the lower number. An idea that opens on a hook said later was judged
+   in each of its orders; `critic.txt` lists only the winner, marked `[hook first, played twice]` etc.,
+   with an `orders:` line: copy its ranges and its id as `"from"` (e.g. `"s3~plain"`). **Overlaps** (settings.json `"overlap_clips"`, default
    `"streams"`, the owner's choice): in **gameplay and streams** two clips may share seconds when they clearly
    differ (a short and a long cut of one moment, a joined clip): keep both, the owner picks what to post;
    never near-copies (most of the longer one the same) and at most 3 clips per moment (`cut --check` names
@@ -229,8 +239,13 @@ sees your scores, titles, the replay curve or anything about the channel.
 5. **Repair round (once, when it helps).** Like an editor after notes, fix the clips you'd pick (or
    good ones just below) that have a `fix?` or `trim?` note, a false start, or a weak hook:
    - "never says who / what" or a teaser with no answer: add the short line that names it or
-     gives the answer, as a second piece in the order it was said (or a ~5 s cold open); when that
+     gives the answer, as a second piece in the order it was said (or as the hook first); when that
      line is far away, add a `clarify` note instead ("इस movie" -> [Ramayana] in the captions);
+   - **`hook?` note** (a stronger opening line is said later in the clip, and what comes before it is
+     worth keeping), or the same by your own read: add the `try` version it prints to the shortlist,
+     with the same `"from"` (the hook first, then the clip; a hook of 5 s or less plays twice). The
+     critic then judges it in each order next to the clip as it was, and the best wins. When what comes
+     before is only warm-up, start later instead (next point);
    - opens on "जो / वो / so my point was", a false start or a slow line: start where the subject
      is named, at the second take, or at the suggested stronger start;
    - the payoff comes after the cut, or the sentence goes on: end at the end of **that** thought,
@@ -261,6 +276,16 @@ sees your scores, titles, the replay curve or anything about the channel.
    readers' candidates have none, so write them here. A clip that says "इस movie" / "he" / "वो" and
    never names it gets a `clarify` note (`references/picking-moments.md`). The critic's caption fixes
    come last (2e).
+7. **The meaning check for hook-first clips** (v2.18): `python run.py honesty <project> --clips`. It
+   makes a packet for each clip that opens on a hook of more than about 6 s played only once (one judge)
+   or plays its pieces in its own order (three judges); clips played twice and short cold opens need none
+   ("no clip needs the meaning check": go on). Start the judges it lists, all at once
+   (`clipkaro-honesty`, prompt e.g. "Role: viewer. Packet: output/<project>/honesty/clip-3.txt"), then
+   run it again: a rejected clip goes back to the order it was said, in clips.json, by itself (tell the
+   user which and why; its `honesty_note` keeps the judges' reason: if that names a piece opening on a word
+   that points at cut words, "vah", "isliye", fix its range in the order said too); one objection of three
+   keeps the clip with an `honesty_note` (say it in your final message). `cut --check` warns about a
+   hook-first clip that hasn't had its check.
 
 ## 2d. Deep clips (when the user said yes)
 When the user asked for them ("deep clip this: <link>", "clip this, then go deeper", "use deep
@@ -310,7 +335,7 @@ Use the `start` of the hook's first words and the `end` of the payoff's last wor
 clip can open with leftover words from the previous sentence.
 
 Before moving on, show the user a short table: #, title, length, hook line, clip score (e.g.
-"8/10 Strong"). Below it, one line on what the repair round fixed (e.g. "2 clips repaired: one
+"8/10 Strong"), and for a clip that opens on a hook said later, its order ("hook first, played twice"). Below it, one line on what the repair round fixed (e.g. "2 clips repaired: one
 now names who he is, one ends on the answer"), and this line: "Clip scores judge how well-made
 each clip looks from its words and sound; they are not a prediction of views."
 List clips the critic tagged `check-facts` with the claim to check (the user decides before
