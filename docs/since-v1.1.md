@@ -16,7 +16,7 @@ its line here, in the same commit.** Released so far:
 - **v2.6** (2026-11-17): the lines marked v2.6;
 - **v2.7.1** (2026-11-21, published together with v2.7): the lines marked v2.7 and v2.7.1.
 
-Built since, to be released together as **v3.0**: the lines marked v2.8 to v2.18.
+- **v3.0** (2026-12-10, released together): the lines marked v2.8 to v2.18.
 
 **The marks**
 - ⬆ **Upgrade**: v1.1 does this too, and now it's better; or it's new and changes nothing

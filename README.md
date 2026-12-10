@@ -14,9 +14,9 @@ Reels and TikTok**: framed on whoever is talking, opening on the best line, with
 word by word. It's free, it runs on your own computer, and it works just as well for **Hindi and
 Hinglish** as for English.
 
-> 🆕 **ClipKaro 3.0 is here for testing** (this branch, `v3.0-dev`): clips that open on their best line,
-> a page to fix a clip by clicking, a brand per channel, b-roll, compilations across streams and more.
-> [What's new](#whats-new-in-30). To try it: `git clone -b v3.0-dev https://github.com/allthingsaman/ClipKaro.git`.
+> 🆕 **ClipKaro 3.0 is out:** clips that open on their best line, a page to fix a clip by clicking, a brand
+> per channel, b-roll, compilations across streams, learning from your views and more.
+> [What's new](#whats-new-in-30). Already using ClipKaro? Tell Claude "update ClipKaro".
 
 > 💡 **Use it smartly:** [BE-SMART-USER.md](BE-SMART-USER.md) shows which mode fits which video (quick, standard,
 > deep), what to type for each kind of video, and how to get the best clips with the least of your Claude plan.
@@ -61,33 +61,8 @@ Everything below works by itself unless it says "ask". Every change has a way ba
 
 ## See it work
 
-Every picture below is **real ClipKaro output** from the owner's own videos and streams, not a mock-up.
-The GIFs are silent: the captions carry the words.
-
-<a id="hook-first"></a>
-
-### 🪝 Hook first: open on the best line
-
-<p align="center">
-  <img src="docs/media/hook-first.gif" alt="Left: the owner's 5-minute anime explainer with a timeline; the playhead starts at 4:01 (the hook), jumps back to 3:19 where the story starts, and at the end plays the 4:01 line again. Right: the vertical clip ClipKaro made, opening on that line." width="800">
-</p>
-<p align="center"><sub><b>New in 3.0.</b> From the owner's own anime explainer: the clip opens on "sher ke den mein sher
-nahi maarte", said at 4:01, then a white flash takes it back to where the story starts.</sub></p>
-
-The strongest line of a story is often said near its end. ClipKaro now notices that and **opens the clip
-on it**, then goes back and plays the setup and the rest, so viewers stay to find out why.
-- **A short hook (5 s or less) plays twice:** at the start, and again in its own place, so the story
-  still ends on it.
-- **A longer hook (up to 15 s):** the AI critic scores the clip in each order (hook once, hook twice, and
-  the order it was said), without knowing which is which, and only the best one is made. A tie keeps the
-  order said.
-- **Reaction first:** in gameplay with your webcam and in talks on camera, the reaction can open the clip,
-  then what caused it.
-- **Never twisted:** a white flash and a soft whoosh show every jump back, and a clip that plays its pieces
-  in its own order is checked first by three AI honesty judges. If the order would change what someone
-  meant, the clip goes back to the order said, by itself.
-- **The way back:** "no hook first" in your message, "clip 3 in normal order" for one clip, or the
-  **Open on the hook** switch in the Studio.
+Every picture below is **real ClipKaro output**, not a mock-up: most from the owner's own videos and
+streams, three from public podcasts, shown as demos. The GIFs are silent: the captions carry the words.
 
 ### 🔴 Live clipping: clips posted while you stream
 
@@ -113,28 +88,29 @@ Instagram Reels and your Facebook Page, **about 15-30 minutes after the moment**
 going live). Streaming to YouTube, Twitch and Kick at once: [docs/streaming-setup.md](docs/streaming-setup.md).
 Posting: [docs/postkaro.md](docs/postkaro.md).
 
-### 🧵 One story from moments far apart
+### 🧵 Deep clips: one story from moments far apart
 
 <p align="center">
-  <img src="docs/media/deep-clip.gif" alt="Left: the owner's 41-minute anime explainer with a timeline; the playhead jumps from 4:13 to 6:30 to 8:24. Right: the vertical short ClipKaro made from those three moments, with word-by-word captions." width="800">
+  <img src="docs/media/deep-clip.gif" alt="Left: a 1-hour-8-minute podcast with a timeline; the playhead jumps from minute 35 to minute 63. Right: the vertical short ClipKaro made from those two moments, with yellow word-by-word captions." width="800">
 </p>
-<p align="center"><sub>From the owner's own 41-minute anime explainer: three moments, minutes apart, joined into one
-story in the order they were said.</sub></p>
+<p align="center"><sub><b>Real ClipKaro output, not a mock-up.</b> Left: the real video, and where each moment sits in it.
+Right: the short ClipKaro made. Footage: a public podcast on YouTube, shown as a demo.</sub></p>
 
-A story is often told in pieces: the setup now, the payoff minutes later. ClipKaro can join them into
-**one short**, cutting what's in between. Ask for **deep clips** on a long podcast ("deep clip this") and
-it looks across the whole video: the question at minute 8 and its answer at minute 52, or a point and the
-moment that proves it. Three AI judges check that no join changes what anyone meant, and a deep clip is
-only kept when it scores at least as well as the best single stretch around it.
+Ask for them on a long podcast ("deep clip this"). The question at minute 8 and its answer at minute
+52, or a point and the moment that proves it, become **one short**, in the order they were said (or
+opening on the strongest line when it came later), with a white flash where it jumps. Three AI judges
+check that no join changes what anyone meant, and a deep clip is only kept when it scores at least as
+well as the best single stretch around it. In every mode, a clip can also join moments a few minutes
+apart when they tell one story.
 
 <a id="podcasts"></a>
 
 ### 🎙️ Two people, and more
 
 <p align="center">
-  <img src="docs/media/two-people.gif" alt="Left: a wide shot of two people talking (the owner plays both roles in a sketch). Right: the vertical clip shows both of them stacked, with the captions on the seam between them." width="800">
+  <img src="docs/media/two-people.gif" alt="Left: a wide shot of a podcast host and his guest side by side. Right: the vertical clip shows the guest while he talks, then both of them stacked when the host laughs, then the guest again." width="800">
 </p>
-<p align="center"><sub>From the owner's own sketch, where he plays both roles: both on screen, stacked, the captions on the seam.</sub></p>
+<p align="center"><sub>Real output. Footage: a public podcast on YouTube, shown as a demo.</sub></p>
 
 It listens to who is talking and shows that person. When someone laughs, both talk at once or the
 talk goes quickly back and forth, it shows **both**, stacked, with the captions on the seam. Since 3.0:
@@ -143,6 +119,31 @@ talk goes quickly back and forth, it shows **both**, stacked, with the captions 
 - **People who walk around** (a teacher at the board) are followed, smoothly.
 - **B-roll when you ask** ("add b-roll"): a picture or a short trailer piece over the speaker when a film,
   place or person is named, each credited on screen.
+
+<a id="hook-first"></a>
+
+### 🪝 Hook first: open on the best line
+
+<p align="center">
+  <img src="docs/media/hook-first.gif" alt="Left: the owner's 5-minute anime explainer with a timeline; the playhead starts at 4:01 (the hook), jumps back to 3:19 where the story starts, and at the end plays the 4:01 line again. Right: the vertical clip ClipKaro made, opening on that line." width="800">
+</p>
+<p align="center"><sub><b>New in 3.0.</b> From the owner's own anime explainer: the clip opens on "sher ke den mein sher
+nahi maarte", said at 4:01, then a white flash takes it back to where the story starts.</sub></p>
+
+The strongest line of a story is often said near its end. ClipKaro now notices that and **opens the clip
+on it**, then goes back and plays the setup and the rest, so viewers stay to find out why.
+- **A short hook (5 s or less) plays twice:** at the start, and again in its own place, so the story
+  still ends on it.
+- **A longer hook (up to 15 s):** the AI critic scores the clip in each order (hook once, hook twice, and
+  the order it was said), without knowing which is which, and only the best one is made. A tie keeps the
+  order said.
+- **Reaction first:** in gameplay with your webcam and in talks on camera, the reaction can open the clip,
+  then what caused it.
+- **Never twisted:** a white flash and a soft whoosh show every jump back, and a clip that plays its pieces
+  in its own order is checked first by three AI honesty judges. If the order would change what someone
+  meant, the clip goes back to the order said, by itself.
+- **The way back:** "no hook first" in your message, "clip 3 in normal order" for one clip, or the
+  **Open on the hook** switch in the Studio.
 
 ### 🎮 Gameplay with friends, done by itself
 
@@ -196,7 +197,7 @@ twice); their sound stays, and a great game scene can still be in a clip.
 ### 💬 Captions that stay off faces and out of the apps' buttons
 
 <p align="center">
-  <img src="docs/media/captions-clear.png" alt="Three frames of finished clips with the apps' button areas marked in red: a close-up of the owner with the caption below his chin, his two-role sketch with the caption on the seam, and a GTA stream with the caption between the game and the webcam." width="800">
+  <img src="docs/media/captions-clear.png" alt="Three frames of finished clips with the apps' button areas marked in red: a close-up with the caption below the chin, a split screen with the caption on the seam, and gameplay with the caption between the game and the webcam." width="800">
 </p>
 
 Captions keep out of the like and share buttons and the apps' top and bottom texts, and move to a
@@ -402,14 +403,13 @@ Claude downloads ClipKaro, checks your computer, installs what's missing and fin
 whether you have an NVIDIA graphics card (and sets it up if you do). Anything that needs your
 computer's password, it gives you to run yourself. When it's done, **open Claude Code inside the
 new `ClipKaro` folder** (step 3). Every step explained simply: [docs/user-guide.md](docs/user-guide.md).
-To try 3.0 before it's released, say "install the v3.0-dev branch of this repo" instead.
 
 Using **Google Antigravity** or another agent instead? Open the folder in it and type the same
 sentence; it follows the same steps ([AGENTS.md](AGENTS.md)).
 
 **Or install it yourself.** You need: an AI helper ([Claude Code](https://claude.com/claude-code), or
 another one from [the table above](#which-ai-helper-do-you-need)), **Python 3.10-3.14**, **ffmpeg** and
-**Node.js** (recommended). (For 3.0, add `-b v3.0-dev` after `git clone`.)
+**Node.js** (recommended).
 
 **Windows** (in PowerShell; open a new window after the `winget` lines):
 ```powershell
@@ -484,11 +484,10 @@ ClipKaro folder in it and type the same sentence; it follows [AGENTS.md](AGENTS.
 If a user asked you to install this repo, follow these steps (details per system in
 [docs/installation.md](docs/installation.md)):
 1. Clone it where the user is working (or where they ask):
-   `git clone https://github.com/allthingsaman/ClipKaro.git` (add `-b v3.0-dev` when the user asks for
-   the v3.0-dev branch or ClipKaro 3.0). No git? Download
-   `https://github.com/allthingsaman/ClipKaro/archive/refs/heads/main.zip` (or `.../heads/v3.0-dev.zip`)
-   and unpack it as `ClipKaro`. On Windows, don't clone into a folder OneDrive backs up (often Documents
-   and Desktop): use the home folder (`C:\Users\<you>\ClipKaro`).
+   `git clone https://github.com/allthingsaman/ClipKaro.git`. No git? Download
+   `https://github.com/allthingsaman/ClipKaro/archive/refs/heads/main.zip` and unpack it as `ClipKaro`.
+   On Windows, don't clone into a folder OneDrive backs up (often Documents and Desktop): use the home
+   folder (`C:\Users\<you>\ClipKaro`).
 2. Check the system: OS, `python --version` (3.10-3.14; 3.15 is too new for the speech engine; use
    `python3` on macOS/Linux), ffmpeg with **libx264** and **libass** (`ffmpeg -hide_banner -encoders`,
    `-filters`), `node --version` (20+ recommended), and `nvidia-smi` (an NVIDIA GPU?). On a Mac,
@@ -638,7 +637,7 @@ Or simply paste the error into Claude Code and ask it to fix it. More help: [doc
 | [Live clipping](docs/live-clipping.md) | clips posted while you stream: how it works, the OBS setup, going live, cost |
 | [Streaming setup](docs/streaming-setup.md) | multistream on OBS: YouTube, Twitch and Kick at once, encoder settings, checking you're live |
 | [Everything since v1.1](docs/since-v1.1.md) | every change since the first stable version, and the way back for each |
-| [Testing guide for 3.0](docs/test-list.md) | every 3.0 part: what it is, what to say, what to check |
+| [Guide to every 3.0 part](docs/test-list.md) | every part new in 3.0: what it is, what to say, what to check |
 | [Roadmap](docs/roadmap-v3.md) | what's next, in order |
 | [Compared with other clippers](docs/roadmap-v2.md) | how ClipKaro compares with other AI clippers |
 | [Changelog](CHANGELOG.md) | what's new in each version |
@@ -666,7 +665,9 @@ Only clip and post videos you own or have permission to use. Respect other creat
 platform's rules. Watch your clips once before posting: automatic captions are good, not perfect.
 The small "© Channel name" credit ClipKaro adds is a courtesy to the creator, not permission.
 
-The demo pictures above are all made from the owner's own videos and streams.
+The demo pictures for deep clips, two people and the captions use a few seconds of public podcasts, only to
+show what the tool does; nothing is offered for download. If you own one of them and want it replaced, open an
+issue and it will be swapped within a day. The other demos are the owner's own videos and streams.
 
 ## Contributing
 Bug reports, fixes and new languages are welcome: [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -697,7 +698,8 @@ Bug reports, fixes and new languages are welcome: [CONTRIBUTING.md](CONTRIBUTING
   credited), and, with your own free key, stock video from [Pexels](https://www.pexels.com) or
   [Pixabay](https://pixabay.com).
 - Starter sound effects: [Mixkit](https://mixkit.co/free-sound-effects/) (Mixkit Sound Effects Free License).
-- Demo footage in the README: the owner's own videos and streams.
+- Demo footage in the README: the owner's own videos and streams, and a few seconds of public podcasts
+  (deep clips, two people, captions), shown as demos.
 - Built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), [faster-whisper](https://github.com/SYSTRAN/faster-whisper),
   OpenAI's [Whisper](https://github.com/openai/whisper) models, [OpenCV](https://opencv.org),
   [FFmpeg](https://ffmpeg.org) and, optionally, [Remotion](https://www.remotion.dev) (free for individuals and

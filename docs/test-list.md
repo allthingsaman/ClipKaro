@@ -1,8 +1,8 @@
 # Testing guide for v3.0
 
-Everything built after **v2.7.1** (the last stable version, the one you have on GitHub) is tested here, by you,
-before it becomes **v3.0**. That is ClipKaro **v2.8 to v2.18** and PostKaro **0.9.0 to 0.10.1** (plus the Studio's hook switch, PostKaro
-0.18.1).
+Everything built after **v2.7.1** (the stable version before 3.0) is tested here, by you. It was released as
+**v3.0** on 10 December 2026; your notes become the fixes of v3.0.x. That is ClipKaro **v2.8 to v2.18** and PostKaro
+**0.9.0 to 0.10.1** (plus the Studio's hook switch, PostKaro 0.18.1, and its header fix, 0.18.2).
 
 How it goes (decided 2026-11-23):
 1. You test with your own videos, using this guide.

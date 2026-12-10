@@ -285,7 +285,7 @@ house rules:
 ## 3. Phases and releases (the owner's order, 23 November)
 
 Built on a `v3.0-dev` branch; each step is released as it's done (v2.8, v2.9 …), and when every phase is
-finished the whole set is bundled and released as **v3.0**.
+finished the whole set is bundled and released as **v3.0** (done: 2026-12-10).
 
 | Phase | Release | Items |
 |---|---|---|

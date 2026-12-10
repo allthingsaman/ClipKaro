@@ -1,9 +1,8 @@
-# ClipKaro after v2.18: what's next, in order
+# ClipKaro after v3.0: what's next, in order
 
-ClipKaro v2.18 (hook first, with PostKaro 0.18.1) is the newest version (2026-12-10). **Everything planned for
-v3.0 is built:** phases 1-3 (v2.8 to v2.15), several brands (v2.16), round logos (v2.17) and hook first (v2.18).
-It is on the `v3.0-dev` branch while the owner tests every new part together ([test-list.md](test-list.md)); his
-notes become the last fixes, and then it is released as v3.0. **The plan for v3.0, approved by the owner on 2026-11-23, is
+**ClipKaro v3.0 was released on 2026-12-10** (with PostKaro 0.18.2). It bundles everything planned for it:
+phases 1-3 (v2.8 to v2.15), several brands (v2.16), round logos (v2.17) and hook first (v2.18). The owner's
+notes from testing every part ([test-list.md](test-list.md)) become the fixes of v3.0.x. **The plan for v3.0, approved by the owner on 2026-11-23, is
 [plan-v3.0.md](plan-v3.0.md)**: three phases, released step by step (v2.8, v2.9 …) and then bundled as v3.0. This page lists what is
 still to do, in the order we plan to do it, with a rough time for each item. We close the items one
 by one. When one is done, it moves to **Done** with the date.
@@ -46,6 +45,7 @@ lost or made harder. [since-v1.1.md](since-v1.1.md) checks every change against 
   b-roll when asked, and people who walk around followed.
 - v2.16 and v2.17 (2026-12-02): a brand per channel ("Brand: mychannel"), private settings, round logos.
 - v2.18 (2026-12-10): hook first: a clip can open on its best line even when it was said later.
+- **v3.0 (2026-12-10): everything from v2.8 to v2.18, released together, with a README that shows each part.**
 
 ---
 
@@ -66,12 +66,12 @@ lost or made harder. [since-v1.1.md](since-v1.1.md) checks every change against 
 | P4 | **YouTube's own captions as a second opinion.** | **On hold, for the owner to decide** (research, 2026-11-17): a study of 8,740 hours of Indian speakers found YouTube's captions worse than even a small Whisper model, with errors in the same places (so it would mostly repeat our mistakes), no published test exists for Hinglish (guides say it garbles fast Hindi-English switching), and a wrong second opinion could lead the caption check astray. |
 
 ## Next phase
-The major update, v3.0, planned in detail in [plan-v3.0.md](plan-v3.0.md), is built (v2.8 to v2.18). What's left:
-the owner's test of every part ([test-list.md](test-list.md)), the fixes from his notes, and the release. Item J's
+The major update, v3.0, planned in detail in [plan-v3.0.md](plan-v3.0.md), is released (v2.8 to v2.18, 2026-12-10).
+What's left: the owner's test of every part ([test-list.md](test-list.md)) and the fixes from his notes (v3.0.x). Item J's
 other two clues (voices in bursts, studio vs mic sound) wait for an English test stream.
 
-## Major update (v3.0): built
-The big features planned for the major version. All of them are built; v3.0 is in testing.
+## Major update (v3.0): released
+The big features planned for the major version. All of them are built and released in v3.0 (2026-12-10).
 
 | # | What | Why | Rough size |
 |---|---|---|---|

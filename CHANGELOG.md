@@ -1,10 +1,13 @@
 # What's new
 
-## v3.0 (in testing, December 2026)
+## v3.0 (10 December 2026)
 
-Everything from v2.8 to v2.18 below, released together as v3.0 once the owner has tested every part
-([docs/test-list.md](docs/test-list.md)). Until then it is on the `v3.0-dev` branch. The README now shows each
-part with a clip or a picture, all made from the owner's own videos and streams.
+The major update: everything from v2.8 to v2.18 below, released together as v3.0. In short: hook first,
+the review Studio, learning from real views, a brand per channel, compilations and "boast, then fail"
+stories, three people in one shot, silent laughs, b-roll when asked, people who walk around followed, a
+landscape copy, only part of a video, and a DaVinci Resolve timeline. The README shows each part with a
+clip or a picture. Every part, how to try it and what you should see: [docs/test-list.md](docs/test-list.md).
+The posting app to go with it is PostKaro 0.18.2 (the Studio's **Open on the hook** switch).
 
 ## v2.18 (hook first, December 2026)
 

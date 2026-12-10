@@ -2,13 +2,16 @@
 where the clip comes from), the clip ClipKaro made on the right, playing in step; and stills of finished clips.
 
     .venv/bin/python docs/media/make_demos.py                         (every demo; needs the projects in output/)
-    .venv/bin/python docs/media/make_demos.py hook-first two-people   (only these)
+    .venv/bin/python docs/media/make_demos.py hook-first compilation  (only these)
 
-All footage is the owner's own (his explainers, a sketch, his streams). GIFs are silent, so the burned-in
+The footage here is the owner's own (his explainers, his streams). GIFs are silent, so the burned-in
 captions carry the words and short labels say what happens. Made with ffmpeg only (drawtext, palettegen):
 about 1-6 MB each. caption-looks needs the clip rendered in each look first (output/zz-looks/<look>.mp4, with
-edit --look). The live-clipping and the two gameplay GIFs came from streams no longer on the laptop: they are
-kept as they are (live_demo made the first one).
+edit --look; that scratch project was deleted after the picture was made).
+
+Kept as they are, made from videos no longer on the laptop: live-clipping (live_demo made it), the two
+gameplay GIFs, and three from public podcasts on YouTube shown as demos (deep-clip, two-people and
+captions-clear; the owner's pick for the 3.0 README, with the podcast's names painted out of the GIFs).
 """
 import glob
 import json
@@ -200,37 +203,6 @@ def live_demo(name, pdir, cid, src_from, title, credit, fps=8, colors=80):
     return out
 
 
-def caption_still(name, shots, title):
-    """Frames of finished clips side by side, the apps' own buttons and texts marked in red (the areas
-    ClipKaro keeps captions out of: layout.SAFE_TOP / SAFE_BOTTOM / SAFE_RIGHT), a label under each."""
-    fw, fh, gap, x0, y0 = 250, 444, 24, 16, 52
-    sc = fh / 1920
-    top, bottom, right = int(230 * sc), int(1436 * sc), int(940 * fw / 1080)
-    with tempfile.TemporaryDirectory() as tmp:
-        inputs, chains, draw = [], [], []
-        for k, (tail, cid, t, label) in enumerate(shots):
-            inputs += ['-ss', f'{t:.2f}', '-i', edited(project(tail), cid)]
-            zones = [(0, 0, fw, top), (0, bottom, fw, fh - bottom), (right, top, fw - right, bottom - top)]
-            boxes = ','.join(f'drawbox=x={x}:y={y}:w={w}:h={h}:color=0xff3b30@0.16:t=fill,'
-                             f'drawbox=x={x}:y={y}:w={w}:h={h}:color=0xff3b30@0.9:t=2' for x, y, w, h in zones)
-            chains.append(f'[{k}:v]trim=end_frame=1,setpts=PTS-STARTPTS,scale={fw}:{fh},setsar=1,format=rgb24,'
-                          f'{boxes}[f{k}]')
-            draw.append(text(tmp, f'lab{k}', label, x0 + k * (fw + gap), y0 + fh + 10, 15, 'white', BODY))
-        cw = x0 * 2 + len(shots) * fw + (len(shots) - 1) * gap
-        chains.append(f'color=c={BG}:s={cw}x{y0 + fh + 64}:d=1[bg]')
-        cur = 'bg'
-        for k in range(len(shots)):
-            chains.append(f'[{cur}][f{k}]overlay={x0 + k * (fw + gap)}:{y0}[c{k}]')
-            cur = f'c{k}'
-        draw.append(text(tmp, 'title', title, x0, 16, 20))
-        chains.append(f'[{cur}]' + ','.join(draw))
-        out = OUT / f'{name}.png'
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', *inputs, '-filter_complex', ';'.join(chains),
-                        '-frames:v', '1', str(out)], check=True)
-    print(f'{out.name}: {out.stat().st_size / 1e3:.0f} KB')
-    return out
-
-
 def clip_only(name, mp4, windows, title, credit, labels=(), colors=72, fps=7):
     """A finished clip on the right with what happens written on the left: for clips from more than one video
     (a compilation), where a single source picture would mislead. windows: [(clip start, clip end)]."""
@@ -291,8 +263,8 @@ OWN = "Real ClipKaro output · the owner's own "
 
 
 def demos():
-    """Every demo: name -> how to make it. All footage is from the owner's own channels."""
-    zeke, skit, berserk = project('zz-hf-zeke'), project('cpJK4-2n5Ew'), project('8mVt_NlwVng')
+    """Every demo this script still makes: name -> how to make it. All footage is from the owner's own channels."""
+    zeke = project('zz-hf-zeke')
     looks = ROOT / 'output' / 'zz-looks'
     return {
         # hook first: the clip opens on its best line, said later, jumps back with a flash, and ends on it again
@@ -303,18 +275,6 @@ def demos():
             labels=[(0, 4.7, '1. It opens on the best line, said at 4:01'),
                     (4.7, 10.0, '2. A flash, and back to the story at 3:19'),
                     (10.0, 15.5, '3. The story ends on that line again')], colors=64, fps=6),
-        # two people in one wide shot: both stacked, the captions on the seam
-        'two-people': lambda: make(
-            'two-people', skit, 7, 2.0, 12.0, 'Two people: both on screen when they talk',
-            OWN + 'sketch (he plays both roles)', moments_label=False,
-            labels=[(0, 10.0, 'Both stacked, the captions on the seam')], colors=64, fps=8),
-        # one story from moments minutes apart, joined in the order they were said
-        'deep-clip': lambda: make(
-            'deep-clip', berserk, 17, 0, 0, 'One story from 3 moments, minutes apart',
-            OWN + '41-minute anime explainer', windows=[(10.5, 15.7), (15.7, 21.5), (28.8, 34.5)],
-            moments_label=False, marks=[(253.0, '4:13 to 8:47', 'right')],
-            labels=[(0, 5.2, 'Moment 1, at 4:13 ...'), (5.2, 11.0, '... moment 2, at 6:30 ...'),
-                    (11.0, 16.7, '... moment 3, at 8:24')], colors=72, fps=7),
         # a compilation from more than one stream
         'compilation': lambda: clip_only(
             'compilation', edited(project('zz-comptest'), 1), [(0.0, 5.5), (10.2, 15.7), (19.3, 24.8)],
@@ -333,18 +293,11 @@ def demos():
                               (('classic', 3.0), ('box', 3.0), ('karaoke', 3.0), ('minimal', 3.0), ('bold', 3.0),
                                ('comic', 3.0), ('hook title', 1.0))],
             'Six caption looks, and a hook title when you ask', fh=360, gap=14),
-        # captions off faces and out of the apps' buttons (red)
-        'captions-clear': lambda: caption_still('captions-clear', [
-            ('cpJK4-2n5Ew', 4, 2.5, 'Close-up: below the chin'),
-            ('cpJK4-2n5Ew', 7, 9.0, 'Two people: on the seam,\noff both faces'),
-            ('zz-landtest', 159, 3.0, 'Gameplay: between the\ngame and the webcam')],
-            "Captions stay off faces and out of the apps' buttons (red)"),
     }
 
 
 def main():
-    """Makes every demo, or only the ones named. The older ones (live clipping, the two gameplay GIFs) were made
-    from streams no longer on the laptop: their GIFs stay as they are."""
+    """Makes every demo, or only the ones named. The older ones (see the top of this file) stay as they are."""
     import sys
     every = demos()
     for name in sys.argv[1:] or every:
