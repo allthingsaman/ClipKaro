@@ -454,6 +454,15 @@ changed. Only new ones were added.
   approved them on a GTA stream), only into folders that are still empty. `cut --check` names the moods
   the clips ask for and any without a sound. *(v2.7, 2026-11-20)*
   - Way back: `python install.py --no-sounds`, or delete the files (an empty mood plays nothing, as before).
+- ⬆ **A starter sound that failed to download comes on the next run.** Before, a mood folder that got only
+  part of the set (the internet dropped during setup) kept the gap for good: setup filled only empty
+  folders. Now `sounds/.starter.json` writes down which starter sounds came, and the next `install.py` (or
+  `run.py sfx starter`) fetches only the ones that never came. One you deleted stays deleted; an install
+  from before this change counts what is in its folders as the set, so nothing deleted comes back there
+  either. Setup ends on one line about the sounds: `[ok]`, or `[!]` with how many failed (before: a
+  `->` line the install steps didn't check). *(after v3.0, 2026-12-11)*
+  - Way back: none needed (nothing else changes: an empty mood still gets the whole set, `--no-sounds`
+    still skips it).
 - ⬆ **Sound effects start on their moment, never before it.** A mood sound's loudest point was lined up
   with the moment, so a slow sound started early: on a GTA stream a trombone began a second before the crash
   it was for, and a crowd cheer can start almost 3 seconds early. Now every mood sound starts at most 0.1 s

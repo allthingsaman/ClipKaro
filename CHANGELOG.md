@@ -1,5 +1,15 @@
 # What's new
 
+## After v3.0 (not released yet)
+
+- **Sound effects that failed to download come on the next run.** If the internet drops while setup
+  downloads the 33 starter sounds, running `python install.py` again (or `python run.py sfx starter`)
+  now fetches only the missing ones. A starter sound you deleted doesn't come back. Setup ends on a clear
+  `[ok]` or `[!]` line about the sounds, so Claude knows when to run it again.
+- `sounds/` and `music/` are on GitHub now, each with a README of how to add, swap or remove sounds and
+  tracks. The sounds themselves still come from Mixkit at setup (Mixkit's licence doesn't allow sharing the
+  files), and your own files stay on your computer.
+
 ## v3.0 (10 December 2026)
 
 The major update: everything from v2.8 to v2.18 below, released together as v3.0. In short: hook first,

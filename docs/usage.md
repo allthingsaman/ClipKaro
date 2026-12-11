@@ -239,7 +239,9 @@ in `sounds/SOURCES.txt`). Delete any you don't like and add your own:
 - **Without opening folders:** `python run.py sfx add "C:\Downloads\boom.mp3" shock`, or tell Claude
   "add this sound as shock: C:\Downloads\boom.mp3". A folder of sounds works too.
   `python run.py sfx` shows every mood and how many sounds it has; `python run.py sfx starter` downloads
-  the starter set again into the folders that are empty (your own sounds are never touched).
+  the starter set again into the folders that are empty, and the starter sounds whose download failed
+  before (`install.py` does this too, and ends on an `[ok]` or `[!]` line about the sounds). A starter
+  sound you deleted doesn't come back, and your own sounds are never touched.
 - `run.py cut <project> --check` lists which moods the clips ask for and says when one has no sound.
 - Claude then marks 0-2 moments per clip that call for one, only for moods that have sounds. Say
   "no sound effects" for none, or "a boom when he says the number" for a specific one.

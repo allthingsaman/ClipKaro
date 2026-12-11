@@ -206,15 +206,29 @@ similar sites give permission; a sound taken from someone else's video usually i
 
 
 def starter(quiet=False):
-    """Download the starter set into the mood folders that have no sounds yet. Returns the number added."""
+    """Download the starter set: all of it into a mood folder that has no sounds yet, and into a folder that
+    holds part of the set, the sounds whose download failed before. A starter sound that came once and was
+    then deleted stays deleted (sounds/.starter.json writes down what came); a folder with only your own
+    sounds is left alone. Ends on one [ok] / [!] line. Returns the number added."""
     import urllib.request
     make_folders()
+    log = MINE / '.starter.json'
+    written = load_json(log)
+    came = {m: set(written.get(m, [])) if written else set() for m in STARTER}
     added, failed = 0, 0
     for mood, items in STARTER.items():
         d = MINE / mood
-        if any(p.suffix.lower() in EXTS for p in d.iterdir()):
-            continue                                   # the user's own sounds (or the set already): left alone
-        for sid, name in items:
+        have = {p.name for p in d.iterdir() if p.suffix.lower() in EXTS}
+        came[mood] |= {sid for sid, name in items if f'mixkit-{name}-{sid}.mp3' in have}
+        if not have:
+            todo = items                               # an empty folder gets the whole set, as before
+        elif not came[mood]:
+            continue                                   # only the user's own sounds: left alone
+        elif written is None:
+            continue                                   # set up before the log: a missing one may have been deleted
+        else:                                          # part of the set: only what never came (a failed download)
+            todo = [(sid, name) for sid, name in items if sid not in came[mood]]
+        for sid, name in todo:
             dest = d / f'mixkit-{name}-{sid}.mp3'
             try:
                 req = urllib.request.Request(STARTER_URL.format(id=sid), headers={'User-Agent': 'Mozilla/5.0 (ClipKaro)'})
@@ -223,17 +237,24 @@ def starter(quiet=False):
                 if len(data) < 2000:
                     raise ValueError('too small')
                 dest.write_bytes(data)
+                came[mood].add(sid)
                 added += 1
             except Exception as e:
                 failed += 1
                 if not quiet:
                     print(f'   ! {mood}/{dest.name}: {type(e).__name__}')
+    save_json(log, {m: sorted(v) for m, v in came.items() if v})
     if added:
         (MINE / 'SOURCES.txt').write_text(STARTER_NOTE + ''.join(
             f"{m + '/':<11} " + ', '.join(f'{n} {i}' for i, n in v) + '\n' for m, v in STARTER.items()), encoding='utf-8')
     if not quiet:
-        print(f'-> starter sounds: {added} downloaded' + (f', {failed} failed (run `python run.py sfx starter` again later)'
-                                                          if failed else ''))
+        if failed:
+            print(f'[!] sound effects: {failed} of {added + failed} starter sounds could not be downloaded (no internet, '
+                  'or Mixkit did not answer). Run `python install.py` again later, or `python run.py sfx starter`: '
+                  'it fetches only the missing ones. Clips work without them.')
+        else:
+            print(f'[ok] sound effects: {added} starter sound{"s" if added != 1 else ""} downloaded' if added
+                  else '[ok] sound effects: nothing new to download')
     return added
 
 

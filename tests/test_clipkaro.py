@@ -813,6 +813,53 @@ class StarterSounds(unittest.TestCase):
             self.assertEqual(want, {'funny': 2, 'shock': 1})
             self.assertEqual(missing, ['shock'])
 
+    def test_failed_download_comes_on_the_next_run_a_deleted_one_never(self):
+        """After v3.0: a starter sound that failed to download is fetched by the next install; one the user
+        deleted stays deleted; install ends on a clear [ok] / [!] line."""
+        from clipper import sfx
+        offline = {'2894'}                                                   # funny/boing-hit fails the first time
+        asked = []
+
+        def net(req, timeout=30):
+            sid = req.full_url.rsplit('/', 1)[1].split('-')[0]
+            asked.append(sid)
+            if sid in offline:
+                raise OSError('no internet')
+            return io.BytesIO(b'x' * 3000)
+
+        def run():
+            asked.clear()
+            out = io.StringIO()
+            with mock.patch('urllib.request.urlopen', side_effect=net), contextlib.redirect_stdout(out):
+                n = sfx.starter()
+            return n, out.getvalue()
+
+        with tempfile.TemporaryDirectory() as d:
+            mine = Path(d)
+            funny = mine / 'funny'
+            with mock.patch.object(sfx, 'MINE', mine), mock.patch.object(sfx, 'CATALOG', mine / '.catalog.json'):
+                n, said = run()
+                self.assertEqual(n, 32)
+                self.assertIn('[!] sound effects: 1 of 33 starter sounds could not be downloaded', said)
+                self.assertFalse((funny / 'mixkit-boing-hit-2894.mp3').exists())
+                (funny / 'mixkit-clown-horn-2886.mp3').unlink()             # the user didn't like this one
+                offline.clear()
+                n, said = run()
+                self.assertEqual((n, asked), (1, ['2894']))                  # only the failed one, nothing else
+                self.assertIn('[ok] sound effects: 1 starter sound downloaded', said)
+                self.assertTrue((funny / 'mixkit-boing-hit-2894.mp3').exists())
+                self.assertFalse((funny / 'mixkit-clown-horn-2886.mp3').exists())
+                n, said = run()                                              # the next update: nothing to do
+                self.assertEqual((n, asked), (0, []))
+                self.assertIn('[ok] sound effects: nothing new to download', said)
+                for p in (mine / 'sad').iterdir():                           # a whole mood emptied: the set again,
+                    p.unlink()                                               # as before (`sfx starter` gets them back)
+                self.assertEqual(run()[0], 2)
+                (mine / '.starter.json').unlink()                            # set up before the log was written:
+                (mine / 'shock' / 'mixkit-short-bass-hit-2299.mp3').unlink() # what is there counts as the set
+                n, said = run()
+                self.assertEqual((n, asked), (0, []))
+
 
 class PrivateDetails(unittest.TestCase):
     """v2.7: an email address or phone number said out loud never ends up in a clip."""

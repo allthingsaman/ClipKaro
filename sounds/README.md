@@ -28,11 +28,14 @@ After the download, `sounds/SOURCES.txt` lists every sound and where it came fro
 | `fail/` | a mistake | wrong-answer buzzers, a sad trombone |
 | `money/` | money talk | coins, a money bag drop |
 
-Skipped them at setup (`python install.py --no-sounds`), or the download failed? Get them with:
+Setup ends with one line about the sounds: `[ok]` when they are all there, `[!]` when some could not be
+downloaded (no internet, for example). Skipped them at setup (`python install.py --no-sounds`), or some
+failed? Run `python install.py` again later, or just:
 
     python run.py sfx starter
 
-It fills only the mood folders that are still empty, so your own sounds are never touched.
+It fills the mood folders that are still empty and fetches only the starter sounds that never came. A
+starter sound you deleted doesn't come back, and your own sounds are never touched.
 
 ## Changing the sounds
 
