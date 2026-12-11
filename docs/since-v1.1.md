@@ -460,7 +460,7 @@ changed. Only new ones were added.
   `run.py sfx starter`) fetches only the ones that never came. One you deleted stays deleted; an install
   from before this change counts what is in its folders as the set, so nothing deleted comes back there
   either. Setup ends on one line about the sounds: `[ok]`, or `[!]` with how many failed (before: a
-  `->` line the install steps didn't check). *(after v3.0, 2026-12-11)*
+  `->` line the install steps didn't check). *(v3.1, 2026-12-11)*
   - Way back: none needed (nothing else changes: an empty mood still gets the whole set, `--no-sounds`
     still skips it).
 - ⬆ **Sound effects start on their moment, never before it.** A mood sound's loudest point was lined up

@@ -1,15 +1,16 @@
-# Testing guide for v3.0
+# Testing guide for v3.0 and v3.1
 
 Everything built after **v2.7.1** (the stable version before 3.0) is tested here, by you. It was released as
-**v3.0** on 10 December 2026; your notes become the fixes of v3.0.x. That is ClipKaro **v2.8 to v2.18** and PostKaro
-**0.9.0 to 0.10.1** (plus the Studio's hook switch, PostKaro 0.18.1, and its header fix, 0.18.2).
+**v3.0** on 10 December 2026, and **v3.1** (sound effects at setup, section 3) on 11 December 2026; your notes become
+the fixes of **v3.1.1**. That is ClipKaro **v2.8 to v3.1** and PostKaro **0.9.0 to 0.10.1** (plus the Studio's hook
+switch, PostKaro 0.18.1, and its header fix, 0.18.2).
 
 How it goes (decided 2026-11-23):
 1. You test with your own videos, using this guide.
 2. You tick a box when it works. When it doesn't, write a note under the box (see "Writing down a problem" at the
    end).
 3. Your notes become the **finishing touches**: Claude fixes each gap, and you check the fixes.
-4. When you're happy with everything, the whole set is bundled and released as **v3.0**.
+4. When you're happy with everything, the fixes are released as **v3.1.1**.
 
 **The marks** (Claude's own testing while building, 2026-11-23, all on the Fedora laptop):
 - ✅ **Claude tested it, you can skip it.** The box is already ticked, with a note on how it was tested.
@@ -18,24 +19,20 @@ How it goes (decided 2026-11-23):
   real clipping chat) or only automatic tests cover it.
 - ❓ **Needs your answer.**
 
-Of the 85 checks: **27 ticked** (✅), **20 quick looks** (👀), **37 to test** (🧪) and **1 answer** (❓).
-(Hook first, v2.18, was added on 2026-12-10: section 3.)
+Of the 90 checks: **29 ticked** (✅), **22 quick looks** (👀), **38 to test** (🧪) and **1 answer** (❓).
+(Hook first, v2.18, was added on 2026-12-10: section 4. Sound effects at setup, v3.1, on 2026-12-11: section 3.)
 
-The automatic tests (`python run.py test --full`: 220 tests, including a tiny made-up video from start to end) all
+The automatic tests (`python run.py test --full`: 221 tests, including a tiny made-up video from start to end) all
 pass. They prove the code works, not that the clips look right.
 
 ---
 
 ## 1. Before you start
 
-**Where to test.** The new versions are only on the Fedora laptop for now (nothing is pushed yet). To test on
-Windows too, push first, then update there:
+**Where to test.** Everything is on GitHub: ClipKaro **v3.1** and PostKaro **0.18.2**. To test on Windows, update
+there first: open Claude Code in the ClipKaro folder and say "update ClipKaro", or in each of the two folders
+(ClipKaro, PostKaro):
 ```
-# on the Fedora laptop, in the ClipKaro folder
-git push git@github.com-personal:allthingsaman/ClipKaro.git main v2.8 v2.9 v2.10 v2.10.1 v2.11 v2.12 v2.13 v2.14 v2.15
-# in the PostKaro folder
-git push git@github.com-personal:allthingsaman/PostKaro.git main v0.9.0 v0.9.1 v0.10.0 v0.10.1
-# then on Windows, in each of the two folders:
 git pull
 python install.py
 ```
@@ -46,7 +43,7 @@ python install.py
   second OpenCV.
 - [ ] Restart PostKaro so it runs the new version. In the PostKaro folder, when nothing is uploading:
   `python run.py service off`, then `python run.py service on`. Then `python run.py status` starts with
-  "PostKaro 0.10.1 · running".
+  "PostKaro 0.18.2 · running".
 - Some parts download a small model the first time they are used (nothing to do, just a short wait): the text
   reader (about 10 MB), the face-expression model (16 MB) and the body finder (3.6 MB).
 
@@ -95,13 +92,37 @@ words in your message.
 | B-roll | v2.14 | **Ask:** "add b-roll", "b-roll on clip 3" | (just don't ask); the Studio switches a piece off |
 | Following people who move | v2.15 | **By itself** | `"follow_moving": false` |
 | Hook first: open on the best line, even when it was said later | v2.18 | **By itself** (every mode but live clipping) | "no hook first" in your message; `"hook_first": "off"`; "clip 3 in normal order" for one clip |
+| Sound effects that failed to download come on the next setup | v3.1 | **By itself**, at setup | (none needed; `--no-sounds` still skips them) |
 
 Everything else you already know (captions, emojis, credit, logo, outro, careful listening, live clipping) works as
 in v2.7.1.
 
 ---
 
-## 3. Every video: hook first (v2.18, by itself)
+## 3. Sound effects at setup (v3.1, by itself)
+
+**What it is.** Setup (`python install.py`, which Claude runs when someone says "install this repo") downloads the
+33 free starter sound effects from Mixkit into the mood folders. Before 3.1, if the internet dropped halfway, a mood
+folder that got only some of its sounds stayed that way. Now the next `python install.py` (or `python run.py sfx
+starter`) fetches only the missing ones. A starter sound you deleted on purpose never comes back. Setup ends on one
+line about the sounds: `[ok]`, or `[!]` with how many failed. Also new: the `sounds` and `music` folders are on
+GitHub, each with a README (only the README: the sounds still come from Mixkit, and yours stay on your computer).
+- [x] ✅ *Claude's test: a real download from Mixkit into an empty test folder.* All 33 came, the same files as yours,
+  and setup said `[ok] sound effects: 33 starter sounds downloaded`.
+- [x] ✅ *Claude's test: in the same folder, one download made to fail and one sound deleted by hand.* The next run
+  fetched only the failed one (`[ok] sound effects: 1 starter sound downloaded`), the deleted one stayed deleted, and
+  the run after that said `nothing new to download`. An automatic test checks the same, plus an older install.
+- [ ] 👀 On your laptop, run `python3 install.py` once. Near the end it says `[ok] sound effects: nothing new to
+  download`, and your `sounds` folders are exactly as before (nothing you deleted is back).
+- [ ] 👀 On GitHub, open the `sounds` and `music` folders of ClipKaro. Each shows its README. Is it clear how to
+  add, swap or take out a sound?
+- [ ] 🧪 The way a new user installs, best on Windows (your laptop's disk is nearly full): in an empty folder, open
+  Claude Code and say "Install this repo for me: https://github.com/allthingsaman/ClipKaro". Setup ends with
+  `[ok] sound effects: 33 starter sounds downloaded`, and `sounds/funny/` has 8 sounds.
+
+---
+
+## 4. Every video: hook first (v2.18, by itself)
 
 **What it is.** When the strongest line of a topic was said *after* its setup, the clip opens on that line, then
 goes back and plays the setup and the rest. A hook of 5 s or less plays at the start **and again in its own
@@ -153,7 +174,7 @@ first, a stream with your webcam or a podcast.
 
 ---
 
-## 4. Gameplay and streams
+## 5. Gameplay and streams
 
 ### Smarter action pauses (v2.8, by itself)
 **What it is.** ClipKaro cuts quiet pauses out of clips. In v2.7.1, a pause where the picture changed a lot was
@@ -212,7 +233,7 @@ by ear.
 
 ---
 
-## 5. Podcasts and talks
+## 6. Podcasts and talks
 
 ### Silent laughs (v2.12, by itself)
 **What it is.** ClipKaro hears laughs, but missed a listener who cracks up without a sound. Now it also reads faces.
@@ -258,7 +279,7 @@ the ad money goes to the studio); you can switch any piece off in PostKaro's Stu
 
 ---
 
-## 6. Extras you ask for
+## 7. Extras you ask for
 
 ### Landscape copy (v2.8, ask)
 **What it is.** The clips stay standing, and a wide 1920x1080 copy is made next to each, for normal YouTube
@@ -308,7 +329,7 @@ some). Every moment is checked on its frames first, so it takes a while and uses
 
 ---
 
-## 7. PostKaro
+## 8. PostKaro
 
 ### The Studio: fix a clip by clicking (v2.10, PostKaro 0.9.0)
 **What it is.** Every clip of a ClipKaro video has a **Fix** button, and there is a **Studio** tab. You change a
@@ -353,7 +374,7 @@ leans towards what really did well on your channels. It only changes the order; 
 
 ---
 
-## 8. Nothing you liked should have changed
+## 9. Nothing you liked should have changed
 
 v1.1 and v2.7.1 are the baseline: everything new must be an upgrade.
 - [ ] 👀 A normal two-person podcast clip looks like before (framing, captions, emojis, sounds).
@@ -365,7 +386,7 @@ v1.1 and v2.7.1 are the baseline: everything new must be an upgrade.
 
 ---
 
-## 9. Claude's own test runs, if you want to look first
+## 10. Claude's own test runs, if you want to look first
 
 Claude tested each part on public YouTube videos while building it. You can look at the results (they are scratch
 projects; delete them whenever you like):
@@ -385,7 +406,7 @@ projects; delete them whenever you like):
 
 ---
 
-## 10. Writing down a problem
+## 11. Writing down a problem
 
 Under the box that failed, write:
 - **the video** (link or file) and the **clip number**;
@@ -394,4 +415,4 @@ Under the box that failed, write:
 
 For example: "Following, clip 3 of the class video, 0:21: he walks off the right side for a second, the camera
 catches up late." These notes are the finishing touches. Claude fixes them one by one, you check the fixes, and
-then everything is released as v3.0.
+then the fixes are released as v3.1.1.

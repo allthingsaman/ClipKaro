@@ -1,6 +1,8 @@
 # What's new
 
-## After v3.0 (not released yet)
+## v3.1 (11 December 2026)
+
+A small update on top of 3.0: sound effects you can count on after setup.
 
 - **Sound effects that failed to download come on the next run.** If the internet drops while setup
   downloads the 33 starter sounds, running `python install.py` again (or `python run.py sfx starter`)
