@@ -611,7 +611,14 @@ sexual scene or nudity on screen gets a **platform risk** line, e.g. "Clip 3, pl
 may remove it and give a strike; Instagram may stop recommending it." It is a note only: it never
 stops, changes or drops the clip (nothing is censored; the owner decides what to post). If `post` printed
 a link, end with it: "Post them: <link>" (it opens PostKaro with every clip filled in; it only works
-on this computer). Otherwise mention that the files are ready to upload to Shorts, Reels and TikTok.
+on this computer). If it printed **"No PostKaro: ..."** (PostKaro is not installed), end with that
+reminder, every time (unless "My preferences" in CLAUDE.md says no PostKaro reminder), in your own
+simple words: there is no "Post them" link yet because it opens PostKaro, which isn't installed;
+saying "install PostKaro" adds it (posting to YouTube Shorts, Instagram Reels and Facebook at the
+times they pick, and the Studio to fix a clip by clicking; its page is the link `post` printed);
+until then the files in `edited/` are ready to upload by hand. When they
+say "install PostKaro": install it (README.md, "For AI agents installing ClipKaro", step 7), then run
+`python run.py post <project>` again and give the "Post them" link.
 With PostKaro 0.9+, add one line: "To fix a clip yourself (start, end, a caption word, framing, emojis,
 sounds), press **Fix** on it in PostKaro." When the user asks you for such a change, make it as usual
 (clips.json, `fixword --at`, cut/edit `--clips N`); `run.py studio <project> --clip N` (`--apply` / `--undo`)

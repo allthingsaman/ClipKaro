@@ -293,7 +293,8 @@ PostKaro posts your finished clips to YouTube Shorts, Instagram Reels and your F
 own computer. It is a separate app with its own folder, on Windows, Mac and Linux. Put it **next to**
 the ClipKaro folder, not inside it. It needs Python 3.11 or newer: use the same one as for ClipKaro.
 
-Ask Claude Code: **install PostKaro too**. Or by hand:
+When Claude Code installs ClipKaro for you, it first asks whether you want PostKaro too. Said no? Ask Claude
+Code any time later: **install PostKaro**. Or by hand:
 
 ```bash
 git clone https://github.com/allthingsaman/PostKaro.git
@@ -308,7 +309,7 @@ Mac: a login item, and macOS shows "Background Items Added"; Linux: a systemd us
 Credential Manager, the Mac Keychain, or the Linux keyring). On a Mac, if it asks whether Python may
 use the "postkaro" Keychain item, choose **Always Allow**. Then connect your accounts once with
 PostKaro's guide: `docs/connect-accounts.md` (about 30-45 minutes). From then on, ClipKaro ends every
-video with a "Post them" link. Everything about PostKaro in simple steps (opening it with its link,
+video with a "Post them" link (without PostKaro, it ends with a short reminder to install it). Everything about PostKaro in simple steps (opening it with its link,
 default accounts, posting every day, fixes): [postkaro.md](postkaro.md).
 
 ## Updating

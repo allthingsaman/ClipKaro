@@ -37,8 +37,11 @@ fix clear mishearings with `fixword --at`; skill step 2c). **Only when the user 
 - Setup is `python install.py` (`python3` on macOS/Linux; on a Mac `python3.13 install.py`, because
   Homebrew's default Python 3.15 is too new for the speech engine). It finds an NVIDIA graphics card by
   itself and then sets up GPU transcription too (`--cpu` skips that). Safe to run again.
-- **Asked to install PostKaro too** (the posting app)? Step 7 of "For AI agents installing ClipKaro" in
-  README.md: clone it next to this folder and run its `install.py` with the same Python.
+- **PostKaro, the posting app.** Installing ClipKaro fresh? **Ask the user first** whether they want PostKaro
+  too (README.md, "For AI agents installing ClipKaro"). Asked to install PostKaro (then, or any time later)?
+  Step 7 there: clone it next to this folder and run its `install.py` with the same Python; if clips were just
+  made, run `python run.py post <project>` again afterwards and give the "Post them" link. Without PostKaro,
+  every clipping run ends with a reminder to install it (`post` prints "No PostKaro: ...", skill step 6).
 - Run everything through `python run.py <command>` from the repo root.
 - **Asked to update ClipKaro?** `git pull`, then `python install.py`, and report what changed.
 - **Live clipping** ("live clip my stream", "start live clipping"): skill section 8 and

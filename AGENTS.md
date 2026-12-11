@@ -9,7 +9,8 @@ ClipKaro turns long videos into vertical short-form clips. **You are the editor 
 moments**; the Python scripts do the download, transcription, cutting and rendering.
 
 **Asked to install this repo?** Follow "For AI agents installing ClipKaro" in
-[`README.md`](README.md).
+[`README.md`](README.md). It starts with one question for the user: do they also want PostKaro, the posting
+app? Without PostKaro, end every clipping run with the reminder `python run.py post` prints ("No PostKaro: ...").
 
 When the user pastes a video link or file, or asks for clips, shorts, reels or TikToks:
 

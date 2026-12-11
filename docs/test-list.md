@@ -1,7 +1,8 @@
 # Testing guide for v3.0 and v3.1
 
 Everything built after **v2.7.1** (the stable version before 3.0) is tested here, by you. It was released as
-**v3.0** on 10 December 2026, and **v3.1** (sound effects at setup, section 3) on 11 December 2026; your notes become
+**v3.0** on 10 December 2026, and **v3.1** (PostKaro offered at install, sound effects at setup: section 3) on
+11 December 2026; your notes become
 the fixes of **v3.1.1**. That is ClipKaro **v2.8 to v3.1** and PostKaro **0.9.0 to 0.10.1** (plus the Studio's hook
 switch, PostKaro 0.18.1, and its header fix, 0.18.2).
 
@@ -19,10 +20,11 @@ How it goes (decided 2026-11-23):
   real clipping chat) or only automatic tests cover it.
 - ❓ **Needs your answer.**
 
-Of the 90 checks: **29 ticked** (✅), **22 quick looks** (👀), **38 to test** (🧪) and **1 answer** (❓).
-(Hook first, v2.18, was added on 2026-12-10: section 4. Sound effects at setup, v3.1, on 2026-12-11: section 3.)
+Of the 94 checks: **30 ticked** (✅), **22 quick looks** (👀), **41 to test** (🧪) and **1 answer** (❓).
+(Hook first, v2.18, was added on 2026-12-10: section 4. v3.1, PostKaro at install and sound effects at setup, on
+2026-12-11: section 3.)
 
-The automatic tests (`python run.py test --full`: 221 tests, including a tiny made-up video from start to end) all
+The automatic tests (`python run.py test --full`: 222 tests, including a tiny made-up video from start to end) all
 pass. They prove the code works, not that the clips look right.
 
 ---
@@ -93,14 +95,16 @@ words in your message.
 | Following people who move | v2.15 | **By itself** | `"follow_moving": false` |
 | Hook first: open on the best line, even when it was said later | v2.18 | **By itself** (every mode but live clipping) | "no hook first" in your message; `"hook_first": "off"`; "clip 3 in normal order" for one clip |
 | Sound effects that failed to download come on the next setup | v3.1 | **By itself**, at setup | (none needed; `--no-sounds` still skips them) |
+| PostKaro asked about at install; a reminder after clipping without it | v3.1 | **By itself** | "add to my preferences: no PostKaro reminder" |
 
 Everything else you already know (captions, emojis, credit, logo, outro, careful listening, live clipping) works as
 in v2.7.1.
 
 ---
 
-## 3. Sound effects at setup (v3.1, by itself)
+## 3. New in v3.1 (by itself)
 
+### Sound effects at setup
 **What it is.** Setup (`python install.py`, which Claude runs when someone says "install this repo") downloads the
 33 free starter sound effects from Mixkit into the mood folders. Before 3.1, if the internet dropped halfway, a mood
 folder that got only some of its sounds stayed that way. Now the next `python install.py` (or `python run.py sfx
@@ -119,6 +123,23 @@ GitHub, each with a README (only the README: the sounds still come from Mixkit, 
 - [ ] 🧪 The way a new user installs, best on Windows (your laptop's disk is nearly full): in an empty folder, open
   Claude Code and say "Install this repo for me: https://github.com/allthingsaman/ClipKaro". Setup ends with
   `[ok] sound effects: 33 starter sounds downloaded`, and `sounds/funny/` has 8 sounds.
+
+### PostKaro: asked at install, a reminder after clipping
+**What it is.** When Claude (or another AI agent) installs ClipKaro fresh, it first asks whether you want PostKaro
+too. Setup ends with a line about PostKaro: `[ok] PostKaro ... is installed`, or how to add it. Without PostKaro,
+every clipping run ends with a reminder: there is no "Post them" link yet, because that link opens PostKaro, and
+"install PostKaro" adds it. Say it, and Claude installs PostKaro and gives the link for the clips just made.
+- [x] ✅ *Claude's test: an automatic test, and `run.py post` on a test project with PostKaro made to look missing.*
+  It printed the reminder (`No PostKaro: ... Say "install PostKaro" to add it ...`, with PostKaro's GitHub page) and
+  no link; with PostKaro there, the "Post them" link as before. On your laptop, setup's line says
+  `[ok] PostKaro (the posting app) is installed`.
+- [ ] 🧪 On the same fresh install as above (Windows): before installing anything, Claude asks "Do you also want
+  PostKaro ...?". Say **no**. The install runs to the end without stopping, and the report says you can add
+  PostKaro any time by saying "install PostKaro".
+- [ ] 🧪 On that computer, clip a short video. Claude's last message says there is no "Post them" link yet because
+  PostKaro isn't installed, and how to add it. Clip a second one: the reminder comes again.
+- [ ] 🧪 Then say "install PostKaro". Claude installs it, runs `post` again and gives a "Post them" link that opens
+  PostKaro with the clips you just made.
 
 ---
 

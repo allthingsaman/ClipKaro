@@ -2,8 +2,16 @@
 
 ## v3.1 (11 December 2026)
 
-A small update on top of 3.0: sound effects you can count on after setup.
+A small update on top of 3.0: PostKaro offered at install, and sound effects you can count on after setup.
 
+- **PostKaro, asked about at install.** When Claude (or another AI agent) installs ClipKaro for you, it first
+  asks whether you want PostKaro too, the free app that posts your clips to YouTube Shorts, Instagram Reels and
+  Facebook at the times you pick, with the Studio to fix a clip by clicking. Setup ends with a line saying
+  whether PostKaro is installed.
+- **A reminder after every clipping run without PostKaro.** Claude's last message says there is no "Post them"
+  link yet, because that link opens PostKaro, and that "install PostKaro" adds it. Say it, and Claude installs
+  PostKaro and gives you the link for the clips you just made. Don't want the reminder? "Add to my preferences:
+  no PostKaro reminder".
 - **Sound effects that failed to download come on the next run.** If the internet drops while setup
   downloads the 33 starter sounds, running `python install.py` again (or `python run.py sfx starter`)
   now fetches only the missing ones. A starter sound you deleted doesn't come back. Setup ends on a clear

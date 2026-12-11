@@ -253,6 +253,11 @@ def main():
             ok = ok and r.returncode == 0
             print('[ok] Remotion engine' if r.returncode == 0 else '[X] npm install failed')
 
+    # PostKaro, the posting app (v3.1): say whether it is installed, and how to add it when it isn't
+    if PY.exists():
+        subprocess.run([str(PY), '-c', 'from clipper.post import install_line; print(install_line())'],
+                       cwd=ROOT, check=False)
+
     print()
     if ok:
         print('Setup complete. Open this folder in Claude Code (or another AI coding agent, see AGENTS.md) and say:')

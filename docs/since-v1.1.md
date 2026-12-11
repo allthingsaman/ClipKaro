@@ -548,6 +548,13 @@ changed. Only new ones were added.
 
 ## Posting
 
+- ⬆ **PostKaro is offered at install, and missed when it isn't there.** Installing ClipKaro, Claude (or another
+  AI agent) first asks whether you want PostKaro, the posting app, too; before, it was only installed when you
+  asked. Setup ends with a line saying whether PostKaro is installed. Without PostKaro, every clipping run ends
+  with a short reminder: there is no "Post them" link yet, because that link opens PostKaro; "install PostKaro"
+  adds it, and Claude then gives the link (before: one line saying to post the files by hand). *(v3.1,
+  2026-12-11)*
+  - Way back: "add to my preferences: no PostKaro reminder". Nothing in the clips changes.
 - ⬆ **How your clips really did** (with PostKaro 0.10). PostKaro reads every live post's numbers back (views,
   watched %, shares, likes) at about 1, 3, 7 and 28 days and shows them on Posted; "how are my clips doing?" gives
   a plain report per channel (`run.py learn`). *(v2.11, 2026-11-23)*

@@ -164,7 +164,8 @@ The `edited` videos are ready to upload to YouTube Shorts, Instagram Reels and T
 **Want ClipKaro's partner to post them for you?** PostKaro is a separate app that posts your clips to
 YouTube Shorts, Instagram Reels and your Facebook Page, each at the time you choose. Once it is
 installed, Claude ends with a **"Post them"** link: click it, check the titles and captions, and press
-Schedule.
+Schedule. When Claude installs ClipKaro for you, it asks whether you want PostKaro too. If you said no, every
+clipping run ends with a short reminder; just say **"install PostKaro"** whenever you're ready.
 
 ---
 

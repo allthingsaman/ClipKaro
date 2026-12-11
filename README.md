@@ -482,7 +482,14 @@ ClipKaro folder in it and type the same sentence; it follows [AGENTS.md](AGENTS.
 
 ### For AI agents installing ClipKaro
 If a user asked you to install this repo, follow these steps (details per system in
-[docs/installation.md](docs/installation.md)):
+[docs/installation.md](docs/installation.md)).
+
+**First, ask the user one question**, before step 1, so the rest of the install can run without stopping:
+*"Do you also want PostKaro, ClipKaro's free posting app? It posts your clips to YouTube Shorts, Instagram
+Reels and Facebook for you, at the times you pick, and its Studio lets you fix a clip by clicking. Yes or
+no? (You can add it later too: just say "install PostKaro".)"* Skip the question only when PostKaro is
+already installed (a `PostKaro` folder next to ClipKaro). The answer decides step 7.
+
 1. Clone it where the user is working (or where they ask):
    `git clone https://github.com/allthingsaman/ClipKaro.git`. No git? Download
    `https://github.com/allthingsaman/ClipKaro/archive/refs/heads/main.zip` and unpack it as `ClipKaro`.
@@ -513,7 +520,9 @@ If a user asked you to install this repo, follow these steps (details per system
    YouTube cookies file once** (the Windows note under "Install"): without it, a YouTube link can stop
    with "Sign in to confirm you're not a bot", and `--cookies-from-browser` can't read Chrome, Edge or
    Brave on Windows.
-7. **PostKaro too?** (only if the user wants their clips posted for them): clone
+7. **PostKaro, if the user said yes** to the first question. If they said no, end your report with one
+   line: they can add it any time by saying "install PostKaro" (every clipping run reminds them). For
+   yes: clone
    `https://github.com/allthingsaman/PostKaro.git` next to ClipKaro (not inside it) and run its
    `install.py` with the same Python. It sets PostKaro to start at login. Connecting the YouTube,
    Instagram and Facebook accounts is done by the user, once, with its `docs/connect-accounts.md`

@@ -1429,6 +1429,36 @@ class LiveSettings(unittest.TestCase):
 
 
 class Posting(unittest.TestCase):
+    def test_without_postkaro_the_user_is_told_how_to_get_the_link(self):
+        """v3.1: no PostKaro, no "Post them" link, so `post` says why and how to add it; setup says it too."""
+        from clipper import post
+
+        def run(app, link=None):
+            out = io.StringIO()
+            with tempfile.TemporaryDirectory() as d, \
+                    mock.patch.object(post, 'project_dir', return_value=Path(d)), \
+                    mock.patch.object(post, 'build', return_value=({'clips': [{'id': 1}]}, [])), \
+                    mock.patch('clipper.more.summary_line', return_value=''), \
+                    mock.patch.object(post, 'postkaro_app', return_value=app), \
+                    mock.patch.object(post, 'link_from_postkaro', return_value=(link, None)), \
+                    mock.patch('sys.argv', ['post', 'proj']), contextlib.redirect_stdout(out):
+                post.main()
+            return out.getvalue()
+
+        said = run(None)
+        self.assertIn('No PostKaro:', said)
+        self.assertIn('no "Post them" link yet', said)
+        self.assertIn('Say "install PostKaro"', said)
+        self.assertIn(post.POSTKARO_URL, said)
+        self.assertNotIn('Post them: ', said)
+        said = run({'path': '/x', 'port': 8765}, 'http://127.0.0.1:8765/open?k=1')
+        self.assertIn('Post them: http://127.0.0.1:8765/open?k=1', said)
+        self.assertNotIn('No PostKaro', said)
+        with mock.patch.object(post, 'postkaro_app', return_value=None):
+            self.assertIn('say "install PostKaro"', post.install_line())
+        with mock.patch.object(post, 'postkaro_app', return_value={'path': '/x'}):
+            self.assertTrue(post.install_line().startswith('[ok] PostKaro'))
+
     def test_honesty_note(self):
         from clipper.post import honesty_note
         self.assertEqual(honesty_note({'deep': {'honesty_note': {'role': 'viewer', 'reason': 'x'}}}), 'x')

@@ -32,6 +32,20 @@ def without_joined_note(text):
         return text
     return JOINED_TITLE.sub('', JOINED_LINE.sub('', text)).strip()
 PLATFORMS = ('youtube', 'instagram', 'facebook')
+POSTKARO_URL = 'https://github.com/allthingsaman/PostKaro'
+# v3.1: what `post` says when PostKaro isn't installed (Claude ends its report with it: skill section 6)
+NO_POSTKARO = ('No PostKaro: the posting app is not installed on this computer, so there is no "Post them" link yet '
+               '(that link opens PostKaro, and it works only once PostKaro is installed). Say "install PostKaro" to add '
+               'it: it posts the clips to YouTube Shorts, Instagram Reels and Facebook for you, at the times you pick, '
+               f'and its Studio fixes a clip by clicking ({POSTKARO_URL}). Until then, post the files in edited/ by hand.')
+
+
+def install_line():
+    """The line `install.py` ends on about PostKaro (v3.1)."""
+    if postkaro_app():
+        return '[ok] PostKaro (the posting app) is installed: every video ends with a "Post them" link'
+    return ('-> PostKaro (the posting app, optional) is not installed. It posts your clips to YouTube Shorts, Instagram '
+            'Reels and Facebook for you: say "install PostKaro" in Claude Code to add it.')
 
 
 def postkaro_app():
@@ -221,8 +235,7 @@ def main():
         print(more)
     app = postkaro_app()
     if not app:
-        print('PostKaro (the posting app) is not installed, so post the files in edited/ by hand. '
-              'PostKaro posts them to YouTube, Instagram and Facebook for you: see docs/usage.md, "Posting".')
+        print(NO_POSTKARO)
         return
     if a.now:
         # a test stream: settings.json "live_post": "dry" shows what would be posted, and posts nothing

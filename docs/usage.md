@@ -417,8 +417,10 @@ Facebook Page from your own laptop, each at its own time. It is a separate insta
 and README), on Windows, Mac and Linux: tell Claude "install PostKaro too", or see
 [installation.md](installation.md#postkaro-the-posting-app-optional). When it is installed, Claude's last message ends with **"Post them: <link>"**. Click it:
 every clip is there with its title and caption for each platform, ready to check and schedule.
-Without PostKaro, upload the files in `edited/` yourself; the text for each platform is in
-`clips.json` under `post`.
+Without PostKaro, Claude's last message reminds you that the "Post them" link needs it: say "install
+PostKaro" and Claude installs it and gives you the link for the clips you just made. Until then, upload the
+files in `edited/` yourself; the text for each platform is in `clips.json` under `post`. (No reminder wanted?
+"add to my preferences: no PostKaro reminder".)
 
 ## 5. Your defaults: `settings.json`
 
