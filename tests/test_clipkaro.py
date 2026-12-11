@@ -1957,19 +1957,48 @@ class WindowsAndMac(unittest.TestCase):
         self.assertIn('Intel Mac', install.python_problem((3, 14), 'darwin', 'x86_64'))
         self.assertIn('3.10', install.python_problem((3, 9), 'fedora', 'x86_64'))
 
+    def test_ffmpeg_features(self):
+        """v3.1.1: libass is asked of ffmpeg itself (-h filter=ass), so ffmpeg 9's filter list, with two flag
+        letters where older versions had three, no longer reads as an ffmpeg without libass."""
+        import types
+        from unittest import mock
+        import install
+        enc = ' V....D libx264              libx264 H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10 (codec h264)\n'
+        filters9 = ' .. ass               V->V       Render ASS subtitles onto input video using the libass library.\n'
+
+        def ffmpeg(has_ass, encoders=enc):
+            def run(cmd, **kw):
+                if '-encoders' in cmd:
+                    return types.SimpleNamespace(stdout=encoders, stderr='')
+                if '-filters' in cmd:
+                    return types.SimpleNamespace(stdout=filters9 if has_ass else '', stderr='')
+                if 'filter=ass' in cmd:
+                    return (types.SimpleNamespace(stdout='Filter ass\n  Render ASS subtitles onto input video.\n',
+                                                  stderr='') if has_ass else
+                            types.SimpleNamespace(stdout='', stderr="Unknown filter 'ass'.\n"))
+                raise AssertionError(cmd)
+            return mock.patch.object(install.subprocess, 'run', run)
+        with ffmpeg(True):
+            self.assertEqual(install.ffmpeg_missing_features(), [])                 # ffmpeg 9.0.2 full (winget)
+        with ffmpeg(False):
+            self.assertEqual(install.ffmpeg_missing_features(), ['libass (captions)'])
+        with ffmpeg(True, encoders=''):
+            self.assertEqual(install.ffmpeg_missing_features(), ['libx264 (video encoder)'])
+
     def test_mac_finds_the_full_ffmpeg(self):
         import os
         import sys
         from unittest import mock
         import run
         full = '/opt/homebrew/opt/ffmpeg-full/bin'
+        # p.replace: the test also runs on Windows, where os.path.join puts a backslash before "ffmpeg"
         with mock.patch.object(sys, 'platform', 'darwin'), \
-                mock.patch('os.path.isfile', lambda p: p == full + '/ffmpeg'), \
+                mock.patch('os.path.isfile', lambda p: p.replace('\\', '/') == full + '/ffmpeg'), \
                 mock.patch.dict(os.environ, {'PATH': '/usr/bin:/opt/homebrew/bin'}):
             run.find_ffmpeg()
             self.assertTrue(os.environ['PATH'].startswith(full + os.pathsep))     # ahead of a plain ffmpeg
         with mock.patch.object(sys, 'platform', 'darwin'), mock.patch('shutil.which', lambda n: None), \
-                mock.patch('os.path.isfile', lambda p: p == '/opt/homebrew/bin/ffmpeg'), \
+                mock.patch('os.path.isfile', lambda p: p.replace('\\', '/') == '/opt/homebrew/bin/ffmpeg'), \
                 mock.patch.dict(os.environ, {'PATH': '/usr/bin:/bin'}):
             run.find_ffmpeg()                                     # a background app without Homebrew's folder
             self.assertTrue(os.environ['PATH'].endswith(os.pathsep + '/opt/homebrew/bin'))
@@ -2665,8 +2694,15 @@ class ResolveExport(unittest.TestCase):
                   int(c.getElementsByTagName('end')[0].firstChild.data)) for c in d.getElementsByTagName('clipitem')]
         self.assertEqual(spans, [('v-1', 0, 97), ('v-2', 97, 335), ('a-1', 0, 97), ('a-2', 97, 335), ('sfx-1', 130, 205)])
         self.assertEqual(len(d.getElementsByTagName('marker')), 1)          # one pause cut
-        self.assertIn('file://localhost/tmp/my%20clips/01%20%E0%A4%97', x)  # spaces and Hindi letters encoded
+        # spaces and Hindi letters encoded; on Windows /tmp is on a drive (file://localhost/C:/tmp/...)
+        self.assertRegex(x, r'file://localhost/([A-Za-z]:/)?tmp/my%20clips/01%20%E0%A4%97')
         self.assertIn('<width>1080</width><height>1920</height>', x)
+
+    @unittest.skipUnless(os.name == 'nt', 'a Windows path')
+    def test_windows_file_url(self):
+        from clipper import resolve
+        self.assertEqual(resolve.file_url(r'D:\my clips\01 गिरा.mov'),
+                         'file://localhost/D:/my%20clips/01%20%E0%A4%97%E0%A4%BF%E0%A4%B0%E0%A4%BE.mov')
 
     def test_copies_only_on_linux_unless_set(self):
         from clipper import resolve

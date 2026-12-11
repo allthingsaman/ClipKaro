@@ -589,6 +589,9 @@ changed. Only new ones were added.
   draw captions) is found by itself. On Linux, and for plain English names, nothing changes.
 - ⬆ `install.py` stops at once, with the fix, on a Python the speech engine can't use (3.15, or 3.14 on an
   Intel Mac), instead of failing half-way; a `.venv` made with one is made again. *(v2.5)*
+- ⬆ `install.py` checks for libass by asking ffmpeg about the caption filter itself (`ffmpeg -h filter=ass`),
+  so ffmpeg 9 (winget's on Windows), whose filter list has a different flag column, is no longer reported as
+  missing libass. *(v3.1.1)*
 - ⬆ **Live clipping** *(v2.6)*: `run.py live` (a watcher on OBS's 10-minute recording pieces, Twitch chat and
   viewer clips as hints), `post --now` (everything posted at once through PostKaro's new `post-now`), and
   the settings `live_folder`, `twitch_channel`, `twitch_delay`, `live_post`, `live_vram_mb`. Nothing changes

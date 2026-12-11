@@ -70,13 +70,17 @@ def hint(tool):
 
 def ffmpeg_missing_features():
     """Parts of ffmpeg that cutting and captions need: the libx264 encoder and the libass filter."""
-    def listing(what):
-        r = subprocess.run(['ffmpeg', '-hide_banner', what], capture_output=True, text=True, errors='replace')
-        return r.stdout
+    def listing(*what):
+        r = subprocess.run(['ffmpeg', '-hide_banner', *what], capture_output=True, text=True, encoding='utf-8',
+                           errors='replace')
+        return (r.stdout or '') + (r.stderr or '')
     missing = []
     if 'libx264' not in listing('-encoders'):
         missing.append('libx264 (video encoder)')
-    if not re.search(r'^\s*\S{3}\s+ass\s', listing('-filters'), re.M):
+    # v3.1.1: ask ffmpeg about the filter itself ("Filter ass" / "Unknown filter 'ass'"). The filter list's flag
+    # column differs between versions (ffmpeg 9 shows two letters, older ones three), so the old pattern on that
+    # list called a full ffmpeg 9 (winget's Gyan.FFmpeg on Windows) one without libass
+    if not re.search(r'^Filter ass\b', listing('-h', 'filter=ass'), re.M):
         missing.append('libass (captions)')
     return missing
 

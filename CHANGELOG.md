@@ -1,5 +1,14 @@
 # What's new
 
+## v3.1.1 (not released yet)
+
+- **No more false "[X] your ffmpeg has no libass" at setup.** The newest ffmpeg (version 9, which Windows'
+  `winget install Gyan.FFmpeg` gives you) lists its parts a little differently, and setup read that as an
+  ffmpeg that can't draw captions. Setup now asks ffmpeg about the caption part directly. Captions themselves
+  always worked: only the setup check was wrong.
+- Two tests that failed only on Windows now pass there too (a Mac-only test and a DaVinci Resolve path
+  test), and a new Windows test checks the file links in Resolve timelines (drive letter, spaces, Hindi letters).
+
 ## v3.1 (11 December 2026)
 
 A small update on top of 3.0: PostKaro offered at install, and sound effects you can count on after setup.
