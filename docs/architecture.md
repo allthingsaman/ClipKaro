@@ -1312,7 +1312,7 @@ whole video again just to look at its colours).
 
 ### 5.11a Sound effects by mood (`sfx.py`)
 The built-in whooshes stay in `assets/sfx/` (roles by file name: whoosh, hit, click; packs split at
-the silences). The user's own sounds are in `sounds/<mood>/` (gitignored): a folder name is the mood
+the silences). The user's own sounds are in `sounds/<mood>/` (gitignored, only `sounds/README.md` is committed): a folder name is the mood
 (any file name), or a mood word in a file's name straight in `sounds/`; a new folder is a new mood.
 `sfx.scan` keeps one catalog (`sounds/.catalog.json`, rebuilt when a file changes) with each sound's
 loudest point. The AI editor marks moments in clips.json (`"sfx": [[source seconds, mood]]`, only for
@@ -1334,7 +1334,7 @@ and `none` leave them out. `run.py sfx` lists the moods; `sfx add <file> <mood>`
   really uses then) and of the hook title; none free: left out. It leaves with its shot (if it got
   0.7 s), one at a time, at most 3. The python engine blends it into the frame with a pop (0.6 -> 1.0
   in 0.15 s) and a fade.
-- **Music** (on hold since 2026-11-14: `"music": false`; clips.json `music`: a mood; tracks in `music/<mood>/`, gitignored): `edit.mix_audio` loops
+- **Music** (on hold since 2026-11-14: `"music": false`; clips.json `music`: a mood; tracks in `music/<mood>/`, gitignored but for `music/README.md`): `edit.mix_audio` loops
   the track from its start, brings it to -21 LUFS, ducks it under the voice (sidechaincompress keyed
   by the voice: threshold 0.03, ratio 4), fades it in (0.8 s) and out (1.2 s), then the whole mix goes
   to -14 LUFS. Measured: the music sits about 10 dB under speech and 9 dB under the voice in pauses.

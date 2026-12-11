@@ -82,10 +82,13 @@ desktop.ini
 *.swp
 *~
 
-# your own sound effects (python run.py sfx): yours, not part of the project
-sounds/
-# your own background music (python run.py music)
-music/
+# sound effects by mood (python run.py sfx): the Mixkit starter set and your own stay on your computer
+# (Mixkit's terms don't allow sharing the files); only the README is on GitHub
+sounds/*
+!sounds/README.md
+# your own background music (python run.py music): only the README is on GitHub
+music/*
+!music/README.md
 # your logos, outros and credit texts (brand/, and a folder per brand inside it): yours, not part of the project
 brand/*
 !brand/README.txt

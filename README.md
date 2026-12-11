@@ -656,6 +656,8 @@ docs/                        documentation (docs/media: the README's demo pictur
 CLAUDE.md                    rules for Claude + your own preferences
 settings.json                your defaults (settings.local.json: your private ones, never uploaded)
 brand/                       your logo and outro, or a folder per brand (yours, never uploaded)
+sounds/                      sound effects by mood: the free starter set and your own (never uploaded)
+music/                       your background music by mood, on hold (never uploaded)
 run.py / install.py          starts each step / the setup
 output/                      your projects (never uploaded)
 ```
