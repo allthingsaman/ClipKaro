@@ -3682,3 +3682,32 @@ class HookFirst(unittest.TestCase):
         pb = tp.Problems()
         tp.read_part(tr, pb, part, {'topics': [], 'blocks': [], 'candidates': [overlap]}, 10.0)
         self.assertTrue(any('overlap' in m for _, m in pb.errors))
+
+
+class HighFps(unittest.TestCase):
+    """v3.1.1: "high_fps" keeps 50/60 fps; off (the default) gives v1.1's 30 fps; live clipping stays at 30."""
+
+    def test_off_by_default_like_v11(self):
+        from clipper import common
+        with mock.patch.object(common, 'settings', return_value={}):
+            self.assertEqual(common.out_fps(60), 30)
+            self.assertEqual(common.out_fps(59.94), 30)
+            self.assertEqual(common.out_fps(25), 25)
+            self.assertEqual(common.out_fps(29.97), 30)
+
+    def test_on_keeps_60_and_50(self):
+        from clipper import common
+        with mock.patch.object(common, 'settings', return_value={'high_fps': True}), \
+                mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop('CLIPKARO_LIVE', None)
+            self.assertEqual(common.out_fps(60), 60)
+            self.assertEqual(common.out_fps(59.94), 60)
+            self.assertEqual(common.out_fps(50), 50)
+            self.assertEqual(common.out_fps(30), 30)
+            self.assertEqual(common.out_fps(120), 30)           # odd rates still come down to 30
+
+    def test_live_clipping_stays_at_30(self):
+        from clipper import common
+        with mock.patch.object(common, 'settings', return_value={'high_fps': True}), \
+                mock.patch.dict(os.environ, {'CLIPKARO_LIVE': '1'}):
+            self.assertEqual(common.out_fps(60), 30)

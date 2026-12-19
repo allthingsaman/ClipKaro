@@ -38,5 +38,6 @@
   "live_vram_mb": 2800,
   "encoder": "auto",
   "render_workers": "auto",
+  "high_fps": false,
   "cookies_file": null
 }

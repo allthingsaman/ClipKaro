@@ -478,6 +478,7 @@ Claude to change them.
   "live_vram_mb": 2800,
   "encoder": "auto",
   "render_workers": "auto",
+  "high_fps": false,
   "cookies_file": null
 }
 ```
@@ -534,6 +535,7 @@ over `settings.json`, and it is never committed to GitHub, so a channel name sta
 | `logo_shape` | `circle` | a logo that is a picture with its own background (it reaches all four corners) is made round, a wide one a pill; a logo with see-through corners keeps its shape; `square`: every logo as it is, as before v2.17 |
 | `encoder` | `auto` | `auto` (the NVIDIA card's video encoder when it works: 3x faster, same picture, files about 1.3x bigger), `nvenc`, `x264` (the processor, as before) |
 | `render_workers` | `auto` | clips edited at the same time: `auto` (2 with 4+ processor cores and 4+ GB of free memory, else 1), or a number |
+| `high_fps` | `false` | `true`: a 50 or 60 fps video (most game streams) gives 50 or 60 fps clips, for smoother gameplay; editing takes about twice as long and the files are bigger. `false`: those clips come out at 30 fps, as before. Live clipping always stays at 30 fps |
 | `cookies_file` | `null` | a cookies file with your YouTube login, for when YouTube asks "confirm you're not a bot" (used only then). Without it, `cookies.txt` (or the extension's `www.youtube.com_cookies.txt`) in the ClipKaro folder is found by itself. How to make one: [troubleshooting.md](troubleshooting.md#youtube-asks-you-to-sign-in) |
 | `live_folder` | `"<your OBS recording folder>"` | live clipping: the folder OBS records into, e.g. `"D:/OBS_Recording"`. A `"<...>"` placeholder counts as not set: the first time you start live clipping, Claude asks and writes your answer here ([live-clipping.md](live-clipping.md#3-your-obs-folder-and-twitch-channel-in-settingsjson)) |
 | `twitch_channel` | `"<your Twitch channel>"` | live clipping: your Twitch channel name, for the chat and viewer-clip hints. A placeholder too: Claude asks the first time (answer "none" if you don't stream on Twitch) |

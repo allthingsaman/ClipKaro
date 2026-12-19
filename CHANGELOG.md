@@ -2,6 +2,10 @@
 
 ## v3.1.1 (not released yet)
 
+- **60 fps clips, if you want them.** Most game streams are 60 fps, and ClipKaro used to make their clips 30 fps.
+  Put `"high_fps": true` in settings.json (or your private settings.local.json) and 60 fps videos give 60 fps
+  clips, for smoother gameplay. Editing takes about twice as long, so it stays off unless you turn it on, and live
+  clipping always stays at 30 fps.
 - **No more false "[X] your ffmpeg has no libass" at setup.** The newest ffmpeg (version 9, which Windows'
   `winget install Gyan.FFmpeg` gives you) lists its parts a little differently, and setup read that as an
   ffmpeg that can't draw captions. Setup now asks ffmpeg about the caption part directly. Captions themselves

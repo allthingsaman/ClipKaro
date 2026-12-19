@@ -117,6 +117,7 @@ DEFAULT_SETTINGS = {
     'live_vram_mb': 2800,          # live: write down the words on the graphics card only with this much free memory
     'encoder': 'auto',             # auto (the NVIDIA encoder if it works, else the processor) | nvenc | x264
     'render_workers': 'auto',      # clips edited at once: auto (2 with 4+ cores and 4+ GB free) | 1 | 2 ...
+    'high_fps': False,             # true: 50/60 fps videos give 50/60 fps clips (smoother, about 2x the edit time)
     'cookies_file': None,          # a cookies file with your YouTube login, used only when YouTube asks for a
                                    # sign-in check; without it, cookies.txt (or *cookies*.txt) in the ClipKaro
                                    # folder is found by itself
@@ -362,9 +363,13 @@ def probe(path):
     return out
 
 
-def out_fps(src_fps):
-    """Keep the source frame rate (24/25/30) so motion stays smooth; bring 50/60 fps down to 30."""
-    for f in (24, 25, 30):
+def out_fps(src_fps, high=None):
+    """Keep the source frame rate (24/25/30) so motion stays smooth; bring 50/60 fps down to 30, unless
+    settings.json "high_fps" is true (v3.1.1): then 50/60 fps stay, for smoother gameplay (editing takes
+    about twice as long). Never during live clipping, where the processor and graphics card belong to OBS."""
+    if high is None:
+        high = settings().get('high_fps') is True and not os.environ.get('CLIPKARO_LIVE')
+    for f in (24, 25, 30) + ((50, 60) if high else ()):
         if abs(src_fps - f) < 0.6 or abs(src_fps - f * 1000 / 1001) < 0.05:
             return f
     return FPS

@@ -284,6 +284,12 @@ changed. Only new ones were added.
 
 ## Cutting and editing
 
+- ⬆ **60 fps clips from 60 fps videos, when you want them** (`"high_fps": true` in settings.json). v1.1 made
+  every 50 or 60 fps video into 30 fps clips. Now game streams can keep their 60 fps, so fast gameplay
+  moves smoothly. Editing takes about twice as long and the files are bigger, so it is off unless you turn
+  it on; live clipping always stays at 30 fps (the processor and graphics card belong to OBS then).
+  *(v3.1.1, 2026-12-19, the owner's request: "the highest possible quality")*
+  - Way back: `"high_fps": false` (the default), which gives 30 fps clips as before.
 - ↔ **Fewer zooms when the camera cuts fast.** v1.1 changed the zoom at every camera cut. An anime
   clip with a cut every second got 48 zoom changes in 68 seconds; the owner asked for fewer. Now a
   cut soon after the last change keeps the zoom and only follows the new face: 28 changes on that
