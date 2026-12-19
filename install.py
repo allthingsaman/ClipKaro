@@ -77,7 +77,7 @@ def ffmpeg_missing_features():
     missing = []
     if 'libx264' not in listing('-encoders'):
         missing.append('libx264 (video encoder)')
-    # v3.1.1: ask ffmpeg about the filter itself ("Filter ass" / "Unknown filter 'ass'"). The filter list's flag
+    # v3.2: ask ffmpeg about the filter itself ("Filter ass" / "Unknown filter 'ass'"). The filter list's flag
     # column differs between versions (ffmpeg 9 shows two letters, older ones three), so the old pattern on that
     # list called a full ffmpeg 9 (winget's Gyan.FFmpeg on Windows) one without libass
     if not re.search(r'^Filter ass\b', listing('-h', 'filter=ass'), re.M):

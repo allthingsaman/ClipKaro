@@ -1,9 +1,9 @@
-# Testing guide for v3.0 and v3.1
+# Testing guide for v3.0, v3.1 and v3.2
 
 Everything built after **v2.7.1** (the stable version before 3.0) is tested here, by you. It was released as
 **v3.0** on 10 December 2026, and **v3.1** (PostKaro offered at install, sound effects at setup: section 3) on
-11 December 2026; your notes become
-the fixes of **v3.1.1**. That is ClipKaro **v2.8 to v3.1** and PostKaro **0.9.0 to 0.10.1** (plus the Studio's hook
+11 December 2026, and **v3.2** (the webcam zooms in on you, 60 fps clips: section 3) on 19 December 2026; your notes become
+the fixes of **v3.2.1**. That is ClipKaro **v2.8 to v3.1** and PostKaro **0.9.0 to 0.10.1** (plus the Studio's hook
 switch, PostKaro 0.18.1, and its header fix, 0.18.2).
 
 How it goes (decided 2026-11-23):
@@ -11,7 +11,7 @@ How it goes (decided 2026-11-23):
 2. You tick a box when it works. When it doesn't, write a note under the box (see "Writing down a problem" at the
    end).
 3. Your notes become the **finishing touches**: Claude fixes each gap, and you check the fixes.
-4. When you're happy with everything, the fixes are released as **v3.1.1**.
+4. When you're happy with everything, the fixes are released as **v3.2.1**.
 
 **The marks** (Claude's own testing while building, 2026-11-23, all on the Fedora laptop):
 - ✅ **Claude tested it, you can skip it.** The box is already ticked, with a note on how it was tested.
@@ -20,11 +20,11 @@ How it goes (decided 2026-11-23):
   real clipping chat) or only automatic tests cover it.
 - ❓ **Needs your answer.**
 
-Of the 94 checks: **30 ticked** (✅), **22 quick looks** (👀), **41 to test** (🧪) and **1 answer** (❓).
+Of the 98 checks: **31 ticked** (✅), **23 quick looks** (👀), **43 to test** (🧪) and **1 answer** (❓).
 (Hook first, v2.18, was added on 2026-12-10: section 4. v3.1, PostKaro at install and sound effects at setup, on
-2026-12-11: section 3.)
+2026-12-11: section 3. v3.2, the webcam zoom and 60 fps clips, on 2026-12-19: section 3 too.)
 
-The automatic tests (`python run.py test --full`: 222 tests, including a tiny made-up video from start to end) all
+The automatic tests (`python run.py test --full`: 243 tests, including a tiny made-up video from start to end) all
 pass. They prove the code works, not that the clips look right.
 
 ---
@@ -102,7 +102,7 @@ in v2.7.1.
 
 ---
 
-## 3. New in v3.1 (by itself)
+## 3. New in v3.1 and v3.2
 
 ### Sound effects at setup
 **What it is.** Setup (`python install.py`, which Claude runs when someone says "install this repo") downloads the
@@ -140,6 +140,27 @@ every clipping run ends with a reminder: there is no "Post them" link yet, becau
   PostKaro isn't installed, and how to add it. Clip a second one: the reminder comes again.
 - [ ] 🧪 Then say "install PostKaro". Claude installs it, runs `post` again and gives a "Post them" link that opens
   PostKaro with the clips you just made.
+
+### v3.2: the webcam zooms in on you (by itself)
+**What it is.** In gameplay clips the whole webcam goes below the game. Once per video, ClipKaro takes a quick look
+at the webcam (about 4 seconds, no Claude). If you sit to one side and the rest is empty room, every clip zooms into
+the webcam around you, and the framing follows you: when you move, it switches at once to a new crop (at a jump cut
+where it can) and holds each framing at least 4 seconds. If you already fill the webcam, nothing changes. `cut`
+prints one line about it: `-> webcam zoom: empty space in the webcam ...` or `... the webcam is well framed ...`.
+- [x] ✅ *Claude's test: your GTA 6 stream of 19 December (you two on the right two-thirds of the webcam).* The check
+  said the webcam needs 1.46x, all 47 clips zoomed (81 framings), faces whole, the backpack and empty wall gone; you
+  reviewed clip 43 yourself.
+- [ ] 👀 Watch three zoomed clips of that stream in PostKaro. Is anyone's head cut, or does a switch feel jumpy? Say
+  "no webcam zoom on clip N" for one that is wrong.
+- [ ] 🧪 Clip a stream where you sat well in the camera. `cut` says `the webcam is well framed`, and the clips show
+  the whole webcam, as before.
+
+### v3.2: 60 fps clips (you ask for it)
+**What it is.** `"high_fps": true` in settings.json (yours has it in `settings.local.json`) keeps a 60 fps video at
+60 fps in its clips instead of 30: smoother gameplay. Editing takes longer and files are bigger. Live clipping always
+stays at 30 fps.
+- [ ] 🧪 Post one clip of the GTA 6 stream and check on your phone that the game moves smoothly (YouTube shows
+  "1080p60" in the quality menu).
 
 ---
 
@@ -436,4 +457,4 @@ Under the box that failed, write:
 
 For example: "Following, clip 3 of the class video, 0:21: he walks off the right side for a second, the camera
 catches up late." These notes are the finishing touches. Claude fixes them one by one, you check the fixes, and
-then the fixes are released as v3.1.1.
+then the fixes are released as v3.2.1.

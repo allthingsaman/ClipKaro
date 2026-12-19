@@ -367,7 +367,7 @@ def probe(path):
 
 def out_fps(src_fps, high=None):
     """Keep the source frame rate (24/25/30) so motion stays smooth; bring 50/60 fps down to 30, unless
-    settings.json "high_fps" is true (v3.1.1): then 50/60 fps stay, for smoother gameplay (editing takes
+    settings.json "high_fps" is true (v3.2): then 50/60 fps stay, for smoother gameplay (editing takes
     about twice as long). Never during live clipping, where the processor and graphics card belong to OBS."""
     if high is None:
         high = settings().get('high_fps') is True and not os.environ.get('CLIPKARO_LIVE')

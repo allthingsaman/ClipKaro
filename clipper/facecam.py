@@ -303,7 +303,7 @@ def filter_chain(inp, label, cam, g, src_w, src_h, fps, mask_label=None, segment
     return ';'.join(parts)
 
 
-# Webcam zoom (CK-001, CK-002; v3.1.1): when the people sit to one side of the camera, the webcam shows empty room
+# Webcam zoom (CK-001, CK-002; v3.2): when the people sit to one side of the camera, the webcam shows empty room
 # and the faces stay small. The webcam picture is then zoomed in around everyone in it, in the webcam's own shape, so
 # the webcam keeps its place and size in the clip. The framing follows the people: when they move, it switches at once
 # to a new crop (at a jump cut when there is one, else at a pause between words), and holds each framing a few seconds

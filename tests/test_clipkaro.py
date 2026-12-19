@@ -1958,7 +1958,7 @@ class WindowsAndMac(unittest.TestCase):
         self.assertIn('3.10', install.python_problem((3, 9), 'fedora', 'x86_64'))
 
     def test_ffmpeg_features(self):
-        """v3.1.1: libass is asked of ffmpeg itself (-h filter=ass), so ffmpeg 9's filter list, with two flag
+        """v3.2: libass is asked of ffmpeg itself (-h filter=ass), so ffmpeg 9's filter list, with two flag
         letters where older versions had three, no longer reads as an ffmpeg without libass."""
         import types
         from unittest import mock
@@ -3685,7 +3685,7 @@ class HookFirst(unittest.TestCase):
 
 
 class CamZoom(unittest.TestCase):
-    """CK-001 + CK-002 (v3.1.1): the webcam zooms in around the people, follows them inside a clip with instant
+    """CK-001 + CK-002 (v3.2): the webcam zooms in around the people, follows them inside a clip with instant
     switches held a few seconds, and stays whole when they fill it."""
     W_, H_ = 454, 260                       # a 16:9-ish webcam box, as on the owner's stream
 
@@ -3819,7 +3819,7 @@ class CamZoom(unittest.TestCase):
 
 
 class CamCheck(unittest.TestCase):
-    """CK-003 (v3.1.1): one quick look per video decides whether its clips get the webcam zoom."""
+    """CK-003 (v3.2): one quick look per video decides whether its clips get the webcam zoom."""
 
     def test_the_zoom_a_webcam_needs(self):
         from clipper import facecam
@@ -3874,7 +3874,7 @@ class CamCheck(unittest.TestCase):
 
 
 class HighFps(unittest.TestCase):
-    """v3.1.1: "high_fps" keeps 50/60 fps; off (the default) gives v1.1's 30 fps; live clipping stays at 30."""
+    """v3.2: "high_fps" keeps 50/60 fps; off (the default) gives v1.1's 30 fps; live clipping stays at 30."""
 
     def test_off_by_default_like_v11(self):
         from clipper import common

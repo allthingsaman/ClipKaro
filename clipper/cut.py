@@ -922,7 +922,7 @@ def with_cam_check(fc, pdir, project, video, info):
 
 
 def cam_zoom_for(fc, clip, video, pdir, cid, words, info):
-    """The facecam layout for one clip, with its webcam zoomed in around the people (CK-001, CK-002, v3.1.1): the
+    """The facecam layout for one clip, with its webcam zoomed in around the people (CK-001, CK-002, v3.2): the
     framing follows them, switching at once when they move (at a jump cut, else at a pause between words).
     settings.json "cam_zoom" ("auto", or "off" for the whole webcam as before) and the clip's own "cam_zoom" in
     clips.json (false; true to zoom it whatever the video check said; or a box [x, y, w, h] in video pixels)

@@ -1,6 +1,6 @@
 # What's new
 
-## v3.1.1 (not released yet)
+## v3.2 (19 December 2026)
 
 - **The webcam zooms in on you and follows you.** In gameplay clips the whole webcam goes below the game. When the people fill only part of the camera picture, ClipKaro now zooms in around them, so the faces come closer and the empty room goes. When you move during a clip, the framing switches at once to follow you (at a jump cut where it can), and each framing holds a few seconds. A quick look once per video (about 4 seconds) decides whether it is needed, so a webcam that is already well framed stays as it is and costs nothing more. It is done by code, with no Claude usage, in every mode. `"cam_zoom": "off"` in settings.json switches it off, `"always"` zooms every webcam clip.
 - **60 fps clips, if you want them.** Most game streams are 60 fps, and ClipKaro used to make their clips 30 fps.

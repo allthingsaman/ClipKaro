@@ -285,13 +285,13 @@ changed. Only new ones were added.
 ## Cutting and editing
 
 - ↔ **The webcam zooms in on the people and follows them** (CK-001, CK-002). v1.1 always showed the whole webcam below the game, empty room included. Now, when the people fill only part of the camera picture, the webcam picture is zoomed in around them (as far as it takes: faces stay whole, a cut shoulder is fine), in the webcam's own shape, so it keeps its place and size. When they move during a clip, the framing switches at once to a new crop, at a jump cut when there is one, else at a pause between words; each framing holds at least 4 seconds, and someone who turns his head away or ducks is kept in. A quick look once per video (about 4 seconds) decides whether the clips need it: a well-framed webcam stays whole, at no cost per clip, and a round one too (CK-003). Code only: about 5 seconds a zoomed clip, no Claude usage, in every mode. `cut` prints `webcam zoom 1.3x-1.5x (2 framings ...)` and saves every framing in `frames/cam-zoom/NN.jpg`.
-  *(v3.1.1, 2026-12-19, the owner's requests: "we can simply zoom this frame so the two person in the webcam come closer"; then "It should be more cropped, more zoom", with instant switches)*
+  *(v3.2, 2026-12-19, the owner's requests: "we can simply zoom this frame so the two person in the webcam come closer"; then "It should be more cropped, more zoom", with instant switches)*
   - Way back: `"cam_zoom": "off"` in settings.json (the whole webcam, as before); for one clip, `"cam_zoom": false` in clips.json. `"cam_zoom": "always"` skips the check per video and looks at every webcam clip; `"cam_zoom": true` on one clip does that for that clip.
 - ⬆ **60 fps clips from 60 fps videos, when you want them** (`"high_fps": true` in settings.json). v1.1 made
   every 50 or 60 fps video into 30 fps clips. Now game streams can keep their 60 fps, so fast gameplay
   moves smoothly. Editing takes about twice as long and the files are bigger, so it is off unless you turn
   it on; live clipping always stays at 30 fps (the processor and graphics card belong to OBS then).
-  *(v3.1.1, 2026-12-19, the owner's request: "the highest possible quality")*
+  *(v3.2, 2026-12-19, the owner's request: "the highest possible quality")*
   - Way back: `"high_fps": false` (the default), which gives 30 fps clips as before.
 - ↔ **Fewer zooms when the camera cuts fast.** v1.1 changed the zoom at every camera cut. An anime
   clip with a cut every second got 48 zoom changes in 68 seconds; the owner asked for fewer. Now a
@@ -600,7 +600,7 @@ changed. Only new ones were added.
   Intel Mac), instead of failing half-way; a `.venv` made with one is made again. *(v2.5)*
 - ⬆ `install.py` checks for libass by asking ffmpeg about the caption filter itself (`ffmpeg -h filter=ass`),
   so ffmpeg 9 (winget's on Windows), whose filter list has a different flag column, is no longer reported as
-  missing libass. *(v3.1.1)*
+  missing libass. *(v3.2)*
 - ⬆ **Live clipping** *(v2.6)*: `run.py live` (a watcher on OBS's 10-minute recording pieces, Twitch chat and
   viewer clips as hints), `post --now` (everything posted at once through PostKaro's new `post-now`), and
   the settings `live_folder`, `twitch_channel`, `twitch_delay`, `live_post`, `live_vram_mb`. Nothing changes
