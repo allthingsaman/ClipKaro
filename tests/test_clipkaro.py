@@ -3684,6 +3684,81 @@ class HookFirst(unittest.TestCase):
         self.assertTrue(any('overlap' in m for _, m in pb.errors))
 
 
+class CamZoom(unittest.TestCase):
+    """CK-001 (v3.1.1): the webcam zooms in when the people sit to one side; a well-framed webcam stays whole."""
+    W_, H_ = 454, 260                       # a 16:9-ish webcam box, as on the owner's stream
+
+    def samples(self, faces, n=8):
+        return [list(faces) for _ in range(n)]
+
+    def check_box(self, box):
+        x, y, w, h, zoom = box
+        self.assertTrue(0 <= x and x + w <= self.W_ and 0 <= y and y + h <= self.H_)
+        self.assertAlmostEqual(w / h, self.W_ / self.H_, delta=0.03)       # the webcam's own shape
+        self.assertAlmostEqual(zoom, self.W_ / w, delta=0.01)
+
+    def test_people_on_one_side_zoom_in(self):
+        from clipper import facecam
+        two = [(200, 95, 50, 64), (330, 98, 48, 62)]          # two people on the right two-thirds
+        box = facecam.zoom_box(self.samples(two), self.W_, self.H_)
+        self.assertIsNotNone(box)
+        self.check_box(box)
+        self.assertTrue(facecam.ZOOM_MIN <= box[4] <= facecam.ZOOM_MAX)
+        self.assertGreater(box[0], 60)                         # the empty left side is left out
+        self.assertLessEqual(box[0], 200 - 0.9 * 63)           # with room for the left person's shoulder
+
+    def test_well_framed_webcam_stays_whole(self):
+        from clipper import facecam
+        fill = [(60, 90, 60, 80), (330, 92, 60, 80)]
+        self.assertIsNone(facecam.zoom_box(self.samples(fill), self.W_, self.H_))
+
+    def test_no_faces_or_rarely_seen_faces_no_zoom(self):
+        from clipper import facecam
+        self.assertIsNone(facecam.zoom_box([[] for _ in range(8)], self.W_, self.H_))
+        once = [[(300, 95, 50, 64)]] + [[] for _ in range(7)]
+        self.assertIsNone(facecam.zoom_box(once, self.W_, self.H_))
+
+    def test_poster_and_one_off_faces_are_left_out(self):
+        from clipper import facecam
+        two = [(200, 95, 50, 64), (330, 98, 48, 62)]
+        plain = facecam.zoom_box(self.samples(two), self.W_, self.H_)
+        poster = self.samples(two + [(20, 40, 22, 28)])        # a small face on the wall, in every frame
+        self.assertEqual(facecam.zoom_box(poster, self.W_, self.H_), plain)
+        stray = self.samples(two)
+        stray[3] = stray[3] + [(30, 110, 45, 58)]              # a face-like spot in one frame only
+        self.assertEqual(facecam.zoom_box(stray, self.W_, self.H_), plain)
+
+    def test_one_far_face_is_capped(self):
+        from clipper import facecam
+        box = facecam.zoom_box(self.samples([(300, 110, 30, 38)]), self.W_, self.H_)
+        self.check_box(box)
+        self.assertAlmostEqual(box[4], facecam.ZOOM_MAX, delta=0.02)
+
+    def test_own_box_keeps_the_webcam_shape(self):
+        from clipper import facecam
+        cam = {'x': 1457, 'y': 445, 'w': 454, 'h': 260, 'shape': 'rect'}
+        z = facecam.fit_box([1600, 500, 250, 200], cam)
+        self.assertAlmostEqual(z['w'] / z['h'], 454 / 260, delta=0.03)
+        self.assertTrue(cam['x'] <= z['x'] and z['x'] + z['w'] <= cam['x'] + cam['w'])
+        self.assertTrue(cam['y'] <= z['y'] and z['y'] + z['h'] <= cam['y'] + cam['h'])
+
+    def test_off_setting_and_clip_switch(self):
+        fc = {'cam': {'x': 1457, 'y': 445, 'w': 454, 'h': 260, 'shape': 'rect'}, 'g': {}, 'mask': None}
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(cut.fclib, 'clip_zoom', return_value={**fc['cam'], 'w': 380, 'zoom': 1.2}) as found:
+            pdir = Path(d)
+            with mock.patch.object(cut, 'settings', return_value={'cam_zoom': 'off'}):
+                self.assertIs(cut.cam_zoom_for(fc, {'ranges': [[0, 10]]}, 'v.mp4', pdir, 1), fc)
+            with mock.patch.object(cut, 'settings', return_value={}):
+                self.assertIs(cut.cam_zoom_for(fc, {'ranges': [[0, 10]], 'cam_zoom': False}, 'v.mp4', pdir, 1), fc)
+                found.assert_not_called()
+                with contextlib.redirect_stdout(io.StringIO()):
+                    z = cut.cam_zoom_for(fc, {'ranges': [[0, 10]]}, 'v.mp4', pdir, 1)    # auto, the default
+                self.assertEqual(z['cam']['zoom'], 1.2)
+                round_cam = dict(fc, cam=dict(fc['cam'], shape='circle'))
+                self.assertIs(cut.cam_zoom_for(round_cam, {'ranges': [[0, 10]]}, 'v.mp4', pdir, 1), round_cam)
+
+
 class HighFps(unittest.TestCase):
     """v3.1.1: "high_fps" keeps 50/60 fps; off (the default) gives v1.1's 30 fps; live clipping stays at 30."""
 

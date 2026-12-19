@@ -1218,6 +1218,8 @@ that room: a 16:9 cam fills the width (980 x 550), a round or 4:3 one the height
 switched off in this layout. A fixed box in `settings.json` (`"facecam"`) overrides the detection;
 `--layout crop` turns the layout off.
 
+**Webcam zoom (CK-001, v3.1.1; `facecam.clip_zoom`, `facecam.zoom_box`, `cut.cam_zoom_for`).** For each clip the webcam picture is looked at about every 2.5 s (6 to 16 frames), enlarged to 640 px wide, and YuNet finds the faces it is at least 0.85 sure of (a picture on the wall scored 0.74 on the owner's stream, real faces 0.90-0.95). Faces of an odd size and faces seen in only one frame are left out. One box goes around everyone, with room for hair (0.5 face heights), shoulders (0.9 at each side) and the neck (0.8), grown to the webcam's own shape and kept inside it; that box replaces the webcam box in this clip's `crop`, so the webcam's place and size in the clip stay the same. Below 1.12x nothing changes; above 1.4x it stops (a small webcam turns soft). Round webcams keep the whole circle. settings.json `"cam_zoom"` (`auto` / `off`) and a clip's own `"cam_zoom"` (false, or a box in video pixels) decide; the box is drawn on `frames/cam-zoom/NN.jpg`, and the clip's meta keeps `cam_zoom`.
+
 ### 5.8 Zooms and camera moves (`plan.build_camera`)
 - **Beats**: the framing changes at sentence ends and pauses over 0.45 s, at least 2.8 s apart
   (and at least every ~6 s). Splice points always get a change, because a framing change hides the

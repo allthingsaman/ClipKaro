@@ -39,5 +39,6 @@
   "encoder": "auto",
   "render_workers": "auto",
   "high_fps": false,
+  "cam_zoom": "auto",
   "cookies_file": null
 }

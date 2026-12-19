@@ -14,7 +14,7 @@ import cv2
 import numpy as np
 
 from .common import H, W, imwrite, open_video
-from .reframe import _faces
+from .reframe import _detector, _faces
 
 TOP_H = 1150                 # gameplay panel height (of 1920); the cam panel gets the rest
 CAP_GAP = 10                 # caption line sits just below the seam
@@ -286,3 +286,119 @@ def filter_chain(inp, label, cam, g, src_w, src_h, fps, mask_label=None):
     parts.append(f"[{p}bg][{p}cam]overlay={g['cam_x']}:{g['cam_y']}:shortest=1[{p}bot]")
     parts.append(f'[{p}top][{p}bot]vstack=inputs=2,setsar=1,fps={fps},format=yuv420p[{label}]')
     return ';'.join(parts)
+
+
+# Webcam zoom (CK-001, v3.1.1): when the people sit to one side of the camera, the webcam shows a lot of empty room
+# and the faces stay small. Each clip then shows a tighter box around everyone seen in its webcam, in the webcam's own
+# shape, so the webcam keeps its place and size in the clip. Code only, no Claude: a few seconds per clip.
+ZOOM_MIN = 1.12              # less than this isn't worth a crop: the whole webcam, as before
+ZOOM_SURE = 0.85             # only faces the finder is this sure of: a picture on the wall scored 0.74, real faces
+                             # 0.90-0.95 (his stream, 19 Dec 2026)
+ZOOM_MAX = 1.4               # never more: a webcam on a stream is often small, and more zoom makes it soft
+ROOM_SIDE, ROOM_TOP, ROOM_BOTTOM = 0.9, 0.5, 0.8    # room kept around the faces, in face heights: shoulders, hair,
+                             # neck and collar (the owner's example crop, 19 Dec 2026, keeps about this much)
+
+
+def zoom_box(faces_per_sample, cam_w, cam_h):
+    """A tighter box (x, y, w, h, zoom) inside a cam_w x cam_h webcam around the faces seen in it, or None when the
+    people already fill it (or no face is seen often enough). `faces_per_sample`: for each sampled frame, its face
+    boxes (x, y, w, h) in webcam pixels. Faces much smaller or bigger than the usual one (a poster, a picture on
+    the wall) and faces seen in only one sample are left out."""
+    seen = [f for f in faces_per_sample if f]
+    if not seen or len(seen) < max(2, len(faces_per_sample) / 3):
+        return None
+    ref = float(np.median([b[3] for f in seen for b in f]))
+    faces = [b for f in seen for b in f if 0.55 * ref <= b[3] <= 1.8 * ref]
+    centre = [(b[0] + b[2] / 2, b[1] + b[3] / 2) for b in faces]
+    need = max(2, int(0.2 * len(seen)))
+    kept = [b for b, (cx, cy) in zip(faces, centre)
+            if sum(1 for qx, qy in centre if abs(qx - cx) < 0.6 * ref and abs(qy - cy) < 0.6 * ref) >= need]
+    if not kept:
+        return None
+    x0 = min(b[0] for b in kept) - ROOM_SIDE * ref
+    x1 = max(b[0] + b[2] for b in kept) + ROOM_SIDE * ref
+    y0 = min(b[1] for b in kept) - ROOM_TOP * ref
+    y1 = max(b[1] + b[3] for b in kept) + ROOM_BOTTOM * ref
+    shape = cam_w / cam_h
+    bw, bh = x1 - x0, y1 - y0
+    if bw / bh < shape:                       # the webcam's own shape: wider ...
+        bw = bh * shape
+    else:                                     # ... or taller (mostly downwards: the room above the heads is kept)
+        y0 -= 0.3 * (bw / shape - bh)
+        bh = bw / shape
+    if bw > cam_w:
+        bw, bh = cam_w, cam_w / shape
+    zoom = cam_w / bw
+    if zoom < ZOOM_MIN:
+        return None
+    if zoom > ZOOM_MAX:                       # one far face: zoom in only so far, around the people
+        grow_h = cam_w / ZOOM_MAX / shape - bh
+        y0 -= 0.3 * grow_h
+        bw, bh, zoom = cam_w / ZOOM_MAX, cam_w / ZOOM_MAX / shape, ZOOM_MAX
+    cx = (min(b[0] for b in kept) + max(b[0] + b[2] for b in kept)) / 2
+    w2, h2 = int(bw) // 2 * 2, int(bh) // 2 * 2
+    x = int(min(max(0, cx - bw / 2), cam_w - w2))
+    y = int(min(max(0, y0), cam_h - h2))
+    return x, y, w2, h2, round(cam_w / w2, 2)
+
+
+def fit_box(box, cam):
+    """A box [x, y, w, h] in video pixels (a clip's own "cam_zoom") grown to the webcam's shape, inside the webcam."""
+    x, y, w, h = (float(v) for v in box)
+    shape = cam['w'] / cam['h']
+    if w / h < shape:
+        x, w = x - (h * shape - w) / 2, h * shape
+    else:
+        y, h = y - (w / shape - h) / 2, w / shape
+    w, h = min(w, cam['w']), min(h, cam['h'])
+    x = min(max(cam['x'], x), cam['x'] + cam['w'] - w)
+    y = min(max(cam['y'], y), cam['y'] + cam['h'] - h)
+    return {**cam, 'x': int(x), 'y': int(y), 'w': int(w) // 2 * 2, 'h': int(h) // 2 * 2,
+            'zoom': round(cam['w'] / max(1, w), 2)}
+
+
+def clip_zoom(video, cam, ranges, sheet=None):
+    """The zoomed webcam box for one clip (the cam dict with a tighter x, y, w, h and 'zoom'), or None for the whole
+    webcam. Looks at the clip's webcam about every 2.5 s (6 to 16 frames). `sheet`: where to save one webcam picture
+    with the zoom box drawn on it, to check by eye."""
+    if cam.get('shape') == 'circle' or not ranges:
+        return None
+    total = sum(max(0.0, e - s) for s, e in ranges)
+    n = int(min(16, max(6, total / 2.5)))
+    times, acc = [], 0.0
+    for k in range(n):                        # spread evenly over the clip's pieces
+        want = total * (k + 0.5) / n
+        for s, e in ranges:
+            if want <= acc + (e - s):
+                times.append(s + want - acc)
+                break
+            acc += e - s
+        acc = 0.0
+    cx, cy, cw, ch = int(cam['x']), int(cam['y']), int(cam['w']), int(cam['h'])
+    scale = 640 / cw
+    cap = open_video(video)
+    found, middle = [], None
+    for k, t in enumerate(times):
+        cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000)
+        ok, frame = cap.read()
+        if not ok:
+            continue
+        crop = frame[cy:cy + ch, cx:cx + cw]
+        if crop.size == 0:
+            continue
+        if middle is None or k <= len(times) // 2:
+            middle = crop.copy()
+        small = cv2.resize(crop, (640, int(ch * scale)))
+        _, faces = _detector(small.shape[1], small.shape[0]).detect(small)
+        found.append([tuple(float(v) / scale for v in r[:4]) for r in (faces if faces is not None else [])
+                      if r[-1] >= ZOOM_SURE and r[2] >= 18])
+    cap.release()
+    box = zoom_box(found, cw, ch)
+    if not box:
+        return None
+    x, y, w, h, zoom = box
+    if sheet is not None and middle is not None:
+        sheet.parent.mkdir(parents=True, exist_ok=True)
+        cv2.rectangle(middle, (x, y), (x + w - 1, y + h - 1), (0, 220, 0), 2)
+        imwrite(sheet, middle)
+    return {**cam, 'x': cx + x, 'y': cy + y, 'w': w, 'h': h, 'zoom': zoom}

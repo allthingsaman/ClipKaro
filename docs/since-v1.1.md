@@ -284,6 +284,9 @@ changed. Only new ones were added.
 
 ## Cutting and editing
 
+- ↔ **The webcam zooms in when the people sit to one side** (CK-001). v1.1 always showed the whole webcam below the game, empty room included. Now, when the people fill only part of the camera picture, each clip shows a tighter box around everyone seen in its webcam (1.12x to 1.4x, the webcam's own shape, so it keeps its place and size), and the faces come closer. A well-framed webcam stays whole, a round one too. Code only: about 2 seconds a clip, no Claude usage. `cut` prints `webcam zoom 1.2x` and saves the box in `frames/cam-zoom/NN.jpg`.
+  *(v3.1.1, 2026-12-19, the owner's request: "we can simply zoom this frame so the two person in the webcam come closer")*
+  - Way back: `"cam_zoom": "off"` in settings.json (the whole webcam, as before); for one clip, `"cam_zoom": false` in clips.json.
 - ⬆ **60 fps clips from 60 fps videos, when you want them** (`"high_fps": true` in settings.json). v1.1 made
   every 50 or 60 fps video into 30 fps clips. Now game streams can keep their 60 fps, so fast gameplay
   moves smoothly. Editing takes about twice as long and the files are bigger, so it is off unless you turn

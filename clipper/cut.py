@@ -883,6 +883,28 @@ def build_clip(video, info, clip, words, out_mp4, horizontal=False, fc=None, pla
     return meta
 
 
+def cam_zoom_for(fc, clip, video, pdir, cid):
+    """The facecam layout for one clip, with its webcam zoomed in when the people sit to one side of the camera
+    (CK-001, v3.1.1): settings.json "cam_zoom" ("auto", or "off" for the whole webcam as before) and the clip's own
+    "cam_zoom" in clips.json (false, or a box [x, y, w, h] in video pixels) decide. Code only: no Claude."""
+    own = clip.get('cam_zoom')
+    want = settings().get('cam_zoom', 'auto')
+    off = want is False or str(want).lower() in ('off', 'false', 'no', 'none')
+    sheet = pdir / 'frames' / 'cam-zoom' / f'{cid:02d}.jpg'
+    if isinstance(own, (list, tuple)) and len(own) == 4:
+        z, how = fclib.fit_box(own, fc['cam']), 'your box in clips.json'
+    elif own is False or off or fc['cam'].get('shape') == 'circle':
+        z = None
+    else:
+        z, how = fclib.clip_zoom(video, fc['cam'], clip['ranges'], sheet), 'the people sit to one side'
+    if not z:
+        sheet.unlink(missing_ok=True)            # an older zoom's picture would mislead
+        return fc
+    print(f"   webcam zoom {z['zoom']:.2f}x ({how}; the box: {sheet.relative_to(pdir) if sheet.exists() else 'clips.json'}"
+          f'; "cam_zoom": false on the clip turns it off)')
+    return dict(fc, cam=z)
+
+
 def facecam_layout(pdir, project, video, info, layout):
     """The facecam layout to use ({'cam', 'g', 'mask'}), or None for the normal framing."""
     src_w, src_h = info['width'], info['height']
@@ -1112,8 +1134,11 @@ def main():
             print(f"   jump cuts: {len(pc['ranges']) - len(clip['ranges'])}, {pc['jump_saved']} s of pauses taken out")
         if pc.get('action_kept'):
             print(f"   {pc['action_kept']} pause(s) kept: something happens on screen there")
-        meta = build_clip(video, info, pc, words, out, a.horizontal, fc,
+        cfc = cam_zoom_for(fc, clip, video, pdir, cid) if fc else None
+        meta = build_clip(video, info, pc, words, out, a.horizontal, cfc,
                           plans.get(cid, (None, None))[1], auto.get(cid), game)
+        if meta and cfc and cfc is not fc:
+            meta['cam_zoom'] = cfc['cam']['zoom']
         n_game = sum(1 for w in meta['words'] if w.get('game')) if meta else 0
         if n_game:
             print(f'   {n_game} word(s) of game characters without captions (the game shows its own subtitles)')
