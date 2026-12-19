@@ -792,7 +792,8 @@ def build_clip(video, info, clip, words, out_mp4, horizontal=False, fc=None, pla
         if fc:
             ml = f'mask{n}' if fc['mask'] else None
             masks += [ml] if ml else []
-            chains.append(fclib.filter_chain(src, f'v{n}', fc['cam'], fc['g'], src_w, src_h, fps, ml))
+            chains.append(fclib.filter_chain(src, f'v{n}', fc['cam'], fc['g'], src_w, src_h, fps, ml,
+                                             (fc.get('cam_segments') or {}).get(k)))
             shots = [{'a': 0, 'b': dur, 'mode': 'facecam', 'focus': [W / 2, fclib.TOP_H / 2]}]
         elif horizontal:
             chains.append(f'[{src}]fps={fps},setsar=1,format=yuv420p[v{n}]')
@@ -883,26 +884,51 @@ def build_clip(video, info, clip, words, out_mp4, horizontal=False, fc=None, pla
     return meta
 
 
-def cam_zoom_for(fc, clip, video, pdir, cid):
-    """The facecam layout for one clip, with its webcam zoomed in when the people sit to one side of the camera
-    (CK-001, v3.1.1): settings.json "cam_zoom" ("auto", or "off" for the whole webcam as before) and the clip's own
-    "cam_zoom" in clips.json (false, or a box [x, y, w, h] in video pixels) decide. Code only: no Claude."""
+def cam_zoom_for(fc, clip, video, pdir, cid, words, info):
+    """The facecam layout for one clip, with its webcam zoomed in around the people (CK-001, CK-002, v3.1.1): the
+    framing follows them, switching at once when they move (at a jump cut, else at a pause between words).
+    settings.json "cam_zoom" ("auto", or "off" for the whole webcam as before) and the clip's own "cam_zoom" in
+    clips.json (false, or a box [x, y, w, h] in video pixels) decide. `clip`: the clip as it is cut (after the pause
+    cuts). Code only: no Claude."""
     own = clip.get('cam_zoom')
     want = settings().get('cam_zoom', 'auto')
     off = want is False or str(want).lower() in ('off', 'false', 'no', 'none')
     sheet = pdir / 'frames' / 'cam-zoom' / f'{cid:02d}.jpg'
     if isinstance(own, (list, tuple)) and len(own) == 4:
-        z, how = fclib.fit_box(own, fc['cam']), 'your box in clips.json'
-    elif own is False or off or fc['cam'].get('shape') == 'circle':
-        z = None
-    else:
-        z, how = fclib.clip_zoom(video, fc['cam'], clip['ranges'], sheet), 'the people sit to one side'
-    if not z:
+        sheet.unlink(missing_ok=True)
+        z = fclib.fit_box(own, fc['cam'])
+        print(f"   webcam zoom {z['zoom']:.2f}x (your box in clips.json)")
+        return dict(fc, cam=z, zooms=[z['zoom']])
+    if own is False or off or fc['cam'].get('shape') == 'circle':
+        sheet.unlink(missing_ok=True)
+        return fc
+    pieces, gaps, t_out = [], [], 0.0          # the pieces as build_clip snaps them, on the clip's clock
+    for k, (s, e) in enumerate(clip['ranges']):
+        snapped = snap_piece(clip, s, e, words)
+        if not snapped:
+            continue
+        start, end, i0, i1 = snapped
+        end = min(end, info.get('duration') or end)
+        pieces.append((k, start, end, t_out))
+        if i0 is not None:
+            gaps += [t_out + (a['e'] + b['s']) / 2 - start for a, b in zip(words[i0:i1], words[i0 + 1:i1 + 1])
+                     if b['s'] - a['e'] >= 0.12]
+        t_out += end - start
+    found = fclib.clip_framings(video, fc['cam'], [(a, b) for _, a, b, _ in pieces], gaps, sheet)
+    if not found:
         sheet.unlink(missing_ok=True)            # an older zoom's picture would mislead
         return fc
-    print(f"   webcam zoom {z['zoom']:.2f}x ({how}; the box: {sheet.relative_to(pdir) if sheet.exists() else 'clips.json'}"
-          f'; "cam_zoom": false on the clip turns it off)')
-    return dict(fc, cam=z)
+    per_piece = {}
+    for k, start, end, o0 in pieces:
+        o1 = o0 + end - start
+        per_piece[k] = [(max(t0, o0) - o0, min(t1, o1) - o0, c) for t0, t1, c in found if t0 < o1 and t1 > o0]
+    zooms = [c['zoom'] for _, _, c in found]
+    at_cuts = sum(1 for t0, _, _ in found[1:] if any(abs(t0 - o) < 1e-6 for _, _, _, o in pieces))
+    how = (f'{len(found)} framings, {len(found) - 1} switch(es)' + (f', {at_cuts} at a jump cut' if at_cuts else '')
+           if len(found) > 1 else 'one framing')
+    print(f'   webcam zoom {min(zooms):.2f}x' + (f'-{max(zooms):.2f}x' if max(zooms) > min(zooms) else '') +
+          f' ({how}; the boxes: {sheet.relative_to(pdir)}; "cam_zoom": false on the clip turns it off)')
+    return dict(fc, cam_segments=per_piece, zooms=zooms)
 
 
 def facecam_layout(pdir, project, video, info, layout):
@@ -1134,11 +1160,11 @@ def main():
             print(f"   jump cuts: {len(pc['ranges']) - len(clip['ranges'])}, {pc['jump_saved']} s of pauses taken out")
         if pc.get('action_kept'):
             print(f"   {pc['action_kept']} pause(s) kept: something happens on screen there")
-        cfc = cam_zoom_for(fc, clip, video, pdir, cid) if fc else None
+        cfc = cam_zoom_for(fc, pc, video, pdir, cid, words, info) if fc else None
         meta = build_clip(video, info, pc, words, out, a.horizontal, cfc,
                           plans.get(cid, (None, None))[1], auto.get(cid), game)
-        if meta and cfc and cfc is not fc:
-            meta['cam_zoom'] = cfc['cam']['zoom']
+        if meta and cfc and cfc.get('zooms'):
+            meta['cam_zoom'] = cfc['zooms']
         n_game = sum(1 for w in meta['words'] if w.get('game')) if meta else 0
         if n_game:
             print(f'   {n_game} word(s) of game characters without captions (the game shows its own subtitles)')

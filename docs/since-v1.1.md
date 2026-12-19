@@ -284,8 +284,8 @@ changed. Only new ones were added.
 
 ## Cutting and editing
 
-- ↔ **The webcam zooms in when the people sit to one side** (CK-001). v1.1 always showed the whole webcam below the game, empty room included. Now, when the people fill only part of the camera picture, each clip shows a tighter box around everyone seen in its webcam (1.12x to 1.4x, the webcam's own shape, so it keeps its place and size), and the faces come closer. A well-framed webcam stays whole, a round one too. Code only: about 2 seconds a clip, no Claude usage. `cut` prints `webcam zoom 1.2x` and saves the box in `frames/cam-zoom/NN.jpg`.
-  *(v3.1.1, 2026-12-19, the owner's request: "we can simply zoom this frame so the two person in the webcam come closer")*
+- ↔ **The webcam zooms in on the people and follows them** (CK-001, CK-002). v1.1 always showed the whole webcam below the game, empty room included. Now, when the people fill only part of the camera picture, the webcam picture is zoomed in around them (as far as it takes: faces stay whole, a cut shoulder is fine), in the webcam's own shape, so it keeps its place and size. When they move during a clip, the framing switches at once to a new crop, at a jump cut when there is one, else at a pause between words; each framing holds at least 4 seconds, and someone who turns his head away or ducks is kept in. A well-framed webcam stays whole, a round one too. Code only: about 5 seconds a clip, no Claude usage. `cut` prints `webcam zoom 1.3x-1.5x (2 framings ...)` and saves every framing in `frames/cam-zoom/NN.jpg`.
+  *(v3.1.1, 2026-12-19, the owner's requests: "we can simply zoom this frame so the two person in the webcam come closer"; then "It should be more cropped, more zoom", with instant switches)*
   - Way back: `"cam_zoom": "off"` in settings.json (the whole webcam, as before); for one clip, `"cam_zoom": false` in clips.json.
 - ⬆ **60 fps clips from 60 fps videos, when you want them** (`"high_fps": true` in settings.json). v1.1 made
   every 50 or 60 fps video into 30 fps clips. Now game streams can keep their 60 fps, so fast gameplay

@@ -267,13 +267,21 @@ def mask_png(path, w, h):
     return path
 
 
-def filter_chain(inp, label, cam, g, src_w, src_h, fps, mask_label=None):
-    """ffmpeg filter: one range of input `inp` -> stacked 1080x1920 [label]."""
+def filter_chain(inp, label, cam, g, src_w, src_h, fps, mask_label=None, segments=None):
+    """ffmpeg filter: one range of input `inp` -> stacked 1080x1920 [label]. `segments`: the webcam's framings in this
+    range, [(t0, t1, cam box)] in seconds from its start (CK-002): each part of the webcam picture gets its own crop,
+    and they play one after the other (an instant switch)."""
     p = f'{label}_'
     bot_h = g['bot_h']
-    cam_crop = f"crop={cam['w']}:{cam['h']}:{cam['x']}:{cam['y']},scale={g['cam_w']}:{g['cam_h']}:flags=lanczos"
+
+    def crop_of(c):
+        return f"crop={c['w']}:{c['h']}:{c['x']}:{c['y']},scale={g['cam_w']}:{g['cam_h']}:flags=lanczos"
+    segments = [x for x in segments or [] if x[1] - x[0] > 0.02]
+    if len(segments) == 1:
+        cam, segments = segments[0][2], []
+    cam_crop = crop_of(cam)
     parts = [
-        f'[{inp}]split=3[{p}g][{p}b][{p}c]',
+        f"[{inp}]{'setpts=PTS-STARTPTS,' if segments else ''}split=3[{p}g][{p}b][{p}c]",
         f"[{p}g]crop={g['gw']}:{src_h}:{g['gx']}:0,scale={W}:{TOP_H}:flags=lanczos,setsar=1[{p}top]",
         f'[{p}b]scale={W}:{bot_h}:force_original_aspect_ratio=increase,crop={W}:{bot_h},'
         f'boxblur=30:3,eq=brightness=-0.12,setsar=1[{p}bg]',
@@ -281,6 +289,13 @@ def filter_chain(inp, label, cam, g, src_w, src_h, fps, mask_label=None):
     if mask_label:
         parts.append(f'[{p}c]{cam_crop},format=rgba[{p}cam0]')
         parts.append(f'[{p}cam0][{mask_label}]alphamerge[{p}cam]')
+    elif segments:
+        n = len(segments)
+        parts.append(f'[{p}c]split={n}' + ''.join(f'[{p}c{i}]' for i in range(n)))
+        for i, (t0, t1, c) in enumerate(segments):
+            cut = ':'.join(([f'start={t0:.4f}'] if i else []) + ([f'end={t1:.4f}'] if i < n - 1 else []))
+            parts.append(f'[{p}c{i}]trim={cut},setpts=PTS-STARTPTS,{crop_of(c)},setsar=1[{p}s{i}]')
+        parts.append(''.join(f'[{p}s{i}]' for i in range(n)) + f'concat=n={n}:v=1:a=0[{p}cam]')
     else:
         parts.append(f'[{p}c]{cam_crop},setsar=1[{p}cam]')
     parts.append(f"[{p}bg][{p}cam]overlay={g['cam_x']}:{g['cam_y']}:shortest=1[{p}bot]")
@@ -288,117 +303,212 @@ def filter_chain(inp, label, cam, g, src_w, src_h, fps, mask_label=None):
     return ';'.join(parts)
 
 
-# Webcam zoom (CK-001, v3.1.1): when the people sit to one side of the camera, the webcam shows a lot of empty room
-# and the faces stay small. Each clip then shows a tighter box around everyone seen in its webcam, in the webcam's own
-# shape, so the webcam keeps its place and size in the clip. Code only, no Claude: a few seconds per clip.
-ZOOM_MIN = 1.12              # less than this isn't worth a crop: the whole webcam, as before
+# Webcam zoom (CK-001, CK-002; v3.1.1): when the people sit to one side of the camera, the webcam shows empty room
+# and the faces stay small. The webcam picture is then zoomed in around everyone in it, in the webcam's own shape, so
+# the webcam keeps its place and size in the clip. The framing follows the people: when they move, it switches at once
+# to a new crop (at a jump cut when there is one, else at a pause between words), and holds each framing a few seconds
+# so it never twitches. Code only, no Claude: a few seconds per clip.
+ZOOM_MIN = 1.05              # less than this isn't worth a crop: the whole webcam there
 ZOOM_SURE = 0.85             # only faces the finder is this sure of: a picture on the wall scored 0.74, real faces
                              # 0.90-0.95 (his stream, 19 Dec 2026)
-ZOOM_MAX = 1.4               # never more: a webcam on a stream is often small, and more zoom makes it soft
-ROOM_SIDE, ROOM_TOP, ROOM_BOTTOM = 0.9, 0.5, 0.8    # room kept around the faces, in face heights: shoulders, hair,
-                             # neck and collar (the owner's example crop, 19 Dec 2026, keeps about this much)
+ROOM_SIDE, ROOM_TOP, ROOM_BOTTOM = 0.5, 0.3, 0.2    # room that must stay around the faces, in face heights: hair
+                             # and chin; the chest shows when the webcam's shape leaves room for it, and a cut
+                             # shoulder is fine (the owner: "more cropped, more zoom", 19 Dec 2026)
+MEMORY_S = 3.0               # a face lost for a moment (a turned head) stays where it was last or next seen
+TURNED = 0.5                 # ... with this much more room at each side (face heights): a turned head reaches
+                             # further than the face did (the back of the head was cut on his stream)
+SWITCH = 0.08                # a new framing when the box it needs changes by this much of the webcam's width
+HOLD_S = 4.0                 # every framing holds at least this long: no twitching
+SNAP_CUT_S, SNAP_GAP_S = 1.5, 1.0    # a switch moves to a jump cut this close, else to a pause between words this close
 
 
-def zoom_box(faces_per_sample, cam_w, cam_h):
-    """A tighter box (x, y, w, h, zoom) inside a cam_w x cam_h webcam around the faces seen in it, or None when the
-    people already fill it (or no face is seen often enough). `faces_per_sample`: for each sampled frame, its face
-    boxes (x, y, w, h) in webcam pixels. Faces much smaller or bigger than the usual one (a poster, a picture on
-    the wall) and faces seen in only one sample are left out."""
+def clean_faces(faces_per_sample):
+    """(faces per sample, the usual face height), with faces of an odd size and faces seen only once left out, or
+    (None, None) when faces are seen in too few samples. A face box is (x, y, w, h) in webcam pixels."""
     seen = [f for f in faces_per_sample if f]
     if not seen or len(seen) < max(2, len(faces_per_sample) / 3):
-        return None
+        return None, None
     ref = float(np.median([b[3] for f in seen for b in f]))
-    faces = [b for f in seen for b in f if 0.55 * ref <= b[3] <= 1.8 * ref]
-    centre = [(b[0] + b[2] / 2, b[1] + b[3] / 2) for b in faces]
-    need = max(2, int(0.2 * len(seen)))
-    kept = [b for b, (cx, cy) in zip(faces, centre)
-            if sum(1 for qx, qy in centre if abs(qx - cx) < 0.6 * ref and abs(qy - cy) < 0.6 * ref) >= need]
-    if not kept:
-        return None
-    x0 = min(b[0] for b in kept) - ROOM_SIDE * ref
-    x1 = max(b[0] + b[2] for b in kept) + ROOM_SIDE * ref
-    y0 = min(b[1] for b in kept) - ROOM_TOP * ref
-    y1 = max(b[1] + b[3] for b in kept) + ROOM_BOTTOM * ref
+    sized = [[b for b in f if 0.55 * ref <= b[3] <= 1.8 * ref] for f in faces_per_sample]
+    centre = [(b[0] + b[2] / 2, b[1] + b[3] / 2) for f in sized for b in f]
+
+    def twice(b):
+        cx, cy = b[0] + b[2] / 2, b[1] + b[3] / 2
+        return sum(1 for qx, qy in centre if abs(qx - cx) < 0.6 * ref and abs(qy - cy) < 0.6 * ref) >= 2
+    kept = [[b for b in f if twice(b)] for f in sized]
+    return (kept, ref) if any(kept) else (None, None)
+
+
+def with_memory(faces_per_sample, times, ref, memory=MEMORY_S):
+    """Each sample's faces plus anyone seen within `memory` seconds before or after whose face is lost in it (the
+    nearest sighting), so a turned head is not cropped out. When a sample has fewer faces than the clip usually has
+    (someone ducked or looked away for long), the nearest sighting counts however long ago."""
+    counts = [len(f) for f in faces_per_sample]
+    usual = max((n for n in set(counts) if counts.count(n) >= 0.3 * len(counts)), default=0)
+    out = []
+    for i, faces in enumerate(faces_per_sample):
+        have = list(faces)
+        reach = memory if len(have) >= usual else float('inf')
+        for _, j in sorted((abs(times[j] - times[i]), j) for j in range(len(times))
+                           if j != i and abs(times[j] - times[i]) <= reach):
+            for b in faces_per_sample[j]:
+                if all(abs(b[0] + b[2] / 2 - h[0] - h[2] / 2) > 1.2 * ref for h in have):
+                    have.append((b[0] - TURNED * ref, b[1], b[2] + 2 * TURNED * ref, b[3]))
+        out.append(have)
+    return out
+
+
+def shape_fit(x0, y0, x1, y1, cam_w, cam_h):
+    """A box (x0, y0, x1, y1) grown to the webcam's own shape and kept inside it; the whole webcam when it can't be
+    smaller."""
     shape = cam_w / cam_h
-    bw, bh = x1 - x0, y1 - y0
-    if bw / bh < shape:                       # the webcam's own shape: wider ...
-        bw = bh * shape
-    else:                                     # ... or taller (mostly downwards: the room above the heads is kept)
-        y0 -= 0.3 * (bw / shape - bh)
-        bh = bw / shape
-    if bw > cam_w:
-        bw, bh = cam_w, cam_w / shape
-    zoom = cam_w / bw
-    if zoom < ZOOM_MIN:
+    bw, bh = x1 - x0, max(1e-6, y1 - y0)
+    if bw / bh < shape:                       # wider, around the middle ...
+        x0, bw = (x0 + x1) / 2 - bh * shape / 2, bh * shape
+    else:                                     # ... or taller, mostly downwards (the room above the heads is kept)
+        y0, bh = y0 - 0.3 * (bw / shape - bh), bw / shape
+    if bw >= cam_w or bh >= cam_h:
+        return (0.0, 0.0, float(cam_w), float(cam_h))
+    x0, y0 = min(max(0.0, x0), cam_w - bw), min(max(0.0, y0), cam_h - bh)
+    return (x0, y0, x0 + bw, y0 + bh)
+
+
+def need_box(faces, ref, cam_w, cam_h):
+    """The box everyone in `faces` needs, cut at the webcam's edges first (no room is counted where there is no
+    picture), in the webcam's shape; None without faces."""
+    if not faces:
         return None
-    if zoom > ZOOM_MAX:                       # one far face: zoom in only so far, around the people
-        grow_h = cam_w / ZOOM_MAX / shape - bh
-        y0 -= 0.3 * grow_h
-        bw, bh, zoom = cam_w / ZOOM_MAX, cam_w / ZOOM_MAX / shape, ZOOM_MAX
-    cx = (min(b[0] for b in kept) + max(b[0] + b[2] for b in kept)) / 2
-    w2, h2 = int(bw) // 2 * 2, int(bh) // 2 * 2
-    x = int(min(max(0, cx - bw / 2), cam_w - w2))
-    y = int(min(max(0, y0), cam_h - h2))
-    return x, y, w2, h2, round(cam_w / w2, 2)
+    return shape_fit(max(0.0, min(b[0] for b in faces) - ROOM_SIDE * ref),
+                     max(0.0, min(b[1] for b in faces) - ROOM_TOP * ref),
+                     min(float(cam_w), max(b[0] + b[2] for b in faces) + ROOM_SIDE * ref),
+                     min(float(cam_h), max(b[1] + b[3] for b in faces) + ROOM_BOTTOM * ref), cam_w, cam_h)
+
+
+def union_box(boxes, cam_w, cam_h):
+    """One box around all `boxes`. With 5 or more, the most extreme tenth on each side is left out: a moment of
+    leaning out doesn't loosen a whole framing (the owner wants it tight)."""
+    bs = [b for b in boxes if b]
+    if not bs:
+        return None
+    if len(bs) < 5:
+        return shape_fit(min(b[0] for b in bs), min(b[1] for b in bs), max(b[2] for b in bs), max(b[3] for b in bs),
+                         cam_w, cam_h)
+    a = np.array(bs)
+    return shape_fit(float(np.percentile(a[:, 0], 10)), float(np.percentile(a[:, 1], 10)),
+                     float(np.percentile(a[:, 2], 90)), float(np.percentile(a[:, 3], 90)), cam_w, cam_h)
+
+
+def _differ(a, b, cam_w):
+    return max(abs((a[2] - a[0]) - (b[2] - b[0])), abs((a[0] + a[2]) / 2 - (b[0] + b[2]) / 2),
+               abs(a[1] - b[1])) / cam_w
+
+
+def framings(samples, cam_w, cam_h, end, cuts=(), gaps=()):
+    """The framings of one clip: [(t0, t1, box)] on the clip's own clock (0 to `end` seconds), or [] for no zoom.
+    `samples`: [(t, needed box or None)] in time order; `cuts`: the clip's jump cuts and joins; `gaps`: the middles
+    of its pauses between words. A framing's box covers every moment in it, so nobody is cut off inside it."""
+    have = [i for i, (_, b) in enumerate(samples) if b]
+    if not have:
+        return []
+    boxes = [b or samples[min(have, key=lambda j: abs(j - i))][1] for i, (_, b) in enumerate(samples)]
+    times = [t for t, _ in samples]
+    starts = [0]
+    for j in range(1, len(samples)):
+        s0 = starts[-1]
+        mid = (times[j - 1] + times[j]) / 2
+        since = (times[s0 - 1] + times[s0]) / 2 if s0 else 0.0          # when the current framing began
+        if mid - since < HOLD_S or end - mid < HOLD_S:
+            continue
+        cur = union_box(boxes[s0:j], cam_w, cam_h)
+        ahead = union_box([b for t, b in zip(times[j:], boxes[j:]) if t - times[j] < HOLD_S], cam_w, cam_h)
+        if _differ(ahead, cur, cam_w) >= SWITCH or _differ(union_box([cur, boxes[j]], cam_w, cam_h), cur, cam_w) >= SWITCH:
+            starts.append(j)
+    bounds = [0.0]
+    for j in starts[1:]:
+        t = (times[j - 1] + times[j]) / 2
+        near = [c for c in cuts if abs(c - t) <= SNAP_CUT_S] or [g for g in gaps if abs(g - t) <= SNAP_GAP_S]
+        snapped = min(near, key=lambda c: abs(c - t)) if near else t
+        if snapped - bounds[-1] >= 0.7 * HOLD_S and end - snapped >= 0.7 * HOLD_S:
+            t = snapped
+        if t - bounds[-1] >= 0.5 * HOLD_S:
+            bounds.append(t)
+    bounds.append(float(end))
+    out = []
+    for t0, t1 in zip(bounds, bounds[1:]):
+        inside = [b for t, b in zip(times, boxes) if t0 <= t < t1] or \
+            [boxes[min(range(len(times)), key=lambda i: abs(times[i] - (t0 + t1) / 2))]]
+        box = union_box(inside, cam_w, cam_h)
+        if out and _differ(out[-1][2], box, cam_w) < SWITCH:         # about the same: one framing
+            box = union_box([out[-1][2], box], cam_w, cam_h)
+            out[-1] = (out[-1][0], t1, box)
+        else:
+            out.append((t0, t1, box))
+    out = [(t0, t1, b if cam_w / (b[2] - b[0]) >= ZOOM_MIN else (0.0, 0.0, float(cam_w), float(cam_h)))
+           for t0, t1, b in out]
+    if all(b[2] - b[0] >= cam_w - 0.5 for _, _, b in out):
+        return []
+    return out
 
 
 def fit_box(box, cam):
     """A box [x, y, w, h] in video pixels (a clip's own "cam_zoom") grown to the webcam's shape, inside the webcam."""
     x, y, w, h = (float(v) for v in box)
-    shape = cam['w'] / cam['h']
-    if w / h < shape:
-        x, w = x - (h * shape - w) / 2, h * shape
-    else:
-        y, h = y - (w / shape - h) / 2, w / shape
-    w, h = min(w, cam['w']), min(h, cam['h'])
-    x = min(max(cam['x'], x), cam['x'] + cam['w'] - w)
-    y = min(max(cam['y'], y), cam['y'] + cam['h'] - h)
-    return {**cam, 'x': int(x), 'y': int(y), 'w': int(w) // 2 * 2, 'h': int(h) // 2 * 2,
+    x0, y0, x1, y1 = shape_fit(x - cam['x'], y - cam['y'], x - cam['x'] + w, y - cam['y'] + h, cam['w'], cam['h'])
+    return _cam_box(cam, (x0, y0, x1, y1))
+
+
+def _cam_box(cam, box):
+    x0, y0, x1, y1 = box
+    w, h = int(x1 - x0) // 2 * 2, int(y1 - y0) // 2 * 2
+    return {**cam, 'x': int(cam['x'] + x0), 'y': int(cam['y'] + y0), 'w': w, 'h': h,
             'zoom': round(cam['w'] / max(1, w), 2)}
 
 
-def clip_zoom(video, cam, ranges, sheet=None):
-    """The zoomed webcam box for one clip (the cam dict with a tighter x, y, w, h and 'zoom'), or None for the whole
-    webcam. Looks at the clip's webcam about every 2.5 s (6 to 16 frames). `sheet`: where to save one webcam picture
-    with the zoom box drawn on it, to check by eye."""
-    if cam.get('shape') == 'circle' or not ranges:
+def clip_framings(video, cam, pieces, gaps=(), sheet=None):
+    """The webcam framings of one clip: [(t0, t1, cam box)] on the clip's clock, or None for the whole webcam.
+    `pieces`: the clip's pieces in the order they play, [(start, end)] in video seconds; `gaps`: the middles of its
+    pauses between words, on the clip's clock. Faces are looked for about every second of every piece. `sheet`:
+    where to save every framing's webcam picture with its box, side by side, to check by eye."""
+    if cam.get('shape') == 'circle' or not pieces:
         return None
-    total = sum(max(0.0, e - s) for s, e in ranges)
-    n = int(min(16, max(6, total / 2.5)))
-    times, acc = [], 0.0
-    for k in range(n):                        # spread evenly over the clip's pieces
-        want = total * (k + 0.5) / n
-        for s, e in ranges:
-            if want <= acc + (e - s):
-                times.append(s + want - acc)
-                break
-            acc += e - s
-        acc = 0.0
     cx, cy, cw, ch = int(cam['x']), int(cam['y']), int(cam['w']), int(cam['h'])
     scale = 640 / cw
     cap = open_video(video)
-    found, middle = [], None
-    for k, t in enumerate(times):
-        cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000)
-        ok, frame = cap.read()
-        if not ok:
-            continue
-        crop = frame[cy:cy + ch, cx:cx + cw]
-        if crop.size == 0:
-            continue
-        if middle is None or k <= len(times) // 2:
-            middle = crop.copy()
-        small = cv2.resize(crop, (640, int(ch * scale)))
-        _, faces = _detector(small.shape[1], small.shape[0]).detect(small)
-        found.append([tuple(float(v) / scale for v in r[:4]) for r in (faces if faces is not None else [])
-                      if r[-1] >= ZOOM_SURE and r[2] >= 18])
+    times, found, pics, cuts, t_out = [], [], [], [], 0.0
+    for start, end in pieces:
+        dur = max(0.0, end - start)
+        m = max(1, int(round(dur)))
+        for i in range(m):
+            rel = dur * (i + 0.5) / m
+            cap.set(cv2.CAP_PROP_POS_MSEC, (start + rel) * 1000)
+            ok, frame = cap.read()
+            crop = frame[cy:cy + ch, cx:cx + cw] if ok else None
+            if crop is None or crop.size == 0:
+                continue
+            small = cv2.resize(crop, (640, int(ch * scale)))
+            _, faces = _detector(small.shape[1], small.shape[0]).detect(small)
+            times.append(t_out + rel)
+            found.append([tuple(float(v) / scale for v in r[:4]) for r in (faces if faces is not None else [])
+                          if r[-1] >= ZOOM_SURE and r[2] >= 18])
+            pics.append(crop)
+        t_out += dur
+        cuts.append(t_out)
     cap.release()
-    box = zoom_box(found, cw, ch)
-    if not box:
+    faces, ref = clean_faces(found)
+    if faces is None:
         return None
-    x, y, w, h, zoom = box
-    if sheet is not None and middle is not None:
+    faces = with_memory(faces, times, ref)
+    out = framings([(t, need_box(f, ref, cw, ch)) for t, f in zip(times, faces)], cw, ch, t_out, cuts[:-1], gaps)
+    if not out:
+        return None
+    if sheet is not None:
+        tiles = []
+        for t0, t1, (x0, y0, x1, y1) in out:
+            pic = pics[min(range(len(times)), key=lambda i: abs(times[i] - (t0 + t1) / 2))].copy()
+            cv2.rectangle(pic, (int(x0), int(y0)), (int(x1) - 1, int(y1) - 1), (0, 220, 0), 2)
+            cv2.putText(pic, f'{t0:.1f}s  {cw / (x1 - x0):.2f}x', (6, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.6,
+                        (0, 0, 255), 2)
+            tiles.append(pic)
         sheet.parent.mkdir(parents=True, exist_ok=True)
-        cv2.rectangle(middle, (x, y), (x + w - 1, y + h - 1), (0, 220, 0), 2)
-        imwrite(sheet, middle)
-    return {**cam, 'x': cx + x, 'y': cy + y, 'w': w, 'h': h, 'zoom': zoom}
+        imwrite(sheet, np.hstack(tiles))
+    return [(t0, t1, _cam_box(cam, b)) for t0, t1, b in out]

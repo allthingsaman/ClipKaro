@@ -457,7 +457,7 @@ turns it off; a wrong cam position is fixed with `"facecam"` in settings.json (s
 the red box holds game picture too, write the webcam's real box in the project's `project.json` as
 `"facecam": {"x", "y", "w", "h"}` (pixels, `"shape": "rect"`) and cut again (the owner wants the webcam
 big: a small one inside blurred game is a fault). When the people sit to one side of the camera, each
-clip zooms into the webcam by itself (`webcam zoom 1.2x`; the box in `frames/cam-zoom/NN.jpg`; "no webcam
+clip zooms into the webcam by itself and follows them (`webcam zoom 1.3x-1.5x (2 framings ...)`; the framings in `frames/cam-zoom/NN.jpg`; "no webcam
 zoom" on a clip: `"cam_zoom": false` on it in clips.json, for every video `"cam_zoom": "off"`). In gameplay
 videos, pick moments from the players' commentary and reactions (the streamer and friends on voice chat
 alike), not the game characters' dialogue.
