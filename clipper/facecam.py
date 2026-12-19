@@ -320,6 +320,9 @@ TURNED = 0.5                 # ... with this much more room at each side (face h
 SWITCH = 0.08                # a new framing when the box it needs changes by this much of the webcam's width
 HOLD_S = 4.0                 # every framing holds at least this long: no twitching
 SNAP_CUT_S, SNAP_GAP_S = 1.5, 1.0    # a switch moves to a jump cut this close, else to a pause between words this close
+CHECK_ZOOM = 1.2             # the quick check once per video (CK-003): the clips zoom only when the webcam would
+                             # need at least this at most moments; a well-framed webcam stays whole, at no cost
+CHECK_SAMPLES = 15           # moments of the whole video it looks at (about 4 seconds in all)
 
 
 def clean_faces(faces_per_sample):
@@ -464,6 +467,44 @@ def _cam_box(cam, box):
             'zoom': round(cam['w'] / max(1, w), 2)}
 
 
+def _sure_faces(cap, t, cam):
+    """(sure faces in the webcam at second t, in webcam pixels; the webcam picture), or (None, None)."""
+    cx, cy, cw, ch = int(cam['x']), int(cam['y']), int(cam['w']), int(cam['h'])
+    cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000)
+    ok, frame = cap.read()
+    crop = frame[cy:cy + ch, cx:cx + cw] if ok else None
+    if crop is None or crop.size == 0:
+        return None, None
+    scale = 640 / cw
+    small = cv2.resize(crop, (640, int(ch * scale)))
+    _, faces = _detector(small.shape[1], small.shape[0]).detect(small)
+    return [tuple(float(v) / scale for v in r[:4]) for r in (faces if faces is not None else [])
+            if r[-1] >= ZOOM_SURE and r[2] >= 18], crop
+
+
+def video_check(video, cam, duration, skip=(), n=CHECK_SAMPLES):
+    """The quick check once per video (CK-003): the zoom the webcam would need at most moments (the middle value of
+    `n` moments spread over the video, break screens in `skip` left out), or None when faces are seen too rarely to
+    tell. ClipKaro zooms the clips only when it is CHECK_ZOOM or more."""
+    if cam.get('shape') == 'circle' or not duration:
+        return None
+    times = [duration * (0.05 + 0.9 * (k + 0.5) / n) for k in range(n)]
+    times = [t for t in times if not any(a <= t <= b for a, b, *_ in skip or ())]
+    cap = open_video(video)
+    found = [f for f in (_sure_faces(cap, t, cam)[0] for t in times) if f is not None]
+    cap.release()
+    return needed_zoom(found, int(cam['w']), int(cam['h']))
+
+
+def needed_zoom(faces_per_sample, cam_w, cam_h):
+    """The zoom the webcam needs at most of these moments (their middle value), or None without enough faces."""
+    faces, ref = clean_faces(faces_per_sample)
+    if faces is None:
+        return None
+    zooms = [cam_w / (b[2] - b[0]) for b in (need_box(f, ref, cam_w, cam_h) for f in faces) if b]
+    return round(float(np.median(zooms)), 2) if zooms else None
+
+
 def clip_framings(video, cam, pieces, gaps=(), sheet=None):
     """The webcam framings of one clip: [(t0, t1, cam box)] on the clip's clock, or None for the whole webcam.
     `pieces`: the clip's pieces in the order they play, [(start, end)] in video seconds; `gaps`: the middles of its
@@ -471,8 +512,7 @@ def clip_framings(video, cam, pieces, gaps=(), sheet=None):
     where to save every framing's webcam picture with its box, side by side, to check by eye."""
     if cam.get('shape') == 'circle' or not pieces:
         return None
-    cx, cy, cw, ch = int(cam['x']), int(cam['y']), int(cam['w']), int(cam['h'])
-    scale = 640 / cw
+    cw, ch = int(cam['w']), int(cam['h'])
     cap = open_video(video)
     times, found, pics, cuts, t_out = [], [], [], [], 0.0
     for start, end in pieces:
@@ -480,16 +520,11 @@ def clip_framings(video, cam, pieces, gaps=(), sheet=None):
         m = max(1, int(round(dur)))
         for i in range(m):
             rel = dur * (i + 0.5) / m
-            cap.set(cv2.CAP_PROP_POS_MSEC, (start + rel) * 1000)
-            ok, frame = cap.read()
-            crop = frame[cy:cy + ch, cx:cx + cw] if ok else None
-            if crop is None or crop.size == 0:
+            faces, crop = _sure_faces(cap, start + rel, cam)
+            if faces is None:
                 continue
-            small = cv2.resize(crop, (640, int(ch * scale)))
-            _, faces = _detector(small.shape[1], small.shape[0]).detect(small)
             times.append(t_out + rel)
-            found.append([tuple(float(v) / scale for v in r[:4]) for r in (faces if faces is not None else [])
-                          if r[-1] >= ZOOM_SURE and r[2] >= 18])
+            found.append(faces)
             pics.append(crop)
         t_out += dur
         cuts.append(t_out)

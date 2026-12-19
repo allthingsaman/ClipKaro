@@ -3818,6 +3818,61 @@ class CamZoom(unittest.TestCase):
                 self.assertIs(cut.cam_zoom_for(round_cam, clip, 'v.mp4', pdir, 1, words, {}), round_cam)
 
 
+class CamCheck(unittest.TestCase):
+    """CK-003 (v3.1.1): one quick look per video decides whether its clips get the webcam zoom."""
+
+    def test_the_zoom_a_webcam_needs(self):
+        from clipper import facecam
+        filling = [[(30, 60, 70, 95), (350, 62, 70, 95)] for _ in range(15)]
+        one_side = [[(200, 95, 50, 64), (330, 98, 48, 62)] for _ in range(15)]
+        self.assertLess(facecam.needed_zoom(filling, 454, 260), facecam.CHECK_ZOOM)
+        self.assertGreaterEqual(facecam.needed_zoom(one_side, 454, 260), facecam.CHECK_ZOOM)
+        self.assertIsNone(facecam.needed_zoom([[] for _ in range(15)], 454, 260))
+
+    def check(self, settings, need, project=None):
+        fc = {'cam': {'x': 1457, 'y': 445, 'w': 454, 'h': 260, 'shape': 'rect'}, 'g': {}, 'mask': None}
+        project = {} if project is None else project
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(cut, 'settings', return_value=settings), \
+                mock.patch.object(cut.fclib, 'video_check', return_value=need) as looked, \
+                contextlib.redirect_stdout(io.StringIO()):
+            out = cut.with_cam_check(fc, Path(d), project, 'v.mp4', {'duration': 3600})
+        return out, looked, project
+
+    def test_auto_zooms_only_a_webcam_with_empty_space(self):
+        out, looked, project = self.check({}, 1.46)
+        self.assertTrue(out['zoom_ok'])
+        self.assertEqual(project['cam_check'], {'box': [1457, 445, 454, 260], 'zoom': 1.46})
+        self.assertFalse(self.check({}, 1.06)[0]['zoom_ok'])
+        self.assertFalse(self.check({}, None)[0]['zoom_ok'])
+
+    def test_the_check_runs_once_per_video(self):
+        kept = {'cam_check': {'box': [1457, 445, 454, 260], 'zoom': 1.06}}
+        out, looked, _ = self.check({}, 1.46, kept)
+        looked.assert_not_called()
+        self.assertFalse(out['zoom_ok'])
+        moved = {'cam_check': {'box': [1400, 445, 454, 260], 'zoom': 1.06}}       # another webcam box: look again
+        self.assertTrue(self.check({}, 1.46, moved)[0]['zoom_ok'])
+
+    def test_always_and_off(self):
+        out, looked, _ = self.check({'cam_zoom': 'always'}, 1.0)
+        self.assertTrue(out['zoom_ok'])
+        looked.assert_not_called()
+        self.assertFalse(self.check({'cam_zoom': 'off'}, 1.46)[0]['zoom_ok'])
+
+    def test_a_well_framed_video_skips_the_clips_unless_one_asks(self):
+        fc = {'cam': {'x': 1457, 'y': 445, 'w': 454, 'h': 260, 'shape': 'rect'}, 'g': {}, 'mask': None,
+              'zoom_ok': False}
+        words = [{'w': 'ek', 's': 0.2, 'e': 4.0}]
+        a = dict(fc['cam'], w=380, h=218, zoom=1.19)
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(cut, 'settings', return_value={}), \
+                mock.patch.object(cut.fclib, 'clip_framings', return_value=[(0, 4.0, a)]) as found, \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertIs(cut.cam_zoom_for(fc, {'ranges': [[0.0, 4.2]]}, 'v.mp4', Path(d), 1, words, {}), fc)
+            found.assert_not_called()
+            z = cut.cam_zoom_for(fc, {'ranges': [[0.0, 4.2]], 'cam_zoom': True}, 'v.mp4', Path(d), 1, words, {})
+            self.assertEqual(z['zooms'], [1.19])
+
+
 class HighFps(unittest.TestCase):
     """v3.1.1: "high_fps" keeps 50/60 fps; off (the default) gives v1.1's 30 fps; live clipping stays at 30."""
 

@@ -118,7 +118,8 @@ DEFAULT_SETTINGS = {
     'encoder': 'auto',             # auto (the NVIDIA encoder if it works, else the processor) | nvenc | x264
     'render_workers': 'auto',      # clips edited at once: auto (2 with 4+ cores and 4+ GB free) | 1 | 2 ...
     'high_fps': False,             # true: 50/60 fps videos give 50/60 fps clips (smoother, about 2x the edit time)
-    'cam_zoom': 'auto',            # auto: the webcam zooms in when the people sit to one side (CK-001) | off
+    'cam_zoom': 'auto',            # auto: a quick check per video; only a webcam with empty space gets zoomed clips
+                                   # (CK-001..003) | always: every webcam clip | off
     'cookies_file': None,          # a cookies file with your YouTube login, used only when YouTube asks for a
                                    # sign-in check; without it, cookies.txt (or *cookies*.txt) in the ClipKaro
                                    # folder is found by itself

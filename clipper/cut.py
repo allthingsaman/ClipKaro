@@ -884,15 +884,51 @@ def build_clip(video, info, clip, words, out_mp4, horizontal=False, fc=None, pla
     return meta
 
 
+def cam_zoom_mode():
+    """settings.json "cam_zoom": "auto" (the quick check once per video decides), "always" (every clip) or "off"."""
+    want = settings().get('cam_zoom', 'auto')
+    if want is False or str(want).lower() in ('off', 'false', 'no', 'none'):
+        return 'off'
+    return 'always' if want is True or str(want).lower() in ('always', 'on', 'true', 'yes') else 'auto'
+
+
+def with_cam_check(fc, pdir, project, video, info):
+    """The facecam layout with 'zoom_ok': whether this video's clips get the webcam zoom (CK-003). "auto" looks at the
+    webcam at about 15 moments of the whole video once (about 4 seconds; kept in project.json with the webcam box):
+    only a webcam with empty space in it (people filling it would need 1.2x or more) gets zoomed clips; a well-framed
+    webcam stays whole at no cost per clip."""
+    mode = cam_zoom_mode()
+    if mode != 'auto' or fc['cam'].get('shape') == 'circle':
+        return dict(fc, zoom_ok=mode == 'always')
+    box = [int(fc['cam'][k]) for k in ('x', 'y', 'w', 'h')]
+    kept = project.get('cam_check') or {}
+    if kept.get('box') == box:
+        need = kept.get('zoom')
+    else:
+        from .kind import active_breaks
+        need = fclib.video_check(video, fc['cam'], info.get('duration'), active_breaks(project))
+        project['cam_check'] = {'box': box, 'zoom': need}
+        save_json(pdir / 'project.json', project)
+    ok = need is not None and need >= fclib.CHECK_ZOOM
+    if need is None:
+        print('-> webcam zoom: faces seen too rarely to tell; the whole webcam ("cam_zoom": "always" tries every clip)')
+    elif ok:
+        print(f'-> webcam zoom: empty space in the webcam (the people need {need:.2f}x at most moments): the clips '
+              f'zoom in on them')
+    else:
+        print(f'-> webcam zoom: the webcam is well framed ({need:.2f}x would be enough): the whole webcam, as before '
+              f'("cam_zoom": "always" zooms anyway)')
+    return dict(fc, zoom_ok=ok)
+
+
 def cam_zoom_for(fc, clip, video, pdir, cid, words, info):
     """The facecam layout for one clip, with its webcam zoomed in around the people (CK-001, CK-002, v3.1.1): the
     framing follows them, switching at once when they move (at a jump cut, else at a pause between words).
     settings.json "cam_zoom" ("auto", or "off" for the whole webcam as before) and the clip's own "cam_zoom" in
-    clips.json (false, or a box [x, y, w, h] in video pixels) decide. `clip`: the clip as it is cut (after the pause
-    cuts). Code only: no Claude."""
+    clips.json (false; true to zoom it whatever the video check said; or a box [x, y, w, h] in video pixels)
+    decide. `clip`: the clip as it is cut (after the pause cuts). Code only: no Claude."""
     own = clip.get('cam_zoom')
-    want = settings().get('cam_zoom', 'auto')
-    off = want is False or str(want).lower() in ('off', 'false', 'no', 'none')
+    off = cam_zoom_mode() == 'off' or (own is not True and not fc.get('zoom_ok', True))   # the video check (CK-003)
     sheet = pdir / 'frames' / 'cam-zoom' / f'{cid:02d}.jpg'
     if isinstance(own, (list, tuple)) and len(own) == 4:
         sheet.unlink(missing_ok=True)
@@ -1090,6 +1126,8 @@ def main():
     out_dir.mkdir(exist_ok=True)
     layout = a.layout or settings().get('layout', 'auto')
     fc = None if a.horizontal else facecam_layout(pdir, project, video, info, layout)
+    if fc:
+        fc = with_cam_check(fc, pdir, project, video, info)
 
     # jump cuts: each clip's long pauses and filler sounds are cut out (clips.json keeps its ranges)
     jc_on = settings().get('jump_cuts', True) if a.jump_cuts is None else a.jump_cuts
