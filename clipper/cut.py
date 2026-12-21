@@ -384,6 +384,8 @@ EDGE_SCORE = 0.30          # the scene score of a clear camera cut (the shot det
 EDGE_WORD_GAP = 0.03       # a moved edge stays at least this far from the word
 EDGE_HOLD = 0.50           # at most this much of a still frame at an edge
 EDGE_MIN_SHOT = 0.6        # a framing switch (split <-> speaker) never leaves a piece's first / last shot shorter
+EDGE_ZONE = 0.6            # a flash lives only in a piece's first / last frames: a cut further in is the clip's own
+                           # (v3.3.1: an event clip's 15 s quiet lead-in lost its start, and its event, to a cut in it)
 
 
 def scene_scores(video, t0, dur):
@@ -409,7 +411,7 @@ def edge_trims(clip, words, fps, scores):
         start, end, i0, i1 = snapped
         new_s, new_e, hold_in, hold_out = start, end, 0.0, 0.0
         last_e, first_s = words[i1]['e'], words[i0]['s']
-        t0 = min(last_e, end - EDGE_HOLD)
+        t0 = max(min(last_e, end - EDGE_HOLD), end - EDGE_ZONE)     # a kept tail (keep_whole) stays
         # from two frames earlier: the first frame of a scan always scores 0, so a cut on t0 needs one before it
         cuts = [t for t, sc in scores(t0 - 2 * frame, end - t0 + 3 * frame)
                 if sc >= EDGE_SCORE and max(t0 - 0.5 * frame, start + 1.0) < t < end - 0.5 * frame]
@@ -421,7 +423,7 @@ def edge_trims(clip, words, fps, scores):
                 # from half a frame before the cut: frame times are not exact, and the new shot's
                 # first frame must not be the one that is held
                 hold_out = end - cuts[0] + 0.5 * frame
-        t1 = max(first_s, start + EDGE_HOLD)
+        t1 = min(max(first_s, start + EDGE_HOLD), start + EDGE_ZONE)   # an event's quiet lead-in stays
         cuts = [t for t, sc in scores(start, t1 - start)
                 if sc >= EDGE_SCORE and start + 0.5 * frame < t < min(t1, new_e - 1.0)]
         if cuts:

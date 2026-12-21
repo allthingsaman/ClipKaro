@@ -686,6 +686,23 @@ class EdgeFlash(unittest.TestCase):
         self.assertEqual([(x['a'], x['b'], x['mode']) for x in out], [(0.0, 4.0, 'crop')])
         self.assertEqual(cut.merge_edge_slivers(shots[:2]), shots[:2])     # nothing short: unchanged
 
+    def test_a_cut_deep_in_a_kept_lead_in_or_tail_moves_nothing(self):
+        # v3.3.1, the buggy clip of 21 Dec: an event clip starts 15 s before anyone talks, and a camera cut
+        # 9 s into that quiet start moved the clip's start past it (19 s became 4 s, the event was lost)
+        def scores(cut_at):
+            return lambda t0, dur: [(t0 + i * 0.04, 0.9 if abs(t0 + i * 0.04 - cut_at) < 0.02 else 0.01)
+                                    for i in range(int(dur / 0.04) + 1)]
+        first = self.words[0]['s']
+        clip = {'ranges': [[first - 15.0, self.words[-1]['e']]], 'event_at': first - 13.5}
+        self.assertEqual(cut.snap_piece(clip, *clip['ranges'][0], self.words)[0], first - 15.0)
+        self.assertEqual(cut.edge_trims(clip, self.words, 25.0, scores(first - 6.0)), {})
+        moved = cut.edge_trims(clip, self.words, 25.0, scores(first - 14.8))     # a real flash: still fixed
+        self.assertAlmostEqual(list(moved.values())[0]['s'], first - 14.8, places=2)
+        # a kept tail (keep_whole: the blast after the last word) with a cut 3 s before its end
+        last_e = self.words[-1]['e']
+        clip = {'ranges': [[10.0, last_e + 5.0]], 'keep_whole': [[last_e, last_e + 5.0]]}
+        self.assertEqual(cut.edge_trims(clip, self.words, 25.0, scores(last_e + 2.0)), {})
+
     def test_no_cut_no_change(self):
         self.assertEqual(self.trims(-100), {})
         clip = cut.with_edge_trims(self.clip, None, self.words, 25.0) if False else self.clip

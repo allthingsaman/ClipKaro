@@ -1,5 +1,12 @@
 # What's new
 
+## v3.3.1 (not released yet)
+
+- **Game event clips keep their whole start.** A clip that starts on something happening in the game, before
+  anyone talks, could lose its start (and the event itself) when the game's camera changed in that quiet
+  stretch: a 19-second clip of a buggy flipping over came out 4 seconds long. Fixed; other clips are cut exactly
+  as before.
+
 ## v3.3 (21 December 2026)
 
 - **Clean the sound of your clips, when you ask.** Say **voice cleaning** and your voice in the clips is

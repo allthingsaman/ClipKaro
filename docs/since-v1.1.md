@@ -468,6 +468,13 @@ changed. Only new ones were added.
   the last word is still being said, the picture holds the last frame for a moment while the word ends;
   a split screen never switches for less than 0.6 s at an edge. No word is cut. *(v2.3, 2026-11-14)*
   - Way back: none needed (a flash was a fault); clips without such a cut are cut exactly as before.
+- ⬆ **A game event clip keeps its quiet start and its kept ending.** The flash fix above looked for a camera cut
+  in the whole quiet stretch before the first word, so an event clip that starts 15 s before anyone talks (the
+  crash comes first, the words later) was moved to start after a camera cut in that stretch: a 19 s clip of a
+  buggy flipping over came out 4 s long, without the flip. The same could happen to a kept ending (the blast
+  after the last word). Now only a cut in a piece's first or last 0.6 s counts as a flash, as was meant.
+  *(v3.3.1, 2026-12-21, found while clipping the owner's laptop-mic stream)*
+  - Way back: none needed (it was a fault); every other clip is cut exactly as before.
 - ⬆ **No sound spike at a clip's very first moment.** A loud sound in a clip's first milliseconds made
   the sound encoder overshoot, whatever the limiter did, so the quality check failed the clip (clip 149
   of a GTA stream: -0.7 dB at 12 ms, the limit is -1). Now the sound fades in over 30 ms at the very
