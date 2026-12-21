@@ -120,6 +120,12 @@ DEFAULT_SETTINGS = {
     'high_fps': False,             # true: 50/60 fps videos give 50/60 fps clips (smoother, about 2x the edit time)
     'cam_zoom': 'auto',            # auto: a quick check per video; only a webcam with empty space gets zoomed clips
                                    # (CK-001..003) | always: every webcam clip | off
+    'sound_cleanup': 'off',        # the clips' sound, cleaned (CK-004): off (as recorded) | voice_cleaning (Sidon:
+                                   # the voice rebuilt clean, also a far laptop mic; 493 MB, 2+ GB memory) |
+                                   # noise_removal (DPDFNet: noise and game sound down, the voice as it was; 15 MB);
+                                   # a model is downloaded the first time it is used. Usually asked in the chat
+    'sound_cleanup_keep_db': 12,   # with a cleaner: the clip's own sound stays under the cleaned voice, this many dB
+                                   # quieter; null: the cleaned voice alone
     'cookies_file': None,          # a cookies file with your YouTube login, used only when YouTube asks for a
                                    # sign-in check; without it, cookies.txt (or *cookies*.txt) in the ClipKaro
                                    # folder is found by itself
@@ -192,6 +198,39 @@ def local_settings_file():
     if env is None:
         return ROOT / 'settings.local.json'
     return None if env.strip().lower() in ('', 'off', 'none') else Path(env)
+
+
+def free_memory_gb():
+    """Memory free for new work, in GB, or None when it can't be read (voice cleaning's piece length, CK-004).
+    Linux: MemAvailable; Windows: the available physical memory (GlobalMemoryStatusEx); Mac: free, inactive,
+    speculative and purgeable pages (vm_stat); else psutil, when installed."""
+    try:
+        if sys.platform.startswith('linux'):
+            with open('/proc/meminfo') as f:
+                return next(int(line.split()[1]) for line in f if line.startswith('MemAvailable')) / 1e6
+        if sys.platform == 'win32':
+            import ctypes
+
+            class Status(ctypes.Structure):
+                _fields_ = [('dwLength', ctypes.c_ulong), ('dwMemoryLoad', ctypes.c_ulong)] + \
+                           [(n, ctypes.c_ulonglong) for n in ('total', 'avail', 'total_page', 'avail_page',
+                                                               'total_virtual', 'avail_virtual', 'avail_ext')]
+            st = Status()
+            st.dwLength = ctypes.sizeof(Status)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
+                return st.avail / 1e9
+        if sys.platform == 'darwin':
+            out = subprocess.run(['vm_stat'], capture_output=True, text=True, timeout=5).stdout
+            page = int(re.search(r'page size of (\d+) bytes', out).group(1))
+            pages = {m.group(1): int(m.group(2)) for m in re.finditer(r'Pages ([\w ]+?):\s+(\d+)', out)}
+            return sum(pages.get(k, 0) for k in ('free', 'inactive', 'speculative', 'purgeable')) * page / 1e9
+    except Exception:
+        pass
+    try:
+        import psutil
+        return psutil.virtual_memory().available / 1e9
+    except Exception:
+        return None
 
 
 def settings():

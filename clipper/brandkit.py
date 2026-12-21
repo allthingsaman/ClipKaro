@@ -152,12 +152,12 @@ def check_brand(name, logo_on=True, where=None):
 
 # ---------- what a video and its clips were last edited with (v2.16) ----------
 
-CHOICES = ('brand', 'credit', 'logo', 'outro')
+CHOICES = ('brand', 'credit', 'logo', 'outro', 'sound', 'sound_keep_db')   # sound: the cleaner (CK-004)
 
 
 def load_choices(pdir):
-    """output/<project>/kit.json: {"brand", "credit", "logo", "outro"} for the video (only what was said),
-    and "clips": {"3": {...}} for clips edited on their own with something else."""
+    """output/<project>/kit.json: {"brand", "credit", "logo", "outro", "sound", "sound_keep_db"} for the video
+    (only what was said), and "clips": {"3": {...}} for clips edited on their own with something else."""
     try:
         c = load_json(Path(pdir) / 'kit.json', {}) or {}
     except (ValueError, OSError):

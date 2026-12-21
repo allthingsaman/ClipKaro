@@ -7,6 +7,8 @@ in the video's brand colours, and 1-2 subtle whooshes. Loudness normalised for p
     options: --no-zoom  --no-captions  --sfx auto|light|none  --no-upper  --caption-y 1270  --size 96
              --no-credit  --no-logo  --no-outro   (your brand: clipper/brandkit.py, the brand/ folder)
              --brand NAME                         (one of your brands, a folder in brand/; "none": no brand)
+             --voice-cleaning | --noise-removal | --no-sound-cleanup   --keep-db 12|off
+                                                  (the clips' sound cleaned, only when asked: clipper/soundclean.py)
 
 Writes edited/NN-title.mp4 (+ .srt captions file for platforms that want one).
 """
@@ -29,6 +31,7 @@ from . import music as musiclib
 from . import layout as layoutlib
 from . import plan as planlib
 from . import romanize
+from . import soundclean
 from . import stars as starlib
 from .common import ASSETS, H, ROOT, W, die, ffmpeg, has_devanagari, imread, load_json, need, project_dir, save_json, settings
 from .sfx import path_of
@@ -42,12 +45,20 @@ JUMP_SIZE, JUMP_Y = 50, 250       # the optional "27 MIN LATER" label: size (CSS
 
 # ---------------- shared: audio mix ----------------
 
-def mix_audio(clip_mp4, cues, out_wav, duration, music=None, limit_db=LIMIT_DB):
+def mix_audio(clip_mp4, cues, out_wav, duration, music=None, limit_db=LIMIT_DB, voice=None,
+              keep_db=soundclean.KEEP_DB):
     """Voice + SFX cues (+ a music bed, ducked under the voice) -> loudness-normalised stereo wav
-    (-14 LUFS, peaks limited to `limit_db`)."""
+    (-14 LUFS, peaks limited to `limit_db`). `voice`: the cleaned voice (a wav, CK-004) in place of the clip's
+    sound, with the clip's own sound `keep_db` dB quieter under it (None: the cleaned voice alone)."""
     inputs = ['-i', str(clip_mp4)]
-    chains = ['[0:a]aresample=48000,aformat=channel_layouts=stereo,'
-              'highpass=f=70,acompressor=threshold=-20dB:ratio=2.5:attack=8:release=120:makeup=2'
+    first = '[0:a]aresample=48000,aformat=channel_layouts=stereo'
+    if voice:                                # the last input, after the cues and the music
+        vi = len(cues) + 1 + (1 if music else 0)
+        first = f'[{vi}:a]aresample=48000,aformat=channel_layouts=stereo'
+        if keep_db is not None:              # the game, laughs and crashes stay, quieter
+            first = (f'[0:a]aresample=48000,aformat=channel_layouts=stereo,volume=-{abs(keep_db):.1f}dB[orig];'
+                     f'{first}[clean];[clean][orig]amix=inputs=2:normalize=0:duration=first')
+    chains = [first + ',highpass=f=70,acompressor=threshold=-20dB:ratio=2.5:attack=8:release=120:makeup=2'
               + (',asplit=2[v][vkey]' if music else '[v]')]
     labels = ['[v]']
     if music:                                # the bed: from the track's start, looped if short
@@ -68,6 +79,8 @@ def mix_audio(clip_mp4, cues, out_wav, duration, music=None, limit_db=LIMIT_DB):
         labels.append(f'[s{k}]')
     if music:
         inputs += ['-stream_loop', '-1', '-i', str(music)]
+    if voice:
+        inputs += ['-i', str(voice)]
     chains.append(''.join(labels) + f'amix=inputs={len(labels)}:normalize=0:duration=first,'
                   f'loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,'
                   # one-pass loudnorm can overshoot its peak target on sharp sounds (game hits, a slammed
@@ -89,16 +102,16 @@ def true_peak(path):
     return float(m[-1]) if m and m[-1] != '-inf' else None
 
 
-def encode_audio(clip_mp4, cues, out_m4a, duration, music=None, tail=None):
+def encode_audio(clip_mp4, cues, out_m4a, duration, music=None, tail=None, voice=None, keep_db=None):
     """The mix as AAC, its true peak under MAX_PEAK_DB. The AAC encoder can add 2-3 dB of peak to harsh,
     clipped sound (a phone mic: a PS5 clip went from -2 dB in the mix to +0.3 dB after encoding), so the
     encoded peak is measured and, when it's too high, the limiter goes that much lower and the mix is
     encoded again (at most 3 tries). The loudness stays at -14 LUFS. `tail`: the outro's sound (a wav),
-    joined after the clip's and limited with it."""
+    joined after the clip's and limited with it. `voice`, `keep_db`: the cleaned voice (mix_audio)."""
     wav, limit = out_m4a.with_suffix('.wav'), LIMIT_DB
     full = out_m4a.with_suffix('.full.wav')
     for _ in range(3):
-        mix_audio(clip_mp4, cues, wav, duration, music, limit)
+        mix_audio(clip_mp4, cues, wav, duration, music, limit, voice, keep_db)
         src = wav
         if tail:
             ffmpeg('-i', wav, '-i', tail, '-filter_complex',
@@ -549,8 +562,10 @@ def render_remotion(clip_mp4, plan, audio, out_mp4, workdir):
 def add_kits(jobs, a, cfg, project, pdir, work):
     """Each job gets its 'kit' (credit, logo, outro): from this run's options, else what the clip or the video
     was last edited with (kit.json, v2.16), else the settings. BrandError for a brand that can't be used.
-    What this run said is saved, so editing a clip again (the review Studio) keeps the brand and a "no logo"."""
-    said = {k: v for k, v in (('brand', a.brand), ('credit', a.credit), ('logo', a.logo), ('outro', a.outro))
+    What this run said is saved, so editing a clip again (the review Studio) keeps the brand and a "no logo".
+    The sound cleaner (CK-004) is kept the same way: job['sound'] and job['keep_db'] (soundclean.prepare)."""
+    said = {k: v for k, v in (('brand', a.brand), ('credit', a.credit), ('logo', a.logo), ('outro', a.outro),
+                              ('sound', getattr(a, 'sound', None)), ('sound_keep_db', getattr(a, 'keep_db', None)))
             if v is not None}
     if 'brand' in said and brandkit.brand_key(said['brand']) in brandkit.NO_BRAND:
         said['brand'] = None
@@ -572,6 +587,10 @@ def add_kits(jobs, a, cfg, project, pdir, work):
             kits[key] = {'kit': kit, 'notes': notes, 'ids': []}
         kits[key]['ids'].append(job['id'])
         job['kit'] = kits[key]['kit']
+        job['sound'] = soundclean.choice(cfg.get('sound_cleanup', 'off') if c['sound'] is None else c['sound'])
+        job['keep_db'] = soundclean.keep_db(cfg.get('sound_cleanup_keep_db', soundclean.KEEP_DB)
+                                            if c['sound_keep_db'] is None else c['sound_keep_db'])
+        job['sound_saved'] = 'sound' not in said and c['sound'] is not None
     for k in kits.values():
         for m in k['notes']:
             print('   ' + m)
@@ -582,6 +601,26 @@ def add_kits(jobs, a, cfg, project, pdir, work):
         print('   (as this video was last edited: ' + ', '.join(f'no {k}' for k in sorted(kept)) + '; '
               + ' / '.join(f'--{k}' for k in sorted(kept)) + ' brings it back)')
     brandkit.remember(pdir, said, [j['id'] for j in jobs] if a.clips else None)
+
+def clean_sound(jobs, work):
+    """The sound cleaner's line and work (CK-004): every clip that asks for one gets job['voice']."""
+    asked = [j for j in jobs if j.get('sound', soundclean.OFF) != soundclean.OFF]
+    if not asked:
+        return
+    for how in (soundclean.VOICE, soundclean.NOISE):
+        group = [j for j in asked if j['sound'] == how]
+        if not group:
+            continue
+        keep = {j['keep_db'] for j in group}
+        under = ('the cleaned voice alone' if keep == {None} else
+                 f"the clip's own sound {next(iter(keep)):g} dB under it" if len(keep) == 1 else
+                 "the clip's own sound under it")
+        ids = '' if len(group) == len(jobs) else f" (clips {', '.join(str(j['id']) for j in group)})"
+        saved = ('; saved with this video, --no-sound-cleanup turns it off' if all(j.get('sound_saved') for j in group)
+                 else '')
+        print(f'-> sound: {soundclean.NAMES[how]}, {under}{ids}{saved}', flush=True)
+    soundclean.prepare(jobs, work)
+
 
 def edit_one(job):
     """Edit one clip (run in a worker process when two clips render at once). -> (out file, messages)."""
@@ -650,7 +689,8 @@ def edit_one(job):
         track = musiclib.pick(picked['music'], meta['name'])
         if not track:
             say(f"   ! music \"{picked['music']}\": no tracks in music/{picked['music']}/ (`python run.py music`)")
-    encode_audio(clip_mp4, plan['sfx'], audio, plan['duration'], track, tail=(plan['outro'] or {}).get('audio'))
+    encode_audio(clip_mp4, plan['sfx'], audio, plan['duration'], track, tail=(plan['outro'] or {}).get('audio'),
+                 voice=job.get('voice'), keep_db=job.get('keep_db'))
     (render_remotion if a.engine == 'remotion' else render_python)(clip_mp4, plan, audio, out, work)
     if plan['captions']:
         write_srt(plan, out.with_suffix('.srt'))
@@ -735,7 +775,28 @@ def main():
                     help='where the logo goes (default: settings.json "logo_corner", bottom-right)')
     ap.add_argument('--credit-corner', default=None, choices=brandkit.CORNERS,
                     help='where the credit goes (default: settings.json "credit_corner", bottom-left)')
+    sound = ap.add_mutually_exclusive_group()
+    sound.add_argument('--voice-cleaning', dest='sound', action='store_const', const=soundclean.VOICE,
+                       help='"voice cleaning": Sidon rebuilds the voice clean and clear, also a far or "robotic" '
+                            'one (a laptop mic); about 1 min a clip, 2+ GB of memory; downloads 493 MB the first time')
+    sound.add_argument('--noise-removal', dest='sound', action='store_const', const=soundclean.NOISE,
+                       help='"noise removal": DPDFNet takes the noise and the game sound down, the voice stays as '
+                            'recorded; about 20 s a clip; downloads 15 MB the first time')
+    sound.add_argument('--no-sound-cleanup', dest='sound', action='store_const', const=soundclean.OFF,
+                       help='the clips\' own sound, as recorded (the default: settings.json "sound_cleanup", off)')
+    ap.set_defaults(sound=None)
+    ap.add_argument('--keep-db', default=None, metavar='DB|off',
+                    help='with a cleaner: the clip\'s own sound stays under the cleaned voice, this many dB '
+                         'quieter (default: settings.json "sound_cleanup_keep_db", 12); off: the cleaned voice alone')
     a = ap.parse_args()
+    if a.keep_db is not None:
+        if a.keep_db.strip().lower() == 'off':
+            a.keep_db = 'off'
+        else:
+            try:
+                a.keep_db = abs(float(a.keep_db))
+            except ValueError:
+                die(f'--keep-db {a.keep_db}: a number of dB (12) or off')
 
     pdir = project_dir(a.project)
     clips_dir = pdir / 'clips'
@@ -774,6 +835,7 @@ def main():
         add_kits(jobs, a, cfg, project, pdir, work)     # before anything is rendered: a brand that can't be used stops here
     except brandkit.BrandError as e:
         die(f'{e}. Nothing was rendered.')
+    clean_sound(jobs, work)               # one clip at a time, before the renders (Sidon needs the memory)
     n = min(a.workers, len(jobs)) if a.workers else workers(cfg, len(jobs), a.engine)
     enc = 'the NVIDIA encoder' if video_encoder(cfg)[1] == 'h264_nvenc' else 'the processor (libx264)'
     print(f"-> {len(jobs)} clip(s), {n} at a time, encoded on {enc}")

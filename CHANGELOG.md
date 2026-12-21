@@ -1,5 +1,20 @@
 # What's new
 
+## v3.3 (not released yet)
+
+- **Clean the sound of your clips, when you ask.** Say **voice cleaning** and your voice in the clips is
+  rebuilt clean and clear: background noise and game sound go, and a far or "robotic" voice (your mic was off
+  and the laptop's own mic picked you up) sounds close again. Say **noise removal** for a lighter clean-up that
+  takes the noise and game sound down but leaves your voice exactly as recorded. The game stays in the clip,
+  quieter, so crashes and laughs are still heard. Neither is on unless you ask, in any mode; each model is
+  downloaded only the first time you ask for it (493 MB for voice cleaning, 15 MB for noise removal) and then
+  kept. Voice cleaning adds about a minute per clip and adjusts itself to the free memory, so it never fills
+  it; noise removal adds about 20 seconds. Works for live clipping too ("live clip my stream with voice
+  cleaning").
+- **Writing a video down again now redoes its voice marks.** When a video was written down again (for example in
+  Hinglish, after the first try guessed English), the "other voice" and "voice raised" notes of the first try
+  stayed, on the wrong lines. They are now made again for the new words.
+
 ## v3.2 (19 December 2026)
 
 - **The webcam zooms in on you and follows you.** In gameplay clips the whole webcam goes below the game. When the people fill only part of the camera picture, ClipKaro now zooms in around them, so the faces come closer and the empty room goes. When you move during a clip, the framing switches at once to follow you (at a jump cut where it can), and each framing holds a few seconds. A quick look once per video (about 4 seconds) decides whether it is needed, so a webcam that is already well framed stays as it is and costs nothing more. It is done by code, with no Claude usage, in every mode. `"cam_zoom": "off"` in settings.json switches it off, `"always"` zooms every webcam clip.

@@ -64,6 +64,11 @@ changed. Only new ones were added.
 
 ## Writing down what is said
 
+- ⬆ **Writing a video down again also redoes its voices and raised-voice hints.** Before, `fetch --retranscribe`
+  (for example, in Hinglish after a first run guessed English) kept the voices and hints of the old transcript,
+  so "(other voice)" and "voice raised" marks could sit on the wrong lines. Now they are made again for the new
+  lines. *(v3.3, 2026-12-21, found while clipping the owner's laptop-mic stream)*
+  - Way back: not needed (only stale marks are gone).
 - ⬆ **Only part of a video.** "Only the first hour" or "from 20:00 to 1:10:00" writes down and clips only
   that part (`fetch --from / --to`), with every time on the full video's clock. Asked for after a stream
   kept recording an hour after the owner stopped playing. Without it, the whole video, as before.
@@ -284,6 +289,17 @@ changed. Only new ones were added.
 
 ## Cutting and editing
 
+- ⬆ ⚠ **Voice cleaning and noise removal, when you ask for them** (CK-004). v1.1 always used the clip's sound as
+  recorded. Now "voice cleaning" (Sidon) rebuilds the voice clean and close, for a bad mic such as the laptop's
+  own, and "noise removal" (DPDFNet, EditKaro's model) takes the noise and the game sound down with the voice
+  unchanged; the clip's own sound stays 12 dB under the cleaned voice. Off unless asked, in every mode, and
+  nothing is downloaded until a cleaner is first asked for (493 MB and 15 MB, then kept). Costs more only when
+  used: about 1 minute (voice cleaning) or 20 seconds (noise removal) more per clip, no Claude usage.
+  *(v3.3, 2026-12-21, the owner's requests: "If user want this feature, they can explicitly say that"; "I am
+  thinking of keeping both model"; "instead of being fixed on 12 seconds ... I want you to be variable depending
+  on how much memory has been free"; "it will only download when user asks for this feature")*
+  - Way back: nothing to do (it is off by default); `edit --no-sound-cleanup` (or "no sound cleanup") gives a
+    cleaned video its own sound back, and `--keep-db off` / `6` changes how much of the game stays.
 - ↔ **The webcam zooms in on the people and follows them** (CK-001, CK-002). v1.1 always showed the whole webcam below the game, empty room included. Now, when the people fill only part of the camera picture, the webcam picture is zoomed in around them (as far as it takes: faces stay whole, a cut shoulder is fine), in the webcam's own shape, so it keeps its place and size. When they move during a clip, the framing switches at once to a new crop, at a jump cut when there is one, else at a pause between words; each framing holds at least 4 seconds, and someone who turns his head away or ducks is kept in. A quick look once per video (about 4 seconds) decides whether the clips need it: a well-framed webcam stays whole, at no cost per clip, and a round one too (CK-003). Code only: about 5 seconds a zoomed clip, no Claude usage, in every mode. `cut` prints `webcam zoom 1.3x-1.5x (2 framings ...)` and saves every framing in `frames/cam-zoom/NN.jpg`.
   *(v3.2, 2026-12-19, the owner's requests: "we can simply zoom this frame so the two person in the webcam come closer"; then "It should be more cropped, more zoom", with instant switches)*
   - Way back: `"cam_zoom": "off"` in settings.json (the whole webcam, as before); for one clip, `"cam_zoom": false` in clips.json. `"cam_zoom": "always"` skips the check per video and looks at every webcam clip; `"cam_zoom": true` on one clip does that for that clip.

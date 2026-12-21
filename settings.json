@@ -40,5 +40,7 @@
   "render_workers": "auto",
   "high_fps": false,
   "cam_zoom": "auto",
+  "sound_cleanup": "off",
+  "sound_cleanup_keep_db": 12,
   "cookies_file": null
 }

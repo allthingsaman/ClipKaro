@@ -1,8 +1,9 @@
-# Testing guide for v3.0, v3.1 and v3.2
+# Testing guide for v3.0, v3.1, v3.2 and v3.3
 
 Everything built after **v2.7.1** (the stable version before 3.0) is tested here, by you. It was released as
 **v3.0** on 10 December 2026, and **v3.1** (PostKaro offered at install, sound effects at setup: section 3) on
-11 December 2026, and **v3.2** (the webcam zooms in on you, 60 fps clips: section 3) on 19 December 2026; your notes become
+11 December 2026, and **v3.2** (the webcam zooms in on you, 60 fps clips: section 3) on 19 December 2026; **v3.3**
+(voice cleaning and noise removal: section 3) is not released yet; your notes become
 the fixes of **v3.2.1**. That is ClipKaro **v2.8 to v3.1** and PostKaro **0.9.0 to 0.10.1** (plus the Studio's hook
 switch, PostKaro 0.18.1, and its header fix, 0.18.2).
 
@@ -20,11 +21,12 @@ How it goes (decided 2026-11-23):
   real clipping chat) or only automatic tests cover it.
 - ❓ **Needs your answer.**
 
-Of the 98 checks: **31 ticked** (✅), **23 quick looks** (👀), **43 to test** (🧪) and **1 answer** (❓).
+Of the 101 checks: **32 ticked** (✅), **24 quick looks** (👀), **44 to test** (🧪) and **1 answer** (❓).
 (Hook first, v2.18, was added on 2026-12-10: section 4. v3.1, PostKaro at install and sound effects at setup, on
-2026-12-11: section 3. v3.2, the webcam zoom and 60 fps clips, on 2026-12-19: section 3 too.)
+2026-12-11: section 3. v3.2, the webcam zoom and 60 fps clips, on 2026-12-19: section 3 too. v3.3, voice cleaning
+and noise removal, on 2026-12-21: section 3 too.)
 
-The automatic tests (`python run.py test --full`: 243 tests, including a tiny made-up video from start to end) all
+The automatic tests (`python run.py test --full`: 260 tests, including a tiny made-up video from start to end) all
 pass. They prove the code works, not that the clips look right.
 
 ---
@@ -102,7 +104,7 @@ in v2.7.1.
 
 ---
 
-## 3. New in v3.1 and v3.2
+## 3. New in v3.1, v3.2 and v3.3
 
 ### Sound effects at setup
 **What it is.** Setup (`python install.py`, which Claude runs when someone says "install this repo") downloads the
@@ -161,6 +163,20 @@ prints one line about it: `-> webcam zoom: empty space in the webcam ...` or `..
 stays at 30 fps.
 - [ ] 🧪 Post one clip of the GTA 6 stream and check on your phone that the game moves smoothly (YouTube shows
   "1080p60" in the quality menu).
+
+### v3.3: voice cleaning and noise removal (you ask for it)
+**What it is.** Say **voice cleaning** and the clips' voice is rebuilt clean and close (the Sidon model): for a bad
+mic, such as the laptop's own. Say **noise removal** for a lighter clean-up (DPDFNet, EditKaro's model): noise and
+game sound go down, the voice stays as recorded. The game stays in the clip, 12 dB quieter. Each model is
+downloaded the first time you ask for it, and kept. The video remembers it, so the Studio's re-edits keep it.
+- [x] ✅ *Claude's test: the four stretches of your laptop-mic stream you heard on 20-21 December.* ClipKaro's
+  noise removal gives exactly EditKaro's sound, and its voice cleaning gives the same speech, at the same time,
+  as the Sidon files you liked (loudness 0.975 alike; the waveform differs a little because the pieces are
+  20 s now). 75 s took 36 s (noise removal, 0.4 GB) and 65-73 s (voice cleaning, 2.6 GB).
+- [ ] 👀 Watch three clips of that stream (made with voice cleaning). Is your voice clear, does the game still come
+  through, and does any word sound wrong? Say "noise removal on clip N" for one you like less.
+- [ ] 🧪 On a video with a good mic but a loud game or fan, say "noise removal". The noise goes, your voice sounds
+  as it did.
 
 ---
 

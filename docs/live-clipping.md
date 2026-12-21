@@ -125,6 +125,10 @@ card from OBS and slow the clips down. "Clip this" on the recording after the st
   `brand`), name the one for live clips in your settings: `"live_brand": "mychannel"`. Its logo, outro
   and credit text go on every live clip. `live start` checks it first: a brand that isn't there, or has
   no logo, stops it right away with the reason.
+- **Mic trouble?** Say "live clip my stream **with voice cleaning**" (or "with noise removal"), and every live
+  clip gets its sound cleaned (`live start ... --voice-cleaning`). Voice cleaning adds about a minute per clip
+  while you stream, on the processor's 2 spare threads; the first time, it downloads its model (493 MB), so
+  ask for it once before you go live (on any video) to have it ready. More: [usage.md](usage.md#clean-the-sound-voice-cleaning-or-noise-removal).
 
 ### 2. OBS: record while you stream, in 10-minute pieces
 Open OBS → **Settings**. Set these once:

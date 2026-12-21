@@ -97,6 +97,8 @@ Put the name in your message, as many as you like:
 | **box captions**, **karaoke captions**, **minimal captions**, **bold captions**, **comic captions** | another caption look (below); normally the classic look |
 | **b-roll** | when the words name a film, a place, a famous person or a product, a picture of it or a short piece of the film's trailer covers the speaker for 2-3 seconds (the captions carry on), with its credit at the top. Trailer pieces are at most 5 s; a trailer can get a YouTube copyright claim. Nothing right found: no b-roll there, never a wrong picture |
 | **deep clips** | moments far apart joined into one story (see "Deep clips" below) |
+| **voice cleaning** | your voice in the clips rebuilt clean and clear: background noise and game sound go, and a far or "robotic" voice (the laptop's own mic, a cheap headset) sounds close again. See "Clean the sound" below |
+| **noise removal** | lighter: noise and game sound go down, your voice stays exactly as it was recorded. See "Clean the sound" below |
 | **quick** | uses much less of your Claude plan: Claude picks the clips alone |
 
 They also work later, on clips you already have: "add a hook title to clip 3", "make clip 2 with box
@@ -247,6 +249,36 @@ in `sounds/SOURCES.txt`). Delete any you don't like and add your own:
   "no sound effects" for none, or "a boom when he says the number" for a specific one.
 - Use only sounds you may use in videos: Pixabay, Mixkit and the YouTube Audio Library give
   permission; a sound from someone else's video usually doesn't.
+
+### Clean the sound: voice cleaning or noise removal
+For a video whose sound is hard to hear: your mic was off and the laptop's own mic picked you up, the game
+was too loud, a fan or traffic in the room. Neither is on unless you ask, in any mode:
+
+> clip this stream, **voice cleaning**: https://www.twitch.tv/videos/...
+
+| Say | What it does | Time and size |
+|---|---|---|
+| **voice cleaning** | the voice is rebuilt as clean, close speech (the Sidon model): noise and game sound go, and a far, thin or "robotic" voice sounds like a good mic. Best for a bad mic | about 1 minute more per clip; needs about 3 GB of free memory; downloads 493 MB the first time |
+| **noise removal** | noise and game sound go down (the DPDFNet model); the voice is not changed. Best when the voice itself was fine | about 20 seconds more per clip; light; downloads 15 MB the first time |
+
+- **The game stays in.** The clip's own sound stays under the cleaned voice, 12 dB quieter, so crashes,
+  laughs and the game are still heard. "voice cleaning, only my voice" takes it out (`--keep-db off`), and
+  "keep the game louder" brings it closer (`--keep-db 6`).
+- **Downloaded only when asked.** A fresh ClipKaro has neither model. The first time you ask for one, it
+  is downloaded once and kept for good in `~/.cache/clipkaro/models/` (where to find it and how to remove
+  it: [installation.md](installation.md#where-things-are-kept)).
+- **It remembers.** Ask once, and the video keeps it: editing a clip again (or in the review Studio)
+  cleans it the same way. "no sound cleanup" switches it off again.
+- **Only the clips' sound is cleaned.** The words are still written down from the original sound (cleaned
+  sound makes speech recognition worse), and the captions stay as they are, so a word that sounds a bit
+  different after cleaning is still shown right.
+- **Low on memory?** Voice cleaning works in short pieces of 6 to 20 seconds, as long as the free memory
+  allows, and always leaves 1 GB free. With less than about 3 GB free, that clip gets noise removal
+  instead, and the line for that clip says so.
+- **Live streams too:** "live clip my stream with voice cleaning" (see [live-clipping.md](live-clipping.md)).
+- The models run on the processor, on Windows, Mac and Linux alike. Voice cleaning's model (Sidon, MIT
+  licence) rebuilds the voice, so in rare cases a short word can sound slightly different; noise removal's
+  (DPDFNet, Apache 2.0 licence) never changes words.
 
 ### Background music (on hold)
 Background music from your own tracks is built, but **on hold**: it doesn't suit podcasts, so clips
@@ -480,6 +512,8 @@ Claude to change them.
   "render_workers": "auto",
   "high_fps": false,
   "cam_zoom": "auto",
+  "sound_cleanup": "off",
+  "sound_cleanup_keep_db": 12,
   "cookies_file": null
 }
 ```
@@ -548,6 +582,8 @@ over `settings.json`, and it is never committed to GitHub, so a channel name sta
 | `jump_label` | `false` | `true`: a small "27 MIN LATER" label where a deep clip jumps in time (the white flash and a soft whoosh are always there) |
 | `facecam` | `null` | only if the webcam is found in the wrong place (it is found by itself, also with two or three people in it): the webcam's fixed position, as parts of the picture: `{"x": 0.80, "y": 0.35, "w": 0.19, "h": 0.34, "shape": "circle"}` (`x` left, `y` top, `w` width, `h` height; `shape` is `circle` or `rect`) |
 | `cam_zoom` | `"auto"` | gameplay with a webcam. `"auto"`: once per video, a quick look at about 15 moments (about 4 seconds, no Claude) decides; a webcam the people already fill keeps the whole webcam, as before, with no work per clip (`-> webcam zoom: the webcam is well framed`). `"always"`: every webcam clip is checked. When it zooms: when the people fill only part of the camera picture, the webcam picture is zoomed in around them (as far as it takes; faces stay whole, a cut shoulder is fine), and the framing follows them: when they move, it switches at once to a new crop, at a jump cut when there is one, else at a pause between words, and each framing holds at least 4 seconds. The webcam keeps its place and size; a well-framed webcam stays whole. Code only, about 5 seconds a clip, no Claude. `cut` prints `webcam zoom 1.3x-1.5x (2 framings ...)` and saves every framing in `frames/cam-zoom/NN.jpg`. One clip: `"cam_zoom": false` in clips.json turns it off, `"cam_zoom": true` checks it whatever the video check said, `"cam_zoom": [x, y, w, h]` (video pixels) sets your own box. `"off"`: the whole webcam always, as before |
+| `sound_cleanup` | `"off"` | the clips' sound, cleaned (see "Clean the sound" above). `"off"`: as recorded. `"voice_cleaning"`: every clip's voice rebuilt clean (Sidon; about 1 minute a clip). `"noise_removal"`: noise and game sound down, the voice as it was (DPDFNet; about 20 seconds a clip). Usually you just say it in the chat, for one video |
+| `sound_cleanup_keep_db` | `12` | with a cleaner: the clip's own sound (the game, laughs) stays under the cleaned voice, this many dB quieter; `6` keeps it louder, `null` leaves only the cleaned voice |
 | `facecam_margins` | `{"left": 50, "right": 50, "top": 50, "bottom": 30}` | gameplay with a webcam: the free space (in pixels of the 1080x1920 clip) kept around the webcam below the game. The webcam grows until one side reaches it: a 16:9 webcam fills the width, a round one the height. The top space keeps the captions off the webcam. `{"left": 60, "right": 60, "top": 90, "bottom": 30}` is the smaller webcam of before |
 
 ## 6. Doing the steps by hand (optional)
@@ -573,7 +609,7 @@ python run.py edit <project>                    # 5. the edit → output/<projec
 | `run.py romanize <project>` | `--clips 1,3` |
 | `run.py cut <project>` | `--check`, `--clips 1,3`, `--horizontal`, `--layout auto\|facecam\|crop` |
 | `run.py brand <project>` | `--accent "#RRGGBB"`, `--text "#RRGGBB"`, `--outline "#RRGGBB"`, `--note "why"`, `--reset` |
-| `run.py edit <project>` | `--clips 2`, `--jump-label` / `--no-jump-label`, `--engine python\|remotion`, `--sfx auto\|light\|none`, `--no-zoom`, `--no-captions`, `--no-upper`, `--caption-y 1270` (bigger number = lower), `--size 96`, `--out <folder>`, `--no-credit`, `--no-logo`, `--no-outro` (`--credit`, `--logo`, `--outro` bring them back), `--brand <name>` (`none`: no brand), `--logo-corner`, `--credit-corner` |
+| `run.py edit <project>` | `--clips 2`, `--jump-label` / `--no-jump-label`, `--engine python\|remotion`, `--sfx auto\|light\|none`, `--no-zoom`, `--no-captions`, `--no-upper`, `--caption-y 1270` (bigger number = lower), `--size 96`, `--out <folder>`, `--no-credit`, `--no-logo`, `--no-outro` (`--credit`, `--logo`, `--outro` bring them back), `--brand <name>` (`none`: no brand), `--logo-corner`, `--credit-corner`, `--voice-cleaning` / `--noise-removal` / `--no-sound-cleanup` (the video remembers it), `--keep-db 12\|off` |
 | `run.py brands [name]` | no name: every brand and what it has; a name: check that brand (exit code 1 when it can't be used); `--no-logo`: a brand without a logo passes |
 | `run.py more <project>` | `--add 3` (the next 3 ideas become clips), `--upto 12` (enough for 12 clips), `--pick 2,5` (those from the list) |
 | `run.py qa <project>` | checks every finished clip and writes `qa.txt`: FAIL (fix first) for Hindi letters in Roman captions, captions outside the safe zone, a cut inside a word, loudness far off -14 LUFS, black frames, a stale edit; CHECK for captions over a face, a frozen picture, a flash at the end, a short clip, many words without captions. `--clips 2,5` |
@@ -595,7 +631,7 @@ python run.py edit <project>                    # 5. the edit → output/<projec
 | `run.py asr-bench make` / `run [model]` / `report` | a small speech-to-text test on your own videos (Hindi, Hinglish, English): `make` cuts four ~3-minute snippets and draft texts into `output/_asrbench/`; correct the texts by ear once; `run` scores a model (the share of words wrong, compared by sound so Devanagari and Roman Hinglish count the same); `report` lists every model tried, best first, per test set. `public` also downloads two public test sets with checked texts (Hinglish conversation, everyday Hindi). A model can be one folder of a repo: `owner/repo:int8`. Switch models only when one clearly wins |
 | `run.py relisten <project>` | listens again to unclear speech (game voices, film clips) in videos transcribed before Nov 2026: clear English replaces nonsense, the rest gets no captions; then re-cut the clips it names. `--stretched`: hears again the words Whisper skipped (one "word" stretched over several), for videos transcribed before v2.3. `--current`: starts from the words as they are now (caption fixes stay, hidden words stay hidden) |
 | `run.py frames <project>` | `--clips 1,3`, `--every 1.5`: picture sheets showing what the crop keeps, before or after cutting |
-| `run.py live start\|next\|done\|status\|stop <name>` | live clipping while you stream ([live-clipping.md](live-clipping.md)): `start <name> --folder "<OBS folder>" --twitch <channel>` (keeps running), `keys --client-id ID --client-secret SECRET` (Twitch viewer clips) |
+| `run.py live start\|next\|done\|status\|stop <name>` | live clipping while you stream ([live-clipping.md](live-clipping.md)): `start <name> --folder "<OBS folder>" --twitch <channel>` (keeps running; `--voice-cleaning` or `--noise-removal` cleans every clip's sound), `keys --client-id ID --client-secret SECRET` (Twitch viewer clips) |
 | `run.py post <project>` | `--open` (open the PostKaro link in the browser), `--now` (live clipping: post every clip everywhere at once through PostKaro; `--dry` or `"live_post": "dry"` only shows it). Writes `post.json`; prints the PostKaro link when PostKaro is installed |
 | `run.py gpu [model]` | tests the NVIDIA graphics card (default model `tiny`; try `large-v3-turbo`) |
 

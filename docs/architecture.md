@@ -145,6 +145,8 @@ clipper/                     the toolbox (Python)
     brand.py      caption accent colour (override or picked from the video)
     plan.py       the edit plan: camera zooms, caption groups, sound cues
     edit.py       renders the plan (python or Remotion engine) and mixes the audio
+    soundclean.py "voice cleaning" (Sidon) and "noise removal" (DPDFNet): the clips' sound cleaned before the
+                  mix, only when asked (CK-004); models downloaded on first use
     brandkit.py   your logo and outro (the brand/ folder, a folder per brand inside it) and the "© Channel"
                   credit to the source; `run.py brands`
     private.py    gameplay and streams: an email address or phone number said out loud (pieces said one right
@@ -210,6 +212,8 @@ output/                      your projects (never committed)
 | [pyannote segmentation 3.0](https://huggingface.co/pyannote/segmentation-3.0) (MIT) | finds where each voice speaks (ONNX copy from sherpa-onnx) | downloaded to `~/.cache/clipkaro/models` |
 | [3D-Speaker ERes2Net](https://github.com/modelscope/3D-Speaker) (Apache 2.0, VoxCeleb) | the "voice print" model that tells two voices apart | downloaded to `~/.cache/clipkaro/models` |
 | [YAMNet](https://github.com/tensorflow/models/tree/master/research/audioset/yamnet) (Apache 2.0), on onnxruntime | hears laughter (classes Laughter, Giggle, Snicker, Belly laugh, Chuckle) | `speakers.laughter` |
+| [Sidon v0.1](https://github.com/sarulab-speech/Sidon) (MIT), the fp16 ONNX copy, on onnxruntime | "voice cleaning": rebuilds the voice as clean 48 kHz speech (w2v-BERT 2.0 features, a DAC decoder) | `soundclean.sidon`; downloaded to `~/.cache/clipkaro/models` the first time it is asked for |
+| [DPDFNet-8](https://huggingface.co/Ceva-IP/DPDFNet) (Apache 2.0), on onnxruntime | "noise removal": takes noise and game sound down, the voice as it was (EditKaro's model) | `soundclean.dpdfnet`; downloaded the same way |
 | numpy, soundfile | number crunching, reading audio | everywhere |
 | [Remotion](https://www.remotion.dev) (optional) | an alternative renderer that draws the same plan with React/CSS | `remotion/`, `edit.render_remotion` |
 
@@ -1402,6 +1406,38 @@ clips at once in worker processes when there are 4+ cores and 4+ GB of free memo
 each render holds about 1-2 GB). Four clips (4 min): 160 s before, 85 s now, the sound identical.
 Zooms stay in Python (ffmpeg would save about 2 s a clip, at the risk of a different look). Settings
 `"encoder"` (auto | nvenc | x264) and `"render_workers"`; `edit --encoder`, `--workers`.
+
+**Voice cleaning and noise removal (CK-004, v3.3, `soundclean.py`, `edit.clean_sound`, `edit.mix_audio`).**
+Off unless asked (settings.json `"sound_cleanup": "off"`). `edit --voice-cleaning`, `--noise-removal` or
+`--no-sound-cleanup` is saved in kit.json with the brand (`brandkit.CHOICES` has `sound` and
+`sound_keep_db`), so a later edit of a clip (the review Studio) cleans it the same way, and `live start
+--voice-cleaning` saves it into every piece's kit.json. Before any clip renders, `soundclean.prepare` cleans
+the clips one at a time in the main process (the render workers start after, so the memory is free again):
+the clip's sound goes in, the cleaned voice comes out as `.work/sound/<clip>.<cleaner>.wav`, made as loud as
+the voice was over the clip's words (median power over words longer than 0.15 s), and is kept while the clip
+file stays the same (`sound.json`: size, time and model; a clip that fell back to noise removal tries voice
+cleaning again next time). `mix_audio` then takes that wav in place of the clip's sound, as its last input,
+with the clip's own sound `keep_db` (12) dB quieter under it (`amix`, before the usual high-pass, compressor,
+loudness and limiter); `--keep-db off` leaves the cleaned voice alone. A cleaner that fails (no internet the
+first time, no disk) prints a `!` line and that clip keeps its own sound; nothing stops the edit.
+- **Noise removal** follows EditKaro's `voice.py` exactly (checked sample for sample): clipped peaks repaired
+  (`adeclip`), -6 dB, then DPDFNet-8 48 kHz frame by frame (20 ms Vorbis window, its state carried along,
+  the 2-frame delay taken off). About 0.5x real time on one core, 0.4 GB.
+- **Voice cleaning** follows Sidon's own `sidon_restore.py`: peak 0.9, 50 Hz high-pass, 16 kHz, 1.5 s of
+  silence after; per piece the w2v-BERT 2.0 filterbank (`soundclean.fbank`, a numpy copy of Kaldi's that
+  matches transformers' extractor to 1e-6: 80 bins, 25 ms frames, 10 ms hop, Povey window, pre-emphasis 0.97,
+  16-bit scale, normalised per bin, frames in pairs) of the piece padded by 160 samples; the predictor's
+  features with the previous piece's last frame in front go to the DAC decoder, whose last 960 samples are
+  dropped; the result is moved by its delay (`lag_ms`, loudness curves, usually 0). Its memory grows fast with
+  the piece's length (attention over the whole piece; measured on the owner's laptop: 6 s 1.5 GB, 12 s 1.8 GB,
+  20 s 2.3 GB, 30 s 3.3 GB, 45 s 5.9 GB, 75 s over 10.6 GB, which closed the editor), and pieces over 20 s were
+  no cleaner, so `sidon_piece` takes the longest of 20/16/12/9/6 s whose need x 1.25 + 1 GB fits the free
+  memory (`common.free_memory_gb`: Linux, Windows and Mac), checked before each clip; when 6 s doesn't fit, that
+  clip gets noise removal. Threads: up to 4 with one core free, 2 during a live stream. About 1x real time.
+- Downloads (`model_files`): fixed revisions, checked by size and sha256, written to a `.part` file first,
+  3 tries; the disk must have the model's size plus 1 GB free. `install.py` downloads neither.
+- The words are still written down from the original sound (studies in 2025-26 found cleaned sound makes
+  speech recognition worse), so the captions never change.
 
 **Your brand and the source credit (v2.4, `brandkit.py`).** `edit` looks in `brand/` (or the folder in
 `CLIPKARO_BRAND`) once per run: `logo.png|jpg|webp` and `outro.mp4|mov|mkv|webm`. The credit,

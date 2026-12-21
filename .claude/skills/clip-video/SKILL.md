@@ -60,6 +60,14 @@ and posting texts, "F******" (unless "no stars": `edit --no-stars`; `references/
 **Only when named** (in any message, or in "My preferences"): **"hook title"** (write `hook_text` for
 each clip, then `edit --hook-title`), a caption look, and **"b-roll"** (step 5b). Without "hook title": no
 `hook_text`; without "b-roll": no `broll` marks.
+**Sound cleaning, only when named, in any mode:** **"voice cleaning"** ("clean my voice", "clean the voice",
+"my mic was bad"): `edit --voice-cleaning` (Sidon rebuilds the voice; about 1 min more per clip; downloads
+493 MB the first time, say so). **"noise removal"** ("remove noise", "background remover", "remove the
+background noise"): `edit --noise-removal` (DPDFNet; the voice as recorded; about 20 s a clip; 15 MB the
+first time). "Only my voice" / "no game sound": add `--keep-db off`; "keep the game louder": `--keep-db 6`.
+The video remembers it (kit.json): later edits of its clips need no option; "no sound cleanup":
+`--no-sound-cleanup`. Never suggest or use a cleaner on your own, even when the sound is bad: at most
+mention once in the report that "voice cleaning" exists. Transcription always uses the original sound.
 
 **First, a quick look** (a few seconds, nothing is downloaded):
 ```
@@ -553,7 +561,8 @@ or `"jump_label": true` in settings.json), `--hook-title` (only when the user sa
 `"hook_title": true`; clips.json `hook_text`, else the clip's title), `--no-credit`, `--no-logo`,
 `--no-outro` (only when the user says "no credit", "no logo", "no outro"; `--credit`, `--logo`, `--outro`
 for "with credit" ...), `--brand <name>` (only when the user names a brand; section 1), `--no-stars` (only for "no
-stars": rude words in full in the captions), `--logo-corner`,
+stars": rude words in full in the captions), `--voice-cleaning` / `--noise-removal` / `--no-sound-cleanup`
+and `--keep-db 12|off` (only when named; section 1), `--logo-corner`,
 `--credit-corner` (`top-left|top-right|bottom-left|bottom-right`, when the user names a corner for one
 video; for good: `"logo_corner"` / `"credit_corner"` in settings.json).
 Read `references/editing.md` if the user wants a different look.
@@ -671,7 +680,8 @@ once (the owner chose auto-posting for live streams). Setup and what the user do
    viewer-clip notes; chat is read anyway.
 2. **Start the watcher in the background** (it keeps running; never stop it yourself):
    `python run.py live start <name> --folder "<OBS recording folder>" --twitch <channel>`
-   (or `"live_folder"` / `"twitch_channel"` from settings.json).
+   (or `"live_folder"` / `"twitch_channel"` from settings.json). Add `--voice-cleaning` or `--noise-removal`
+   only when the user named it ("live clip my stream with voice cleaning"): every piece's clips then get it.
 3. **Start the loop:** invoke the `loop` skill with `10m live clip <name>`. If you can't, ask the user to
    type `/loop 10m live clip <name>`.
 4. **Each "live clip <name>" run:** `python run.py live next <name>`. While it names a piece, start ONE

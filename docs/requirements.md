@@ -118,6 +118,14 @@ needed (about 50 MB in total, kept in `~/.cache/clipkaro/models`): one finds who
 tells the two voices apart, and one hears laughter. They run on the processor in a few seconds per
 clip. Video work uses a lot of memory: with 8 GB of RAM, close other big programs while cutting.
 
+The two **sound cleaners** come only when you ask for them, the first time, and are kept in the same folder
+(they run on the processor, on any computer):
+
+| Say | Download | Free memory it needs | Time per clip |
+|---|---|---|---|
+| "voice cleaning" (Sidon) | 493 MB | about 3 GB (it works in shorter pieces when there is less, and always leaves 1 GB free; below about 3 GB that clip gets noise removal) | about 1 minute for a 1-minute clip (4 processor cores) |
+| "noise removal" (DPDFNet) | 15 MB | about 0.5 GB | about 20-30 seconds for a 1-minute clip |
+
 ## Disk space
 
 | What | Size |
@@ -126,6 +134,7 @@ clip. Video work uses a lot of memory: with 8 GB of RAM, close other big program
 | Speech models | 0.6 GB (English only, no graphics card) up to about 1.9 GB; about 5 GB with the Hinglish model and careful listening (Hindi/Hinglish gameplay on an NVIDIA card) |
 | Starter sound effects | about 3 MB |
 | Voice and laughter models (podcasts) | about 50 MB |
+| Sound cleaning models, only once asked for | 493 MB (voice cleaning) and 15 MB (noise removal) |
 | Each video you clip | the downloaded video (roughly 0.5-1 GB per hour at 1080p) + the clips (20-40 MB each) |
 
 When you're done with a video, delete its folder in `output/` to get the space back.

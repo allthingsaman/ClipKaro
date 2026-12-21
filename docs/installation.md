@@ -284,9 +284,16 @@ Then open Claude Code inside the ClipKaro folder and try a short video:
 | ClipKaro's private parts | the `.venv` folder inside ClipKaro | about 1 GB, about 3 GB with an NVIDIA card |
 | Speech models | `~/.cache/huggingface/hub/` (Windows: `C:\Users\<you>\.cache\huggingface\hub`) | 0.6-1.9 GB |
 | Voice and laughter models (podcasts) | `~/.cache/clipkaro/models/` (change it with `CLIPKARO_CACHE`) | about 50 MB |
+| Sound cleaning models, only once you ask for them: "voice cleaning" (Sidon) and "noise removal" (DPDFNet) | the same folder: `sidon-v0.1-fp16/` and `dpdfnet8_48khz_hr.onnx` | 493 MB and 15 MB |
 | Your clips and projects | the `output` folder inside ClipKaro | about 0.1-1 GB per video |
 
 To keep the speech models somewhere else, set the `HF_HOME` environment variable to another folder.
+`~/.cache` is the `.cache` folder in your home folder (Windows: `C:\Users\<you>\.cache`).
+
+The sound cleaning models are never downloaded by `install.py`: each one comes the first time you ask for
+it ("voice cleaning" or "noise removal") and then stays. To free the space, delete the
+`sidon-v0.1-fp16` folder or the `dpdfnet8_48khz_hr.onnx` file there; it is downloaded again if you ask
+for that cleaner later.
 
 ## PostKaro, the posting app (optional)
 PostKaro posts your finished clips to YouTube Shorts, Instagram Reels and your Facebook Page from your
@@ -322,7 +329,8 @@ python install.py
 ## Removing ClipKaro
 Delete the ClipKaro folder. To also remove the speech models, delete the
 `models--Systran--faster-whisper-*` and `models--mobiuslabsgmbh--faster-whisper-large-v3-turbo`
-folders in the place shown in the table above. Python, ffmpeg and Node.js are separate programs:
+folders in the place shown in the table above, and the `clipkaro` folder in `~/.cache` (the voice,
+laughter and sound cleaning models). Python, ffmpeg and Node.js are separate programs:
 keep or remove them as you like.
 
 ## Problems?

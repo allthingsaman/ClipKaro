@@ -56,7 +56,8 @@ still matter.
    `python run.py fixword <project> "<as written>" "<right>" --at <seconds>`.
 7. `python run.py cut <project>` then `python run.py edit <project>` (they run at low priority and the
    edit uses the processor while the stream runs: that's on purpose, don't change it). Pass no `--brand`:
-   the brand of live clips (the setting `live_brand`) is already saved with the piece.
+   the brand of live clips (the setting `live_brand`) is already saved with the piece, and so is the sound
+   cleaner when the stream was started with `--voice-cleaning` or `--noise-removal` (no option needed).
 8. `python run.py qa <project>`. **A clip with a FAIL is not posted**: fix it if it takes a minute (a range
    that cuts into a word: fix the range, cut and edit that clip again), otherwise drop that clip from
    clips.json (edit and qa again).

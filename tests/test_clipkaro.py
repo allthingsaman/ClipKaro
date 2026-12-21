@@ -3900,3 +3900,287 @@ class HighFps(unittest.TestCase):
         with mock.patch.object(common, 'settings', return_value={'high_fps': True}), \
                 mock.patch.dict(os.environ, {'CLIPKARO_LIVE': '1'}):
             self.assertEqual(common.out_fps(60), 30)
+
+
+class SoundCleanup(unittest.TestCase):
+    """CK-004 (v3.3): "voice cleaning" (Sidon) and "noise removal" (DPDFNet), off unless asked; the choice is
+    remembered with the video (kit.json, as the brand); the cleaned voice goes under the edit's usual mix."""
+
+    def jobs(self, pdir, cfg=None, ids=(1, 2), clips=None, **said):
+        import argparse
+        from clipper import edit
+        a = argparse.Namespace(brand=None, credit=None, logo=None, outro=None, logo_corner=None, credit_corner=None,
+                               clips=clips, sound=None, keep_db=None)
+        vars(a).update(said)
+        want = [int(x) for x in clips.split(',')] if clips else list(ids)
+        jobs = [{'id': i} for i in want]
+        with tempfile.TemporaryDirectory() as root, mock.patch.dict(os.environ, {'CLIPKARO_BRAND': root}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            edit.add_kits(jobs, a, dict({'logo_background': 'keep', 'sound_cleanup': 'off',
+                                         'sound_cleanup_keep_db': 12}, **(cfg or {})),
+                          {'kind': 'local'}, Path(pdir), None)
+        return {j['id']: j for j in jobs}
+
+    def test_off_by_default_like_v11(self):
+        from clipper import edit, soundclean
+        with tempfile.TemporaryDirectory() as pdir:
+            jobs = self.jobs(pdir)
+            self.assertEqual({j['sound'] for j in jobs.values()}, {soundclean.OFF})
+            self.assertNotIn('sound', json.loads((Path(pdir) / 'kit.json').read_text()) if (Path(pdir) / 'kit.json').exists() else {})
+            with mock.patch.object(soundclean, 'prepare') as prep:
+                edit.clean_sound(list(jobs.values()), Path(pdir))
+                prep.assert_not_called()                  # nothing is cleaned, nothing downloaded
+            self.assertEqual(json.loads((Path(__file__).parent.parent / 'settings.json').read_text())['sound_cleanup'], 'off')
+
+    def test_asked_once_then_remembered_and_turned_off(self):
+        from clipper import brandkit, soundclean
+        with tempfile.TemporaryDirectory() as pdir:
+            jobs = self.jobs(pdir, sound=soundclean.VOICE)
+            self.assertEqual(jobs[1]['sound'], soundclean.VOICE)
+            self.assertFalse(jobs[1]['sound_saved'])
+            self.assertEqual(brandkit.load_choices(pdir)['sound'], soundclean.VOICE)
+            again = self.jobs(pdir)                                      # the review Studio edits a clip again
+            self.assertEqual(again[2]['sound'], soundclean.VOICE)
+            self.assertTrue(again[2]['sound_saved'])
+            one = self.jobs(pdir, clips='2', sound=soundclean.NOISE)     # one clip with the other cleaner
+            self.assertEqual(one[2]['sound'], soundclean.NOISE)
+            self.assertEqual(self.jobs(pdir)[1]['sound'], soundclean.VOICE)
+            self.assertEqual(self.jobs(pdir)[2]['sound'], soundclean.NOISE)
+            off = self.jobs(pdir, sound=soundclean.OFF)                  # --no-sound-cleanup: the whole video
+            self.assertEqual({j['sound'] for j in off.values()}, {soundclean.OFF})
+            self.assertEqual({j['sound'] for j in self.jobs(pdir).values()}, {soundclean.OFF})
+
+    def test_the_setting_and_keep_db(self):
+        from clipper import soundclean
+        with tempfile.TemporaryDirectory() as pdir:
+            jobs = self.jobs(pdir, cfg={'sound_cleanup': 'noise_removal'})
+            self.assertEqual((jobs[1]['sound'], jobs[1]['keep_db']), (soundclean.NOISE, 12.0))
+            self.assertIsNone(self.jobs(pdir, cfg={'sound_cleanup_keep_db': None})[1]['keep_db'])
+            self.assertIsNone(self.jobs(pdir, keep_db='off')[1]['keep_db'])      # saved as "off" ...
+            self.assertIsNone(self.jobs(pdir)[1]['keep_db'])                     # ... and kept
+            self.assertEqual(self.jobs(pdir, keep_db=18.0)[1]['keep_db'], 18.0)
+        self.assertEqual(soundclean.choice('voice cleaning'), soundclean.VOICE)
+        self.assertEqual(soundclean.choice('Noise-Removal'), soundclean.NOISE)
+        self.assertEqual(soundclean.choice('something else'), soundclean.OFF)
+        self.assertEqual(soundclean.keep_db('-12'), 12.0)
+
+    def test_sidon_piece_follows_free_memory(self):
+        from clipper import soundclean as sc
+        self.assertEqual(sc.sidon_piece(10.0), 20)          # plenty: the longest piece (20 s cleans best)
+        self.assertEqual(sc.sidon_piece(3.5), 12)
+        self.assertEqual(sc.sidon_piece(3.0), 6)
+        self.assertIsNone(sc.sidon_piece(2.5))              # not even 6 s fits: noise removal instead
+        self.assertEqual(sc.sidon_piece(None), sc.DEFAULT_PIECE)
+        for seconds, need in sc.SIDON_NEED_GB:              # every piece leaves 1 GB free, with room to spare
+            self.assertEqual(sc.sidon_piece(need * sc.SAFETY + sc.RESERVE_GB), seconds)
+        self.assertEqual(max(s for s, _ in sc.SIDON_NEED_GB), 20)   # longer pieces cost far more and clean no better
+
+    def test_pieces_and_a_short_last_piece(self):
+        from clipper import soundclean as sc
+        self.assertEqual(sc.pieces(16000 * 25, 12), [(0, 192000), (192000, 400000)])   # 1 s left joins the last
+        self.assertEqual(len(sc.pieces(16000 * 30, 12)), 3)
+        self.assertEqual(sc.pieces(16000 * 5, 12), [(0, 80000)])
+
+    def test_filterbank_matches_sidons_own(self):
+        # the numbers of the w2v-BERT feature extractor Sidon was trained with (transformers, 21 Dec 2026)
+        import numpy as np
+        from clipper import soundclean as sc
+        t = np.arange(16000 + 800) / 16000
+        x = (0.3 * np.sin(2 * np.pi * 220 * t) + 0.1 * np.sin(2 * np.pi * 1234 * t) * (t > 0.5)).astype(np.float32)
+        x[4000:6000] = 0
+        f = sc.sidon_features(x)
+        self.assertEqual(f.shape, (1, 53, 160))
+        for (i, j), want in {(0, 0): 0.56268, (0, 85): 0.34122, (10, 7): 0.34544, (12, 100): 1.5126,
+                             (30, 40): 0.5014, (50, 159): 0.06654, (51, 3): 0.32931}.items():
+            self.assertAlmostEqual(float(f[0, i, j]), want, delta=2e-4)
+
+    def test_threads_leave_room_and_live_takes_two(self):
+        from clipper import soundclean as sc
+        with mock.patch('os.cpu_count', return_value=16):
+            with mock.patch.dict(os.environ, {'CLIPKARO_LIVE': '1'}):
+                self.assertEqual(sc.threads(), 2)
+            with mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop('CLIPKARO_LIVE', None)
+                self.assertEqual(sc.threads(), 4)
+        with mock.patch('os.cpu_count', return_value=2):
+            self.assertEqual(sc.threads(), 1)
+
+    def test_cleaned_voice_goes_under_the_mix(self):
+        # the cleaned voice (1 kHz here) replaces the clip's sound; the clip's own sound (300 Hz) stays 12 dB
+        # quieter, or goes with --keep-db off; with music and sound effects the inputs still line up
+        import shutil
+        import subprocess
+        import numpy as np
+        if not shutil.which('ffmpeg'):
+            self.skipTest('no ffmpeg')
+        from clipper import edit
+
+        def tone(path, f, d=3.0, ch=2):
+            subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', f'sine=f={f}:d={d}:sample_rate=48000',
+                            '-ac', str(ch), '-af', 'volume=-6dB', str(path)], check=True)
+
+        def level(x, f):
+            spec = np.abs(np.fft.rfft(x * np.hanning(len(x))))
+            k = int(round(f * len(x) / 48000))
+            return 20 * np.log10(spec[k - 3:k + 4].max() + 1e-12)
+
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            clip, voice, cue, music, out = d / 'clip.wav', d / 'voice.wav', d / 'cue.wav', d / 'music.wav', d / 'mix.wav'
+            tone(clip, 300)
+            tone(voice, 1000, ch=1)
+            tone(cue, 2500, d=0.5)
+            tone(music, 600, d=1.0)
+            cues = [{'file': 'cue.wav', 'path': str(cue), 'offset': 0.0, 'length': 0.5, 'at': 2.0, 'gain_db': -6,
+                     'norm_db': 0}]
+            read = lambda: np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', str(out), '-ac', '1', '-f',
+                                                         'f32le', '-'], capture_output=True).stdout, np.float32)
+            edit.mix_audio(clip, [], out, 3.0, voice=voice, keep_db=12)
+            x = read()[48000:96000]
+            self.assertAlmostEqual(level(x, 1000) - level(x, 300), 12, delta=3)
+            edit.mix_audio(clip, [], out, 3.0, voice=voice, keep_db=None)
+            x = read()[48000:96000]
+            self.assertGreater(level(x, 1000) - level(x, 300), 40)
+            edit.mix_audio(clip, cues, out, 3.0, music=music, voice=voice, keep_db=12)
+            y = read()
+            self.assertAlmostEqual(len(y) / 48000, 3.0, delta=0.002)
+            self.assertGreater(level(y[96000:120000], 2500), level(y[24000:48000], 2500) + 20)   # the cue at 2 s
+            self.assertGreater(level(y[48000:96000], 1000), level(y[48000:96000], 300) + 6)      # the voice leads
+            m4a = d / 'mix.m4a'
+            edit.encode_audio(clip, cues, m4a, 3.0, voice=voice, keep_db=12)
+            self.assertLessEqual(edit.true_peak(m4a), edit.MAX_PEAK_DB + 0.05)
+
+    def prep(self, d, how):
+        import numpy as np
+        import subprocess
+        clips = Path(d) / 'clips'
+        clips.mkdir()
+        subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'sine=f=300:d=1:sample_rate=48000',
+                        str(clips / '01-a.wav')], check=True)
+        meta = clips / '01-a.json'
+        meta.write_text(json.dumps({'id': 1, 'name': '01-a', 'file': '01-a.wav', 'words': []}))
+        return {'id': 1, 'sound': how, 'meta': meta, 'clips_dir': clips}, np.full(48000, 0.1, np.float32)
+
+    def test_prepare_keeps_the_cleaned_voice_and_tries_a_fallback_again(self):
+        import shutil
+        if not shutil.which('ffmpeg'):
+            self.skipTest('no ffmpeg')
+        from clipper import soundclean as sc
+        with tempfile.TemporaryDirectory() as d:
+            job, y = self.prep(d, sc.VOICE)
+            work = Path(d) / '.work'
+            said = []
+            with mock.patch.object(sc.Cleaner, 'clean', return_value=(y, {'how': sc.VOICE, 'piece_s': 20,
+                                                                          'seconds': 1.0, 'note': None})) as clean:
+                sc.prepare([job], work, said.append)
+                self.assertTrue(Path(job['voice']).name.endswith('.voice_cleaning.wav'))
+                sc.prepare([dict(job)], work, said.append)
+                self.assertEqual(clean.call_count, 1)             # the same clip: cleaned once
+            book = work / 'sound' / 'sound.json'
+            b = json.loads(book.read_text())
+            b['01-a']['done'] = sc.NOISE                          # it fell back to noise removal last time ...
+            book.write_text(json.dumps(b))
+            with mock.patch.object(sc.Cleaner, 'clean', return_value=(y, {'how': sc.VOICE, 'piece_s': 12,
+                                                                          'seconds': 1.0, 'note': None})) as clean:
+                sc.prepare([dict(job)], work, said.append)
+                self.assertEqual(clean.call_count, 1)             # ... so voice cleaning is tried again
+            self.assertTrue(any('voice cleaning (Sidon)' in s for s in said))
+
+    def test_a_failed_cleaning_keeps_the_clips_own_sound(self):
+        import shutil
+        if not shutil.which('ffmpeg'):
+            self.skipTest('no ffmpeg')
+        from clipper import soundclean as sc
+        with tempfile.TemporaryDirectory() as d:
+            job, _ = self.prep(d, sc.NOISE)
+            said = []
+            with mock.patch.object(sc.Cleaner, 'clean', side_effect=sc.SoundCleanError('could not download it')):
+                sc.prepare([job], Path(d) / '.work', said.append)
+            self.assertNotIn('voice', job)
+            self.assertIn('keeps its own sound', said[-1])
+
+    def test_low_memory_gives_noise_removal(self):
+        import shutil
+        import numpy as np
+        if not shutil.which('ffmpeg'):
+            self.skipTest('no ffmpeg')
+        from clipper import soundclean as sc
+        with tempfile.TemporaryDirectory() as d:
+            job, _ = self.prep(d, sc.VOICE)
+            with mock.patch.object(sc, 'free_memory_gb', return_value=2.0), \
+                    mock.patch.object(sc.Cleaner, '_get', return_value=None), \
+                    mock.patch.object(sc, 'dpdfnet', side_effect=lambda x, s: np.asarray(x)) as dn:
+                y, info = sc.Cleaner(lambda m: None).clean(job['clips_dir'] / '01-a.wav', [], sc.VOICE)
+            dn.assert_called_once()
+            self.assertEqual(info['how'], sc.NOISE)
+            self.assertIn('noise removal instead', info['note'])
+            self.assertEqual(len(y), 48000)
+
+    def test_models_download_only_when_asked_and_are_checked(self):
+        from clipper import soundclean as sc
+        with tempfile.TemporaryDirectory() as d:
+            with mock.patch.object(sc, 'CACHE', Path(d)):
+                self.assertFalse(any(Path(d).iterdir()))          # nothing until a cleaner is used
+                with mock.patch('shutil.disk_usage', return_value=mock.Mock(free=100 * 1024 * 1024)):
+                    with self.assertRaisesRegex(sc.SoundCleanError, 'needs 493 MB'):
+                        sc.model_files('sidon', lambda m: None)
+                bad = mock.MagicMock()
+                bad.__enter__.return_value.read.side_effect = [b'x' * 10, b'']
+                with mock.patch('urllib.request.urlopen', return_value=bad), mock.patch('time.sleep'), \
+                        mock.patch('shutil.disk_usage', return_value=mock.Mock(free=10 ** 11)):
+                    with self.assertRaisesRegex(sc.SoundCleanError, 'could not download'):
+                        sc.model_files('dpdfnet', lambda m: None)
+                self.assertEqual(list(Path(d).glob('*.part')), [])   # no half file left behind
+
+    def test_noise_removal_model_when_present(self):
+        import numpy as np
+        from clipper import soundclean as sc
+        path = sc.CACHE / sc.MODELS['dpdfnet'][0][1]
+        if not path.exists():
+            self.skipTest('the noise removal model is not downloaded')
+        rng = np.random.default_rng(0)
+        t = np.arange(48000 * 2) / 48000
+        x = (0.2 * np.sin(2 * np.pi * 200 * t) * (np.sin(2 * np.pi * 3 * t) > 0) + 0.05 * rng.standard_normal(len(t)))
+        y = sc.dpdfnet(x.astype(np.float32), sc._session(path, 1))
+        self.assertEqual(len(y), len(x))
+        self.assertTrue(np.isfinite(y).all())
+        self.assertLess(float(np.sqrt(np.mean(y[48000:] ** 2))), float(np.sqrt(np.mean(x[48000:] ** 2))))
+
+
+class RetranscribeRedoesVoices(unittest.TestCase):
+    """fetch --retranscribe: voices.json and hints.json (made from the old lines) are made again."""
+
+    def test_word_based_files_go_with_a_new_transcript(self):
+        from clipper import fetch
+        with tempfile.TemporaryDirectory() as d:
+            t = Path(d) / 'transcript'
+            t.mkdir()
+            for name in ('voices.json', 'hints.json', 'cues.json', 'words.json'):
+                (t / name).write_text('{}')
+            fetch.forget_word_based(Path(d))
+            self.assertEqual(sorted(p.name for p in t.iterdir()), ['cues.json', 'words.json'])   # sound cues stay
+
+
+class FreeMemory(unittest.TestCase):
+    """common.free_memory_gb: read on Linux, Windows and Mac (voice cleaning's piece length, edit's workers)."""
+
+    def test_reads_this_computer(self):
+        from clipper import common
+        gb = common.free_memory_gb()
+        self.assertIsNotNone(gb)
+        self.assertGreater(gb, 0)
+
+    def test_mac_pages(self):
+        from clipper import common
+        out = ('Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:  100000.\n'
+               'Pages active:  500000.\nPages inactive:  150000.\nPages speculative:  10000.\n'
+               'Pages purgeable:  40000.\nPages wired down:  90000.\n')
+        with mock.patch.object(common.sys, 'platform', 'darwin'), \
+                mock.patch.object(common.subprocess, 'run', return_value=mock.Mock(stdout=out)):
+            self.assertAlmostEqual(common.free_memory_gb(), 300000 * 16384 / 1e9, places=3)
+
+    def test_unknown_gives_none(self):
+        from clipper import common, soundclean
+        with mock.patch.object(common.sys, 'platform', 'plan9'), mock.patch.dict('sys.modules', {'psutil': None}):
+            self.assertIsNone(common.free_memory_gb())
+            self.assertEqual(soundclean.sidon_piece(soundclean.free_memory_gb()), soundclean.DEFAULT_PIECE)

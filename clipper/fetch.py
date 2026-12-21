@@ -1223,6 +1223,17 @@ def render_transcript(pdir, project, lines):
     return tdir / 'transcript.txt'
 
 
+WORD_BASED = ('voices.json', 'hints.json')     # made from the transcript's lines: stale after a new transcript
+
+
+def forget_word_based(pdir):
+    """A new transcript (--retranscribe, another part of the video): the files made from the old lines go, so
+    the voices and the raised-voice hints are made again for the new lines further down (21 Dec 2026: a stream
+    written down again in Hinglish kept the English run's voices, 2,127 rows for 1,987 lines)."""
+    for name in WORD_BASED:
+        (pdir / 'transcript' / name).unlink(missing_ok=True)
+
+
 def main():
     cfg = settings()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -1298,6 +1309,7 @@ def main():
         project.update({'language': lang, 'asr_model': model_name, 'asr_device': device})
         save_json(pdir / 'project.json', project)
         tx, n = write_transcript(pdir, words, project)
+        forget_word_based(pdir)
         print(f'-> {len(words)} words, {n} lines in {time.time() - t0:.0f}s')
         del words
         import gc

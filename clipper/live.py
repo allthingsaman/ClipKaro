@@ -8,6 +8,7 @@ from each ready piece, and they are cut, edited and posted at once through PostK
 
     python run.py live keys --client-id ID --client-secret SECRET     # once (Twitch viewer clips)
     python run.py live start gta6 --folder "C:/Users/you/Videos/live" --twitch yourchannel   # keeps running
+        [--voice-cleaning | --noise-removal]                          # every clip's sound cleaned (CK-004)
     python run.py live next gta6          # (Claude) the next piece to clip, with its context
     python run.py live done gta6 <project> [--clips 2]                # (Claude) a piece is finished
     python run.py live status gta6
@@ -171,7 +172,7 @@ def live_brand(cfg):
         die(f'{e} (live clips use the brand in the setting "live_brand")')
 
 
-def start(name, folder, twitch=None, from_start=False):
+def start(name, folder, twitch=None, from_start=False, sound=None):
     cfg = settings()
     folder = Path(folder).expanduser()
     if not folder.is_dir():
@@ -181,7 +182,7 @@ def start(name, folder, twitch=None, from_start=False):
     d.mkdir(parents=True, exist_ok=True)
     st = load_state(name)
     since = 0 if from_start else st.get('since') or time.time() - 60
-    st.update({'name': name, 'folder': str(folder), 'twitch': twitch, 'since': since,
+    st.update({'name': name, 'folder': str(folder), 'twitch': twitch, 'since': since, 'sound': sound,
                'started': st.get('started') or time.time()})
     st.setdefault('pieces', [])
     save_json(state_file(name), st)
@@ -204,6 +205,10 @@ def start(name, folder, twitch=None, from_start=False):
           flush=True)
     if brand:
         print(f'   brand on the clips: {brand} (the setting "live_brand")', flush=True)
+    if sound:
+        from .soundclean import NAMES
+        print(f'   sound: {NAMES[sound]} on every clip (about {"1 min" if sound == "voice_cleaning" else "20 s"} '
+              f'more per clip)', flush=True)
     print(f'   log: {log}\n   Claude: /loop 10m live clip {name}', flush=True)
     sizes = {}
 
@@ -236,9 +241,10 @@ def start(name, folder, twitch=None, from_start=False):
                     code = run_step(['fetch', str(f), '--name', piece['project'], '--device', 'cpu', '--retranscribe'],
                                     log)
                 if code == 0:
-                    if brand:                   # the piece's clips get the live brand at edit (kit.json)
+                    keep = {k: v for k, v in (('brand', brand), ('sound', sound)) if v}
+                    if keep:                    # the piece's clips get the live brand and cleaner at edit (kit.json)
                         from . import brandkit
-                        brandkit.remember(OUTPUT / piece['project'], {'brand': brand})
+                        brandkit.remember(OUTPUT / piece['project'], keep)
                     notes = add_twitch_notes(name, piece) if twitch else []
                     piece['status'], piece['ready'] = 'ready', time.time()
                     piece['twitch_notes'] = len(notes)
@@ -342,6 +348,11 @@ def main():
     s.add_argument('--folder', default=None, help='the folder OBS records into (default: settings.json "live_folder")')
     s.add_argument('--twitch', default=None, help='your Twitch channel (default: settings.json "twitch_channel")')
     s.add_argument('--from-start', action='store_true', help='also take pieces already in the folder (tests)')
+    clean = s.add_mutually_exclusive_group()
+    clean.add_argument('--voice-cleaning', dest='sound', action='store_const', const='voice_cleaning',
+                       help='every clip\'s voice cleaned with Sidon ("voice cleaning", CK-004)')
+    clean.add_argument('--noise-removal', dest='sound', action='store_const', const='noise_removal',
+                       help='every clip\'s noise and game sound taken down with DPDFNet ("noise removal")')
     for c in ('next', 'status', 'stop'):
         sub.add_parser(c).add_argument('name')
     d = sub.add_parser('done')
@@ -357,7 +368,7 @@ def main():
         folder = a.folder or cfg.get('live_folder')
         if not folder:
             die('which folder does OBS record into? --folder "<path>" (or "live_folder" in settings.json)')
-        start(a.name, folder, a.twitch or cfg.get('twitch_channel') or None, a.from_start)
+        start(a.name, folder, a.twitch or cfg.get('twitch_channel') or None, a.from_start, a.sound)
     elif a.cmd == 'next':
         next_piece(a.name)
     elif a.cmd == 'done':
