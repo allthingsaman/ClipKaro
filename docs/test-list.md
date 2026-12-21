@@ -1,10 +1,10 @@
-# Testing guide for v3.0, v3.1, v3.2 and v3.3
+# Testing guide for v3.0 to v3.4
 
 Everything built after **v2.7.1** (the stable version before 3.0) is tested here, by you. It was released as
 **v3.0** on 10 December 2026, and **v3.1** (PostKaro offered at install, sound effects at setup: section 3) on
 11 December 2026, and **v3.2** (the webcam zooms in on you, 60 fps clips: section 3) on 19 December 2026; **v3.3**
-(voice cleaning and noise removal: section 3) on 21 December 2026; your notes become
-the fixes of **v3.3.1**. That is ClipKaro **v2.8 to v3.1** and PostKaro **0.9.0 to 0.10.1** (plus the Studio's hook
+(voice cleaning and noise removal: section 3) on 21 December 2026. **v3.4** (Eagle Eye: section 3) is built and
+not released yet; your notes become the fixes of **v3.4.1**. That is ClipKaro **v2.8 to v3.1** and PostKaro **0.9.0 to 0.10.1** (plus the Studio's hook
 switch, PostKaro 0.18.1, and its header fix, 0.18.2).
 
 How it goes (decided 2026-11-23):
@@ -12,7 +12,7 @@ How it goes (decided 2026-11-23):
 2. You tick a box when it works. When it doesn't, write a note under the box (see "Writing down a problem" at the
    end).
 3. Your notes become the **finishing touches**: Claude fixes each gap, and you check the fixes.
-4. When you're happy with everything, the fixes are released as **v3.3.1**.
+4. When you're happy with everything, the fixes are released as **v3.4.1**.
 
 **The marks** (Claude's own testing while building, 2026-11-23, all on the Fedora laptop):
 - ✅ **Claude tested it, you can skip it.** The box is already ticked, with a note on how it was tested.
@@ -21,12 +21,12 @@ How it goes (decided 2026-11-23):
   real clipping chat) or only automatic tests cover it.
 - ❓ **Needs your answer.**
 
-Of the 102 checks: **33 ticked** (✅), **24 quick looks** (👀), **44 to test** (🧪) and **1 answer** (❓).
+Of the 108 checks: **36 ticked** (✅), **25 quick looks** (👀), **46 to test** (🧪) and **1 answer** (❓).
 (Hook first, v2.18, was added on 2026-12-10: section 4. v3.1, PostKaro at install and sound effects at setup, on
 2026-12-11: section 3. v3.2, the webcam zoom and 60 fps clips, on 2026-12-19: section 3 too. v3.3, voice cleaning
-and noise removal, on 2026-12-21: section 3 too.)
+and noise removal, on 2026-12-21: section 3 too. v3.4, Eagle Eye, on 2026-12-21 as well: section 3 too.)
 
-The automatic tests (`python run.py test --full`: 260 tests, including a tiny made-up video from start to end) all
+The automatic tests (`python run.py test --full`: 269 tests, including a tiny made-up video from start to end) all
 pass. They prove the code works, not that the clips look right.
 
 ---
@@ -98,13 +98,14 @@ words in your message.
 | Hook first: open on the best line, even when it was said later | v2.18 | **By itself** (every mode but live clipping) | "no hook first" in your message; `"hook_first": "off"`; "clip 3 in normal order" for one clip |
 | Sound effects that failed to download come on the next setup | v3.1 | **By itself**, at setup | (none needed; `--no-sounds` still skips them) |
 | PostKaro asked about at install; a reminder after clipping without it | v3.1 | **By itself** | "add to my preferences: no PostKaro reminder" |
+| Eagle Eye: moments the picture shows (quiet action, silent webcam reactions) | v3.4 | **By itself** for gameplay and streams in standard and deep mode; **ask** "eagle eye" in quick mode or on any other video | "no eagle eye"; `"eagle_eye": "off"` |
 
 Everything else you already know (captions, emojis, credit, logo, outro, careful listening, live clipping) works as
 in v2.7.1.
 
 ---
 
-## 3. New in v3.1, v3.2 and v3.3
+## 3. New in v3.1 to v3.4
 
 ### Sound effects at setup
 **What it is.** Setup (`python install.py`, which Claude runs when someone says "install this repo") downloads the
@@ -181,6 +182,34 @@ downloaded the first time you ask for it, and kept. The video remembers it, so t
   through, and does any word sound wrong? Say "noise removal on clip N" for one you like less.
 - [ ] 🧪 On a video with a good mic but a loud game or fan, say "noise removal". The noise goes, your voice sounds
   as it did.
+
+### v3.4: Eagle Eye (by itself for gameplay and streams)
+**What it is.** Moments the picture shows and the words don't: a quiet chase, a crash with nobody talking, you
+reacting in the webcam without a word. While the readers read, ClipKaro scans the whole picture (no Claude) and
+picks about one moment per 2½ minutes where the game gets busy and loud, or the webcam moves much more than in the
+minutes around while you are quiet. Each moment becomes one row of 7 frames, and the same eventfinder helpers say
+"clip" or "no". The critic also gets a strip of frames for a clip with few words, so it judges what is seen.
+On by itself for gameplay and live streams in standard and advanced mode. In quick mode, and on every other video
+(podcasts, talks), only when you say **eagle eye**. "No eagle eye" turns it off for one video,
+`"eagle_eye": "off"` in settings.json for good. Never in live clipping.
+- [x] ✅ *Claude's test: the picture scan of your laptop-mic stream of 20 December (2 h 14 min).* It took 5½ to 6 minutes
+  (two runs), with no Claude usage and 0.3 GB of memory at most, so it was done before the readers (8 minutes on that
+  run). The break screen was skipped.
+- [x] ✅ *Claude's test: the 52 moments it picked on that stream, in 2 packets ($1.28, 0.16M new tokens; the whole
+  clipping run was 3.36M).* The helpers found 8 clips the words had missed, among them the police car blast at the
+  dock and the boat escape (24:51), the standoff, fight and shootout (15:34 to 17:00), the burning house (30:39), the
+  WASTED moment where you throw yourself back in the chair (42:49) and your laugh at the smoking car in the garage
+  (1:58:13).
+- [x] ✅ *Claude's test: the injection moment you asked about (58:23, Lucia's shot and your grin).* The first try
+  said "no" (its frames were 3 s apart and missed your 1-2 s gesture). Webcam rows now take a frame every 1.5 s with
+  the webcam drawn big, and the helper said "clip" (58:15 to 58:35). `parts` was checked too: on in standard, off in
+  quick mode, on in quick mode with "eagle eye", off with "no eagle eye".
+- [ ] 👀 Look at the 3 webcam moments and 5 game moments above in your stream (the times are in the list). Would
+  you post them? A "no" here tells Claude what Eagle Eye should skip.
+- [ ] 🧪 Clip a new gameplay stream in standard mode. `parts` says `-> eagle eye: on`, Claude starts the scan in the
+  background, and the report has clips no line of talk led to. Note how long the whole run took.
+- [ ] 🧪 Clip a podcast with "eagle eye" in your message (it gets frame sheets too, which podcasts never get
+  otherwise), and one in quick mode with "eagle eye".
 
 ---
 

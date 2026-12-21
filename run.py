@@ -26,6 +26,7 @@
     python run.py watch <project>                        frame sheets: the overview of a gameplay video (fetch runs it)
     python run.py zoom <project>                         frame sheets: close-ups of the spots the readers named
     python run.py events <project>                       frame sheets: the events seen, into the clips
+    python run.py eagle <project>                        Eagle Eye: the picture scan (quiet action, silent webcam reactions)
     python run.py tidy <project>                         no captions for words made up during laughter, noise or loops
     python run.py sfx [add <file> <mood>]                your sound effects by mood (shock, funny, fear ...)
     python run.py music [add <file> <mood>]              your background music by mood (chill, hype ...)
@@ -88,6 +89,7 @@ COMMANDS = {
     'watch': 'clipper.watchcmd',
     'zoom': 'clipper.zoom',
     'events': 'clipper.events',
+    'eagle': 'clipper.eagleeye',
     'asr-bench': 'clipper.asrbench',
     'gpu': 'clipper.gpu',
     'live': 'clipper.live',
@@ -96,7 +98,7 @@ COMMANDS = {
 # heavy steps: while a live clipping session runs they get a low priority and the processor's video encoder,
 # so OBS keeps the graphics card's encoder and the stream never drops frames
 HEAVY = {'fetch', 'cut', 'edit', 'landscape', 'subtitles', 'resolve', 'gameover', 'compile', 'studio', 'reactions', 'broll', 'qa', 'frames', 'sound', 'hints', 'voices', 'relisten', 'kind', 'hear', 'rehear',
-         'watch', 'zoom', 'events'}
+         'watch', 'zoom', 'events', 'eagle'}
 
 
 def live_running():

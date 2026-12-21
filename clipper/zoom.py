@@ -22,7 +22,7 @@ def main():
     if not ok:
         print(f'-> frame sheets: no ({why})')
         return
-    packets = sorted((pdir / 'frames').glob('zoom-batch-*.txt'))
+    packets = sorted((pdir / 'frames').glob('zoom-batch-*.txt')) + sorted((pdir / 'frames').glob('eagle-batch-*.txt'))
     answered = [p for p in packets if p.with_suffix('.json').exists()]
     if packets and not a.fresh:
         if len(answered) < len(packets):
@@ -36,11 +36,19 @@ def main():
         print(f'next: after the final clips.json, python run.py events {pdir.name}')
         return
     spots = watch.requests(pdir)
-    if not spots:
+    from . import eagleeye
+    eagle_on, eagle_why = eagleeye.mode(load_json(pdir / 'project.json', {}) or {})
+    if not spots and not eagle_on:
         print('-> no spots to look at closer: the readers named none (look_closer in parts/part-NN.json)')
         return
     print(f'-> close-ups of {len(spots)} spot(s) the readers named (one frame a second) ...', flush=True)
     packets = watch.zoom(pdir)
+    found = [s for s in (load_json(pdir / 'frames' / 'spots.json') or []) if s.get('by') == 'eagle']
+    print(f'-> eagle eye: ' + (f'{len(found)} more moment(s) from the picture, the sound and the webcam, 3 to a sheet'
+                               if found else f'no moments ({eagle_why})' if not eagle_on else 'no moments found'))
+    if not packets:
+        print('-> nothing to look at closer')
+        return
     print(f'-> {len(packets)} packet(s): ' + ', '.join(str(p.relative_to(pdir)) for p in packets))
     print(f'next: one clipkaro-eventfinder helper per packet, all at once (prompt: the packet\'s path), then '
           f'python run.py zoom {pdir.name} again')

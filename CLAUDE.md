@@ -31,6 +31,10 @@ fix clear mishearings with `fixword --at`; skill step 2c). **Only when the user 
 --hook-title`), a caption look ("box captions" ...), "b-roll" (skill step 5b), and the sound cleaners,
 "voice cleaning" (`edit --voice-cleaning`, Sidon) and "noise removal" (`edit --noise-removal`, DPDFNet),
 each downloaded the first time it is asked for (skill section 1). Background music is on hold: no `music` mood.
+**Eagle Eye** (moments the picture shows and the words don't: quiet action, silent webcam reactions): on by
+itself for gameplay and live streams in standard and deep mode; only when named ("eagle eye") in quick mode and
+on every other video, in any mode (`parts --eagle-eye yes`; "no eagle eye": `--eagle-eye no`); never in live
+clipping. When `parts` says so, start `run.py eagle <project>` in the background before the readers (skill step 2).
 
 ## Rules
 - **Asked to install / set up this repo?** Follow "For AI agents installing ClipKaro" in README.md

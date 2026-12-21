@@ -127,10 +127,12 @@ def mmss(t):
     return f'{int(t // 60)}:{int(t % 60):02d}'
 
 
-def clip_block(tr, cues, label, ranges):
-    """The text the critic reads for one clip."""
+def clip_block(tr, cues, label, ranges, frames=None):
+    """The text the critic reads for one clip (with Eagle Eye, a clip with few words also names its frame strip)."""
     dur = sum(b - a for a, b in ranges)
     rows = [f'## {label} ({dur:.0f} s)']
+    if frames:
+        rows.append(f'FRAMES (few words in this clip: Read this picture and judge what is SEEN): {frames}')
     off = 0.0
     for k, (a, b) in enumerate(ranges):
         if k:                                    # v2.18: a hook-first clip jumps back to what came before
@@ -248,6 +250,12 @@ def prepare(pdir, source, runs):
     if lang.startswith('hi') and writes_roman(project.get('asr_model')):
         note = LANG_NOTE['hinglish-roman']
     bold = bold_note('critic')            # settings.json "bold_clips": the blind critic learns it from its packet
+    strips = {}
+    try:                                  # v3.4 Eagle Eye: ideas with few words get frames (same file in every run)
+        from . import eagleeye
+        strips = eagleeye.strips_for(pdir, project, pool, cdir)
+    except Exception as e:
+        print(f'   (frame strips skipped: {type(e).__name__}: {e})')
     key, files = {}, {}
     for r in range(1, runs + 1):
         rng = random.Random(f'{pdir.name}-{sig}-run{r}')
@@ -255,7 +263,7 @@ def prepare(pdir, source, runs):
         rng.shuffle(order)
         labs = labels(rng, len(pool))
         key[str(r)] = {labs[i]: {'id': pool[j]['id'], 'pos': i} for i, j in enumerate(order)}
-        blocks = [clip_block(tr, cues, labs[i], pool[j]['ranges']) for i, j in enumerate(order)]
+        blocks = [clip_block(tr, cues, labs[i], pool[j]['ranges'], strips.get(j)) for i, j in enumerate(order)]
         chunks, cur, cur_t = [], [], 0
         for b in blocks:
             t = est_tokens(b)
@@ -277,6 +285,10 @@ def prepare(pdir, source, runs):
                     head.append(f'# Language: {note}')
                 if bold:
                     head.append(f'# {bold}')
+                if strips:
+                    head.append(f'# {len(strips)} clip(s) say little: each has a FRAMES line with a picture of 8 frames '
+                                'spread over the clip (the time in the clip on each). Read it before you judge that clip, '
+                                'and judge it on what is seen as much as on the words.')
                 if cues:
                     head.append('# Markers like [laughter ~2 s], [both talk at once], [voice raised], [explosion], '
                                 '[big action on screen] or [on screen: FAILED] (the game\'s own game-over screen), and "(other voice)" before a line (in gameplay: not the '

@@ -99,6 +99,7 @@ Put the name in your message, as many as you like:
 | **deep clips** | moments far apart joined into one story (see "Deep clips" below) |
 | **voice cleaning** | your voice in the clips rebuilt clean and clear: background noise and game sound go, and a far or "robotic" voice (the laptop's own mic, a cheap headset) sounds close again. See "Clean the sound" below |
 | **noise removal** | lighter: noise and game sound go down, your voice stays exactly as it was recorded. See "Clean the sound" below |
+| **eagle eye** | ClipKaro also watches the picture for moments the words don't point at: a big action scene, a rescue, a silent reaction on your webcam. Already on for gameplay and streams (standard and deep); name it for a podcast, a vlog or quick mode. See "Eagle Eye" below |
 | **quick** | uses much less of your Claude plan: Claude picks the clips alone |
 
 They also work later, on clips you already have: "add a hook title to clip 3", "make clip 2 with box
@@ -249,6 +250,34 @@ in `sounds/SOURCES.txt`). Delete any you don't like and add your own:
   "no sound effects" for none, or "a boom when he says the number" for a specific one.
 - Use only sounds you may use in videos: Pixabay, Mixkit and the YouTube Audio Library give
   permission; a sound from someone else's video usually doesn't.
+
+### Eagle Eye: moments the picture shows
+In gameplay the game itself is often the clip: a rescue, a chase, cars blowing up, a move nobody has done
+before, while you say little or nothing. Or you react without a word, on the webcam. Picking clips starts from
+the words, so such moments could be missed. Eagle Eye looks at the picture too:
+
+1. A quick scan of the whole video by code (no Claude usage) marks where a lot happens on screen and in the
+   sound while you talk little, and where your webcam moves a lot while you are quiet. A 2.5-hour stream takes
+   about 6 minutes on a laptop with an NVIDIA card, and it runs while the reading helpers read, so you
+   hardly wait for it.
+2. Claude's helpers look at those moments (about one per 2.5 minutes of video, three to a picture) and say
+   which are worth a clip; those become clips like any other.
+3. A clip idea with few words gets a few frames in front of the second opinion (the critic), so it is judged
+   on what is seen.
+
+| Video | Eagle Eye |
+|---|---|
+| Gameplay and live streams, standard or deep mode | on by itself |
+| Gameplay and live streams, quick mode | only when you say **eagle eye** |
+| Any other video (a podcast, a talk, a vlog, sports), any mode | only when you say **eagle eye** |
+| Live clipping | never (the graphics card belongs to OBS) |
+
+> clip this vlog, **eagle eye**: https://youtu.be/...
+
+- **Cost:** about 5 to 7 percent more of your Claude plan on a long stream (a video that used 100 parts uses
+  about 105 to 107), plus the usual cost of the extra clips it finds.
+- **No thanks:** say **no eagle eye** for one video, or set `"eagle_eye": "off"` in `settings.json`.
+  `"eagle_eye": "on"` uses it on every video, in every mode.
 
 ### Clean the sound: voice cleaning or noise removal
 For a video whose sound is hard to hear: your mic was off and the laptop's own mic picked you up, the game
@@ -512,6 +541,7 @@ Claude to change them.
   "render_workers": "auto",
   "high_fps": false,
   "cam_zoom": "auto",
+  "eagle_eye": "auto",
   "sound_cleanup": "off",
   "sound_cleanup_keep_db": 12,
   "cookies_file": null
@@ -582,6 +612,7 @@ over `settings.json`, and it is never committed to GitHub, so a channel name sta
 | `jump_label` | `false` | `true`: a small "27 MIN LATER" label where a deep clip jumps in time (the white flash and a soft whoosh are always there) |
 | `facecam` | `null` | only if the webcam is found in the wrong place (it is found by itself, also with two or three people in it): the webcam's fixed position, as parts of the picture: `{"x": 0.80, "y": 0.35, "w": 0.19, "h": 0.34, "shape": "circle"}` (`x` left, `y` top, `w` width, `h` height; `shape` is `circle` or `rect`) |
 | `cam_zoom` | `"auto"` | gameplay with a webcam. `"auto"`: once per video, a quick look at about 15 moments (about 4 seconds, no Claude) decides; a webcam the people already fill keeps the whole webcam, as before, with no work per clip (`-> webcam zoom: the webcam is well framed`). `"always"`: every webcam clip is checked. When it zooms: when the people fill only part of the camera picture, the webcam picture is zoomed in around them (as far as it takes; faces stay whole, a cut shoulder is fine), and the framing follows them: when they move, it switches at once to a new crop, at a jump cut when there is one, else at a pause between words, and each framing holds at least 4 seconds. The webcam keeps its place and size; a well-framed webcam stays whole. Code only, about 5 seconds a clip, no Claude. `cut` prints `webcam zoom 1.3x-1.5x (2 framings ...)` and saves every framing in `frames/cam-zoom/NN.jpg`. One clip: `"cam_zoom": false` in clips.json turns it off, `"cam_zoom": true` checks it whatever the video check said, `"cam_zoom": [x, y, w, h]` (video pixels) sets your own box. `"off"`: the whole webcam always, as before |
+| `eagle_eye` | `"auto"` | Eagle Eye: moments the picture shows and the words don't (quiet action, silent webcam reactions). `"auto"`: on for gameplay and live streams in standard and deep mode; in quick mode and on other videos only when you say "eagle eye". `"on"`: every video, every mode. `"off"`: never ("eagle eye" in a message still turns it on for that video). Never in live clipping |
 | `sound_cleanup` | `"off"` | the clips' sound, cleaned (see "Clean the sound" above). `"off"`: as recorded. `"voice_cleaning"`: every clip's voice rebuilt clean (Sidon; about as long as the clip). `"noise_removal"`: noise and game sound down, the voice as it was (DPDFNet; about 20 seconds a clip). Usually you just say it in the chat, for one video |
 | `sound_cleanup_keep_db` | `12` | with a cleaner: the clip's own sound (the game, laughs) stays under the cleaned voice, this many dB quieter; `6` keeps it louder, `null` leaves only the cleaned voice |
 | `facecam_margins` | `{"left": 50, "right": 50, "top": 50, "bottom": 30}` | gameplay with a webcam: the free space (in pixels of the 1080x1920 clip) kept around the webcam below the game. The webcam grows until one side reaches it: a 16:9 webcam fills the width, a round one the height. The top space keeps the captions off the webcam. `{"left": 60, "right": 60, "top": 90, "bottom": 30}` is the smaller webcam of before |

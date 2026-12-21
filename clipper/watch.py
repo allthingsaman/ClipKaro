@@ -70,14 +70,18 @@ def reaction_word(text):
 
 
 def wanted(project, cfg=None):
-    """(True, why) for gameplay and live streams, unless settings.json "watch_gameplay" is false."""
+    """(True, why) for gameplay and live streams, unless settings.json "watch_gameplay" is false; and for any video
+    when Eagle Eye was asked for (v3.4: "eagle eye" in the message, or settings.json "eagle_eye": "on")."""
     import os
     from .kind import GAMEPLAY_WORDS, is_irregular, stream_hint
     cfg = settings() if cfg is None else cfg
-    if cfg.get('watch_gameplay', True) is False:
-        return False, 'off in settings.json ("watch_gameplay": false)'
     if os.environ.get('CLIPKARO_LIVE'):
         return False, 'not while live clipping runs (clips go out fast; the graphics card belongs to OBS)'
+    from .eagleeye import forced
+    if forced(project, cfg):
+        return True, 'Eagle Eye was asked for'
+    if cfg.get('watch_gameplay', True) is False:
+        return False, 'off in settings.json ("watch_gameplay": false)'
     # a game or console named in the title alone is not enough ("PS5 Pro review", "gaming addiction podcast"): the
     # picture check, the link, YouTube's category or a title that says "gameplay" / "live stream" must (v2.7.1 review)
     why = [w for w in stream_hint(project) if 'title' not in w]
@@ -328,18 +332,36 @@ def transcript_near(pdir, a, b):
         if 'i0' in ln and ln['e'] > a and ln['s'] < b:
             shown = [w['w'] for w in words[ln['i0']:ln['i1'] + 1] if not w.get('unsure')]
             if shown:
-                rows.append(f"  [{ln['s']:.1f}-{ln['e']:.1f}] {' '.join(shown)}")
-    return rows or ['  (nobody talks)']
+                rows.append((ln['s'], f"  [{ln['s']:.1f}-{ln['e']:.1f}] {' '.join(shown)}"))
+    g = load_json(pdir / 'transcript' / 'gameover.json') or {}
+    for sc in g.get('screens') or []:          # the game's own game-over screen (v3.4): read from the picture once,
+        s, e, label = sc[0], sc[1], sc[2]      # so the helper need not read small text on a frame
+        if e > a and s < b:
+            more = f' {sc[3]}' if len(sc) > 3 and sc[3] else ''
+            rows.append((s, f'  [{s:.1f}-{e:.1f}] [on screen: {label}{more}]'))
+    return [r for _, r in sorted(rows, key=lambda r: r[0])] or ['  (nobody talks)']
 
 
 def zoom(pdir, quiet=False):
-    """Close-up sheets and helper packets for every spot (frames/zoom-batch-NN.txt). Returns the packets."""
+    """Close-up sheets and helper packets for every spot (frames/zoom-batch-NN.txt), and with Eagle Eye its moments
+    (frames/eagle-batch-NN.txt, v3.4). Returns the packets."""
     project = load_json(pdir / 'project.json', {}) or {}
     video = _video(pdir, project)
     spots = requests(pdir)
-    for old in list((pdir / 'frames').glob('zoom-*.jpg')) + list((pdir / 'frames').glob('zoom-batch-*')):
+    for old in [*(pdir / 'frames').glob('zoom-*.jpg'), *(pdir / 'frames').glob('zoom-batch-*'),
+                *(pdir / 'frames').glob('eagle-[0-9]*.jpg'), *(pdir / 'frames').glob('eagle-batch-*')]:
         old.unlink()
-    save_json(pdir / 'frames' / 'spots.json', spots)
+    eagle = []
+    from . import eagleeye
+    if eagleeye.mode(project)[0]:
+        try:
+            if eagleeye.scan_running(pdir):
+                eagleeye.wait_for_scan(pdir, quiet)
+            eagleeye.scan(pdir, project, quiet=quiet)
+            eagle = eagleeye.moments(pdir, project, spots)
+        except Exception as e:                      # Eagle Eye is extra: the readers' spots go on without it
+            print(f'   ! eagle eye skipped: {type(e).__name__}: {e}')
+    save_json(pdir / 'frames' / 'spots.json', spots + eagle)
     packets = []
     for b in range(0, len(spots), PER_BATCH):
         rows = [f'# ClipKaro close-ups, packet {b // PER_BATCH + 1}: "{project.get("title") or pdir.name}". Instructions: '
@@ -358,6 +380,8 @@ def zoom(pdir, quiet=False):
         packets.append(f)
         if not quiet:
             print(f'   close-ups: {min(len(spots), b + PER_BATCH)} of {len(spots)} spot(s)', flush=True)
+    if eagle:
+        packets += eagleeye.packets(pdir, project, eagle, len(spots) + 1, quiet)
     return packets
 
 
@@ -365,7 +389,7 @@ def collect(pdir):
     """The eventfinder answers -> frames/events.json [{spot, event_at, end, where, title, why}] (clips only)."""
     spots = load_json(pdir / 'frames' / 'spots.json') or []
     events = []
-    for f in sorted((pdir / 'frames').glob('zoom-batch-*.json')):
+    for f in sorted((pdir / 'frames').glob('zoom-batch-*.json')) + sorted((pdir / 'frames').glob('eagle-batch-*.json')):
         for x in load_json(f) or []:
             if str(x.get('verdict', '')).lower() != 'clip':
                 continue
@@ -377,8 +401,11 @@ def collect(pdir):
             where = str(x.get('where') or (spots[n - 1]['where'] if 0 < n <= len(spots) else 'game')).lower()
             where = 'webcam' if where in ('webcam', 'cam', 'facecam') else 'game'
             if end - at >= 5:
-                events.append({'spot': n, 'event_at': round(at, 2), 'end': round(end, 2), 'where': where,
-                               'title': str(x.get('title') or ''), 'why': str(x.get('why') or '')})
+                ev = {'spot': n, 'event_at': round(at, 2), 'end': round(end, 2), 'where': where,
+                      'title': str(x.get('title') or ''), 'why': str(x.get('why') or '')}
+                if 0 < n <= len(spots) and spots[n - 1].get('by') == 'eagle':
+                    ev['by'] = 'eagle'                  # found by Eagle Eye (the picture), not by the words
+                events.append(ev)
     events.sort(key=lambda e: e['event_at'])
     save_json(pdir / 'frames' / 'events.json', events)
     return events

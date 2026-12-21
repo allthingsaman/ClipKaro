@@ -179,6 +179,19 @@ the close-ups (about $0.70 for a packet of up to 24 spots), in every mode:
 | 30 minutes | about 0.15 million ($2) |
 | 1 hour | about 0.25 million ($3) |
 
+**Eagle Eye** (v3.4; gameplay and live streams in standard and deep mode, or when you say "eagle eye") adds the
+helpers' look at the picture scan's moments and frames for the critic. Measured on a 2 h 34 min stream (21 December
+2026): 52 moments looked at for about 0.16 million tokens ($1.28), and 12 frame strips of about 600 tokens each in
+the critic's packets; about 5 to 6 percent of that run's 3.4 million. The scan itself is code (no Claude usage):
+5 minutes 49 seconds for the stream's 2 h 14 min of real video on a laptop with an NVIDIA card, while the readers
+read, plus about a minute to make the sheets.
+
+| Video length | Extra for Eagle Eye |
+|---|---|
+| 30 minutes | about 0.04-0.06 million ($0.3-0.5) |
+| 1 hour | about 0.07-0.1 million ($0.6-0.8) |
+| 2.5 hours | about 0.16-0.2 million ($1.3-1.6) |
+
 **More clips cost more.** Every extra clip idea is judged three times by the critic (about $0.08 an
 idea), every picked clip gets its posting texts, and in gameplay its word check. "No limit" on a
 4-hour stream (160 clips) is about the work of 8-10 standard videos.

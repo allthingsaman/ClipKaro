@@ -155,6 +155,8 @@ def update_wish(project, a):
         wish['deep'] = a.deep == 'yes'
     if a.mode:
         wish['mode'] = a.mode
+    if getattr(a, 'eagle_eye', None):
+        wish['eagle_eye'] = a.eagle_eye == 'yes'
     if wish.get('at_least') and wish.get('at_most') and wish['at_least'] > wish['at_most']:
         die(f"at least {wish['at_least']} and at most {wish['at_most']} can't both hold")
     return {k: v for k, v in wish.items() if v is not None}
@@ -324,6 +326,8 @@ def main():
     ap.add_argument('--deep', choices=['yes', 'no'], default=None, help="the user's answer about deep clips")
     ap.add_argument('--mode', choices=['standard', 'quick'], default=None,
                     help='standard (default) or quick (only when the user asks: one read by Claude, no critic)')
+    ap.add_argument('--eagle-eye', choices=['yes', 'no'], default=None,
+                    help='the message said "eagle eye" (yes: any video, any mode) or "no eagle eye" (no)')
     a = ap.parse_args()
 
     pdir = project_dir(a.project)
@@ -334,6 +338,10 @@ def main():
     if a.margin < 45:
         die('--margin must be at least 45 s, so a 90 s clip always fits inside one part')
 
+    wish = update_wish(project, a)              # first: "eagle eye" in the message gives any video frame sheets (v3.4)
+    if wish != (project.get('wish') or {}):
+        project['wish'] = wish
+        save_json(pdir / 'project.json', project)
     from . import watch                         # gameplay and streams: the frame overview (fetch makes it since v2.7)
     from .kind import _video_file
     if watch.wanted(project)[0] and not (pdir / 'frames' / 'overview' / 'meta.json').exists():
@@ -345,10 +353,6 @@ def main():
         except (Exception, SystemExit) as e:
             print(f'   (frame overview skipped: {type(e).__name__}: {e})')
 
-    wish = update_wish(project, a)
-    if wish != (project.get('wish') or {}):
-        project['wish'] = wish
-        save_json(pdir / 'project.json', project)
     breaks = kind.active_breaks(project)
     target = clip_target(project, lines[0]['s'], lines[-1]['e'], wish, settings().get('max_clips', 20))
     from . import hints
@@ -432,6 +436,15 @@ def main():
                          'no critic, no repair round' if quick else
                          'standard' + (' + deep clips' if wish.get('deep') else '') + ' (quick only when the user asks)'))
     print(f'-> deep clips: {deep_line(project, wish, (lines[-1]["e"] - lines[0]["s"]) / 60)}')
+    from . import eagleeye
+    eagle_on, eagle_why = eagleeye.mode(project)
+    if eagle_on and not eagleeye.scan_ready(pdir, project):
+        mins = max(1, round(target['usable_min'] / 30))
+        print(f'-> eagle eye: on ({eagle_why}). Start  python run.py eagle {pdir.name}  in the background NOW, before '
+              f'the readers (the picture scan: about {mins} min here, no Claude usage); `zoom` shows its moments to the '
+              'eventfinder helpers')
+    else:
+        print(f'-> eagle eye: ' + ('on (the picture is already scanned)' if eagle_on else f'off ({eagle_why})'))
     if quick:
         if len(parts) == 1:
             print('\nnext (quick): read transcript.txt in full and write the FINAL clips.json (every clip with its '

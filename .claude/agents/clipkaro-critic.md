@@ -45,6 +45,12 @@ The owner watches every clip and decides what to post.
   lowers the hook.
 - AFTER THE CLIP: what comes right after the clip ends. The viewer never hears it. Use it only for
   the ending gate.
+- FRAMES (only on some clips, the ones with few words): a picture of 8 frames spread over the clip, the
+  time in the clip on each. Read it before you judge that clip. A clip like this is carried by what
+  is SEEN: a rescue, a chase, a crash or an explosion, a fight, a big moment in the story, or a
+  visible reaction on the webcam (a jolt, arms up, a big grin, hands on the head). Judge the hook,
+  payoff, emotion and share on the frames as much as on the words; never mark it down only because
+  few words are said. A frame of walking, a menu or a loading screen is not a moment.
 
 ## Gates: "pass", "fail" or "unsure", each with a reason that quotes the words
 - **alone (stands alone):** would a stranger understand who and what this is about from the clip
@@ -73,7 +79,7 @@ Use "unsure" only when you really can't tell.
 - 4: a satisfying twist or a strong landing
 - 5: memorable: the line people would repeat
 
-**emotion** (what a viewer feels from the words, and from the markers)
+**emotion** (what a viewer feels from the words, the markers and, when given, the frames)
 - 0: flat
 - 1: a little
 - 2: some feeling

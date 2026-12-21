@@ -286,6 +286,25 @@ changed. Only new ones were added.
     Studio forgets the hook-first order once the clip's edges change.
 - ↔ **A short hook now plays twice** *(v2.18)*: the cold open of before played its line once; the owner chose
   to hear it again in its own place, so the story still ends on it. Way back: `"short_hook": "once"`.
+- ⬆ **Eagle Eye: ClipKaro watches the video, not only hears it** *(v3.4, CK-005, 2026-12-21)*. Picking started
+  from the words, so a big moment on screen with few words (on the owner's laptop-mic GTA 6 stream: Lucia
+  dragging Jason to a boat while a police car explodes) or a silent reaction on the webcam (he moved as if he
+  got the injection's energy too) was missed. Now a picture scan by code (no Claude usage; the stream's 2 h 14 min
+  of real video in 5 min 49 s, processor and graphics card together, while the readers read) marks moments that
+  are loud and busy on screen while the streamer talks little, and moments where the webcam moves far more than
+  in the minutes around while he is quiet; about one per 2.5 minutes of real video, none near a reader's spot.
+  The eventfinder helpers look at them, three to a sheet (a row of 7 frames each; a webcam moment's row a frame
+  every 1.5 s with the webcam drawn big), and their clips become events like the readers'. Every helper packet
+  (the readers' close-ups too) now lists the game's game-over screens among the words ("[on screen: WASTED]"),
+  so no helper has to read small text on a frame. A clip idea with few words gets 8 frames in the critic's packet. The skill and
+  the picking rules keep wordless event clips. On by itself for gameplay and live streams in standard and deep
+  mode (the owner's rule); in quick mode and on every other video only when named ("eagle eye", which also
+  gives that video frame sheets and close-ups); never in live clipping. Nothing v1.1 did changes: words-led
+  picking, the readers' spots and their close-ups all stay as they were; Eagle Eye only adds.
+  - Way back: "no eagle eye" in a message; `"eagle_eye": "off"` for every video.
+  - Tested on the stream above: of its 52 moments the helpers made 8 clips the words had missed (the dock blast
+    and escape at 24:51, the standoff, fight and shootout, the burning house, the WASTED chair throw, his laugh at
+    the smoking car), and after webcam rows went to a frame every 1.5 s, the injection reaction (58:23) too.
 
 ## Cutting and editing
 
@@ -686,6 +705,12 @@ changed. Only new ones were added.
   - **Way back: quick mode** *(2026-11-13)*. Say "quick clip this" or "use fewer tokens", and
     Claude picks like v1.1 (one read, no helpers, no critic), with every other upgrade kept. It uses
     about half of standard.
+- ⚠ **Eagle Eye** *(v3.4)*: gameplay and live streams in standard and deep mode now also send the picture
+  scan's moments to the eventfinder helpers (about one per 2.5 minutes of real video) and give the critic
+  frames of its few-word ideas: about 5 to 7 percent more Claude usage on a long stream (measured on a 2 h 14 min
+  stream: 52 moments for 0.16M new tokens, $1.28, next to 3.36M for the whole run; about 600 tokens per critic
+  strip), plus the usual cost of the extra clips it finds. Waiting: the scan runs while the readers read (5 min
+  49 s for that stream), so a run is only about 1-2 minutes longer, plus the helpers' look at the moments. Way back: "no eagle eye"; `"eagle_eye": "off"`.
 - ⚠ **Hook first** *(v2.18)*: an idea that opens on a hook is scored in 2-3 orders, each one more clip in the
   critic's packets (about 1,000-2,000 tokens a run, three runs). A longer hook played once costs one judge,
   a clip in its own order three (about 30,000 tokens a judge, measured 2026-12-10). A hook played twice, the

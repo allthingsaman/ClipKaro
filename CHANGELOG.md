@@ -1,5 +1,18 @@
 # What's new
 
+## v3.4 (not released yet)
+
+- **Eagle Eye: ClipKaro watches the video, not only hears it.** In gameplay the game itself is often the clip:
+  a rescue, a chase, cars blowing up, while you say little or nothing; or you react on the webcam without a
+  word. Clips used to be found from the words, so such moments could be missed. Now a quick scan of the
+  picture (by code, no Claude usage, a few minutes for a long stream while the reading helpers read) marks
+  where a lot happens on screen and in the sound while you talk little, and where your webcam moves while you
+  are quiet; Claude's helpers look at those moments, three to a picture, and the good ones become clips. A clip
+  idea with few words also gets frames in front of the second opinion, so it is judged on what is seen. On by
+  itself for gameplay and live streams in standard and deep mode; say **eagle eye** to use it in quick mode or
+  on any other video (a podcast, a vlog); **no eagle eye**, or `"eagle_eye": "off"` in settings.json, turns it
+  off. It costs about 5 to 7 percent more of your Claude plan on a long stream. Never in live clipping.
+
 ## v3.3.1 (not released yet)
 
 - **Game event clips keep their whole start.** A clip that starts on something happening in the game, before

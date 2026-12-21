@@ -4201,3 +4201,183 @@ class FreeMemory(unittest.TestCase):
         with mock.patch.object(common.sys, 'platform', 'plan9'), mock.patch.dict('sys.modules', {'psutil': None}):
             self.assertIsNone(common.free_memory_gb())
             self.assertEqual(soundclean.sidon_piece(soundclean.free_memory_gb()), soundclean.DEFAULT_PIECE)
+
+
+class EagleEye(unittest.TestCase):
+    """CK-005 (v3.4): moments the picture shows and the words don't: quiet action, silent webcam reactions."""
+
+    STREAM = {'title': 'GTA 6 live', 'video_kind': {'live': True, 'gaming': True}}
+    PODCAST = {'title': 'My podcast with a friend', 'video_kind': {}}
+
+    def test_when_it_runs(self):
+        from clipper import eagleeye, watch
+        st, pod = self.STREAM, self.PODCAST
+        on = lambda p, cfg=None: eagleeye.mode(p, cfg or {})[0]                    # noqa: E731
+        self.assertTrue(on(st))                                                    # gameplay/stream, standard
+        self.assertTrue(on(dict(st, wish={'deep': True})))                         # deep (advanced)
+        self.assertFalse(on(dict(st, wish={'mode': 'quick'})))                     # basic: only when named
+        self.assertTrue(on(dict(st, wish={'mode': 'quick', 'eagle_eye': True})))
+        self.assertFalse(on(pod))                                                  # other videos: only when named
+        self.assertTrue(on(dict(pod, wish={'eagle_eye': True})))
+        self.assertTrue(on(dict(pod, wish={'mode': 'quick', 'eagle_eye': True})))
+        self.assertTrue(watch.wanted(dict(pod, wish={'eagle_eye': True}), {})[0])  # ... which then gets frame sheets
+        self.assertFalse(watch.wanted(pod, {})[0])
+        self.assertFalse(on(dict(st, wish={'eagle_eye': False})))                  # "no eagle eye"
+        self.assertFalse(on(st, {'eagle_eye': 'off'}))
+        self.assertTrue(on(dict(st, wish={'eagle_eye': True}), {'eagle_eye': 'off'}))   # the message beats the setting
+        self.assertTrue(on(pod, {'eagle_eye': 'on'}))
+        self.assertFalse(on(st, {'watch_gameplay': False}))                       # no frame sheets: nothing to add to
+        with mock.patch.dict(os.environ, {'CLIPKARO_LIVE': '1'}):                  # never in live clipping
+            self.assertFalse(on(dict(st, wish={'eagle_eye': True})))
+            self.assertFalse(watch.wanted(dict(pod, wish={'eagle_eye': True}), {})[0])
+
+    def test_the_webcam_is_measured_apart_from_the_game(self):
+        import numpy as np
+        from clipper import eagleeye
+        cam = {'x': 1500, 'y': 400, 'w': 320, 'h': 320}
+        keep, inner = eagleeye._masks(cam, 1920, 1080)
+        f = np.full((3, eagleeye.H, eagleeye.W), 100, np.uint8)
+        f[2][inner] = 200                                                          # only the webcam changes
+        game, camc, bright = eagleeye.measure(f, keep, inner)
+        self.assertTrue(np.isnan(game[0]))
+        self.assertAlmostEqual(float(game[1]), 0.0)
+        self.assertAlmostEqual(float(game[2]), 0.0)
+        self.assertAlmostEqual(float(camc[2]), 100.0)
+        self.assertAlmostEqual(float(bright[0]), 100.0)
+
+    def _project(self, d, breaks=(), minutes=20):
+        import numpy as np
+        p = Path(d)
+        (p / 'transcript').mkdir()
+        (p / 'frames').mkdir()
+        n = minutes * 60
+        proj = dict(self.STREAM, breaks=[{'n': i + 1, 'start': a, 'end': b, 'where': 'middle'}
+                                         for i, (a, b) in enumerate(breaks)])
+        (p / 'project.json').write_text(json.dumps(proj))
+        talk = [[float(t), float(t + 4), 0, 1.0] for t in range(0, n, 6) if not (480 <= t < 540 or 690 <= t < 790)]
+        (p / 'transcript' / 'voices.json').write_text(json.dumps({'v': 1, 'main': 0, 'lines': talk}))
+        np.save(p / 'frames' / 'loud.npy', np.zeros(n, np.float32))
+        rng = np.random.default_rng(7)
+        steps = n * eagleeye_fps()
+        game = (10 + rng.normal(0, 1.0, steps)).astype(np.float32)
+        cam = (1.0 + rng.normal(0, 0.1, steps)).astype(np.float32)
+        game[700 * 4:760 * 4] *= 2.6                                               # a quiet chase: 60 s of action
+        cam[500 * 4:503 * 4] = 25.0                                                # a silent jolt on the webcam
+        bright = np.full(steps, 90, np.float32)
+        return p, proj, {'game': game, 'cam': cam, 'bright': bright}
+
+    def test_a_quiet_chase_and_a_silent_jolt_are_found(self):
+        from clipper import eagleeye
+        with tempfile.TemporaryDirectory() as d:
+            p, proj, arr = self._project(d)
+            sig = eagleeye.signals(p, proj, arr)
+            ms = eagleeye.moments(p, proj, [], sig)
+            self.assertLessEqual(len(ms), max(4, round(20 / eagleeye.MIN_PER_MOMENT)))   # the cap holds
+            cams = [m for m in ms if m['where'] == 'webcam']
+            games = [m for m in ms if m['where'] == 'game']
+            self.assertTrue(any(495 <= m['at'] <= 510 for m in cams), ms)
+            self.assertTrue(any(695 <= m['at'] <= 765 for m in games), ms)
+            self.assertTrue(all(m['by'] == 'eagle' and m['why'].startswith('Eagle Eye: ') for m in ms))
+            # a spot the readers already named covers the chase: no second look there
+            ms2 = eagleeye.moments(p, proj, [{'at': 730.0}], sig)
+            self.assertFalse(any(abs(m['at'] - 730) < eagleeye.APART_S for m in ms2))
+
+    def test_nothing_inside_a_break_screen(self):
+        from clipper import eagleeye
+        with tempfile.TemporaryDirectory() as d:
+            p, proj, arr = self._project(d, breaks=[(690.0, 780.0), (490.0, 515.0)])
+            ms = eagleeye.moments(p, proj, [], eagleeye.signals(p, proj, arr))
+            self.assertFalse([m for m in ms if 490 <= m['at'] < 515 or 690 <= m['at'] < 780], ms)
+
+    def test_a_video_without_a_webcam_gets_only_game_moments(self):
+        import numpy as np
+        from clipper import eagleeye
+        with tempfile.TemporaryDirectory() as d:
+            p, proj, arr = self._project(d)
+            arr['cam'] = np.full(len(arr['cam']), np.nan, np.float32)
+            ms = eagleeye.moments(p, proj, [], eagleeye.signals(p, proj, arr))
+            self.assertTrue(ms)
+            self.assertEqual({m['where'] for m in ms}, {'game'})
+
+    def test_few_words_and_the_critic_frames_line(self):
+        import numpy as np
+        from clipper import critic, eagleeye
+        talk = np.zeros(100, np.float32)
+        talk[10:14] = 1                                                            # 4 s of talk in a 20 s clip
+        talk[40:56] = 1                                                            # 16 s of talk in a 20 s clip
+        with tempfile.TemporaryDirectory() as d:
+            self.assertTrue(eagleeye.few_words(Path(d), [[0, 20]], talk))
+            self.assertFalse(eagleeye.few_words(Path(d), [[38, 58]], talk))
+        tr = mock.Mock(lines_in=lambda a, b: [], silent=[], words=[], after=lambda t: '')
+        with mock.patch.object(critic, 'boundary_warnings', return_value=[]):
+            block = critic.clip_block(tr, None, 'K7', [[0.0, 20.0]], 'output/x/critic/frames/f-1.jpg')
+            self.assertIn('FRAMES (few words in this clip', block)
+            self.assertNotIn('FRAMES', critic.clip_block(tr, None, 'K7', [[0.0, 20.0]]))
+
+    def test_critic_strips_are_kept_for_a_second_round_and_old_ones_go(self):
+        import numpy as np
+        from clipper import eagleeye
+        talk = np.zeros(200, np.float32)
+        talk[60:80] = 1                                                            # the second idea is all talk
+        made = []
+
+        def fake_strip(pdir, project, ranges, f, video):
+            made.append(ranges)
+            f.write_bytes(b'jpg')
+            return True
+        with tempfile.TemporaryDirectory() as d:
+            pdir = Path(d) / 'output' / 'p'
+            cdir = pdir / 'critic'
+            (cdir / 'frames').mkdir(parents=True)
+            (cdir / 'frames' / 'f-oldround.jpg').write_bytes(b'jpg')                # an earlier round's strip
+            ideas = [{'ranges': [[0.0, 20.0]]}, {'ranges': [[60.0, 80.0]]}, {'ranges': [[100.0, 115.0]]}]
+            with mock.patch.object(eagleeye, 'mode', return_value=(True, '')), \
+                    mock.patch.object(eagleeye, 'talk_seconds', return_value=talk), \
+                    mock.patch.object(eagleeye, 'strip', side_effect=fake_strip), \
+                    mock.patch('clipper.watch._video', return_value=Path(d) / 'v.mp4'):
+                out = eagleeye.strips_for(pdir, {}, ideas, cdir)
+                self.assertEqual(sorted(out), [0, 2])                                # the talky idea gets none
+                self.assertFalse((cdir / 'frames' / 'f-oldround.jpg').exists())
+                self.assertEqual(len(made), 2)
+                self.assertEqual(eagleeye.strips_for(pdir, {}, ideas, cdir), out)   # a second round reuses them
+                self.assertEqual(len(made), 2)
+
+    def test_packets_list_the_game_over_screen_among_the_words(self):
+        from clipper import watch
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)
+            (p / 'transcript').mkdir()
+            (p / 'transcript' / 'words.json').write_text(json.dumps(
+                [{'w': 'bach', 's': 2560.0, 'e': 2560.4}, {'w': 'ke', 's': 2560.4, 'e': 2560.6}]))
+            (p / 'transcript' / 'sentences.json').write_text(json.dumps([{'s': 2560.0, 'e': 2560.6, 'i0': 0, 'i1': 1}]))
+            self.assertEqual(watch.transcript_near(p, 2550, 2590), ['  [2560.0-2560.6] bach ke'])   # no file: as before
+            (p / 'transcript' / 'gameover.json').write_text(json.dumps(
+                {'v': 1, 'screens': [[2573.51, 2578.01, 'WASTED', ''], [3165.2, 3169.7, 'WASTED', '']]}))
+            self.assertEqual(watch.transcript_near(p, 2550, 2590),
+                             ['  [2560.0-2560.6] bach ke', '  [2573.5-2578.0] [on screen: WASTED]'])
+            self.assertEqual(watch.transcript_near(p, 3100, 3120), ['  (nobody talks)'])
+
+    def test_the_message_word_is_recorded_and_eagle_events_are_marked(self):
+        import argparse
+        from clipper import parts, watch
+        a = argparse.Namespace(any_count=False, no_limit=False, clips=None, at_least=None, at_most=None, deep=None,
+                               mode=None, eagle_eye='yes')
+        self.assertTrue(parts.update_wish({}, a)['eagle_eye'])
+        self.assertFalse(parts.update_wish({}, argparse.Namespace(**dict(vars(a), eagle_eye='no')))['eagle_eye'])
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)
+            (p / 'frames').mkdir()
+            (p / 'frames' / 'spots.json').write_text(json.dumps(
+                [{'at': 100.0, 'where': 'game', 'why': 'reader'}, {'at': 3499.0, 'where': 'webcam', 'why': 'x', 'by': 'eagle'}]))
+            (p / 'frames' / 'zoom-batch-01.json').write_text(json.dumps(
+                [{'spot': 1, 'verdict': 'clip', 'event_at': 95.0, 'end': 120.0, 'where': 'game', 'title': 'a', 'why': 'b'}]))
+            (p / 'frames' / 'eagle-batch-01.json').write_text(json.dumps(
+                [{'spot': 2, 'verdict': 'clip', 'event_at': 3496.0, 'end': 3510.0, 'where': 'webcam', 'title': 'c',
+                  'why': 'reaction on webcam'}]))
+            ev = watch.collect(p)
+            self.assertEqual([e.get('by') for e in ev], [None, 'eagle'])
+
+
+def eagleeye_fps():
+    from clipper import eagleeye
+    return eagleeye.FPS

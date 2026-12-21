@@ -68,6 +68,12 @@ first time). "Only my voice" / "no game sound": add `--keep-db off`; "keep the g
 The video remembers it (kit.json): later edits of its clips need no option; "no sound cleanup":
 `--no-sound-cleanup`. Never suggest or use a cleaner on your own, even when the sound is bad: at most
 mention once in the report that "voice cleaning" exists. Transcription always uses the original sound.
+**Eagle Eye** (moments the picture shows and the words don't: a rescue, a chase, an explosion, a silent
+reaction on the webcam): **on by itself for gameplay and live streams in standard and deep mode**. Only when
+named ("eagle eye", "with eagle eye") in quick mode and on every other video (a podcast, a vlog), in any
+mode: pass `parts --eagle-eye yes`; that video then gets frame sheets, close-ups and `events` like gameplay.
+"No eagle eye": `parts --eagle-eye no`. Never in live clipping. settings.json `"eagle_eye"`: `"auto"` /
+`"on"` / `"off"`.
 
 **First, a quick look** (a few seconds, nothing is downloaded):
 ```
@@ -143,9 +149,12 @@ python run.py parts <project>                    # no number asked: ClipKaro dec
 python run.py parts <project> --at-least 10      # or --at-most 5, or --clips 8 (exactly)
 python run.py parts <project> --deep yes         # record the user's deep-clip answer (yes / no)
 python run.py parts <project> --mode quick       # only when the user asked for quick mode
+python run.py parts <project> --eagle-eye yes    # the message said "eagle eye" ("no eagle eye": --eagle-eye no)
 ```
-`parts` remembers the number, the deep answer and the mode in project.json, and prints
-`-> clips: 3 to 13`, `-> mode: ...` and `-> deep clips: ...`. **Deliver every decent clip in that range, best first** (deep clips count
+`parts` remembers the number, the deep answer, the mode and the Eagle Eye word in project.json, and prints
+`-> clips: 3 to 13`, `-> mode: ...`, `-> deep clips: ...` and `-> eagle eye: ...`. When it says
+**`eagle eye: on ... Start python run.py eagle <project> in the background NOW`**, start that first (in the
+background, no Claude usage; a few minutes for a long stream) and go on with the readers while it runs. **Deliver every decent clip in that range, best first** (deep clips count
 too): at least the lower number, more up to the higher one when the video has them, never padded
 with weak ones. The owner posts almost any decent clip, so don't hold good ones back. With "at
 least N" from the user, never fewer than N.
@@ -179,13 +188,15 @@ let the critic judge them (section 2a).
    files** (a line from the creator's teaser, or a "most replayed" peak, that no candidate covers),
    start one `clipkaro-part-reader` per focus file, all at once, then run `topics` again. Videos
    without a teaser or a replay curve simply have none.
-3b. **Frame sheets (gameplay and live streams only; `parts` printed `-> frame sheets`).** The readers got a
-   sheet of frames (one every 10 s) with their part and named spots worth a closer look. Run
-   `python run.py zoom <project>`: it makes close-ups (one frame a second) and packets. Start one
-   **`clipkaro-eventfinder`** helper per packet, all at once (without that helper type, a general helper
-   told to follow `.claude/agents/clipkaro-eventfinder.md`), then `python run.py zoom <project>` again: it
-   lists the events worth a clip (frames/events.json). After the final clips.json comes `run.py events`
-   (section 2a-1).
+3b. **Frame sheets (gameplay and live streams, or any video with Eagle Eye; `parts` printed `-> frame sheets`).**
+   The readers got a sheet of frames (one every 10 s) with their part and named spots worth a closer look. Run
+   `python run.py zoom <project>`: it makes close-ups (one frame a second) and packets, and with **Eagle Eye**
+   also `frames/eagle-batch-NN.txt`: the moments the picture scan found that no reader named (loud and busy
+   with few words, the webcam moving while the streamer is quiet), three to a sheet (it waits for the scan if
+   it still runs). Start one **`clipkaro-eventfinder`** helper per packet, zoom and eagle packets alike, all at
+   once (without that helper type, a general helper told to follow `.claude/agents/clipkaro-eventfinder.md`;
+   they can run next to the critic), then `python run.py zoom <project>` again: it lists the events worth a
+   clip (frames/events.json). After the final clips.json comes `run.py events` (section 2a-1).
 4. Read `topics.txt` (the topic map; look at its CHECK FIRST list). Then let the critic judge
    **all** candidates (section 2a) and pick from its list.
 
@@ -370,9 +381,13 @@ A picked clip that starts on a reaction now starts 1.5 s before its event (the e
 pause cuts in it); an event no clip shows becomes a new clip. For each, look at `frames/exact-<id>.jpg`
 (4 frames a second around the event): set the clip's `"event_at"` to the frame where it starts and put its
 `"sfx"` cue on that second; write the posting text (title, hook, caption, post) of every new clip.
+**Keep the new event clips** (with Eagle Eye on, v3.4): a big moment on screen, or a reaction seen on the
+webcam, is a clip idea like a spoken one, even with few or no words from the streamer. Never drop one for "no
+reaction in the words" or "only game dialogue"; drop only a near-copy of another clip or one the frames show
+is nothing (walking, a menu). Its words may be few: give it emojis and sound on what is seen.
 In quick mode, read the sheets yourself with the parts, write `frames/look_closer.json` (a list of
 `{"at", "where", "why"}`), and look at the close-ups yourself: write each packet's answer in the
-eventfinder's format.
+eventfinder's format (with Eagle Eye named in quick mode, its eagle packets too).
 
 ## 2a-2. Careful listening (noisy Hindi / Hinglish streams and gameplay; every mode, never in live clipping; after the final clips.json, before 2b)
 When `fetch` printed `-> careful listening:` with a second hearing, three voices and game sound have

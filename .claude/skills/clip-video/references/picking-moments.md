@@ -135,6 +135,12 @@ facecam`). Then these rules apply too:
   clips are for.
 - **Leave out stream housekeeping**: hello chat, "is the audio OK", viewer counts, subscribe
   requests, "I'm back", reading donations, setting up the scene.
+- **The gameplay itself can be the clip** (Eagle Eye, v3.4). A big moment on screen (a rescue, a chase,
+  cars blowing up, a fight, a turn in the story) is a clip idea even when the players say little, and so
+  is a reaction seen on the webcam without a word (a jolt, arms up, hands on the head, acting out what
+  happens in the game). Look at the frames before you judge such a moment; don't drop it for "no words"
+  or "only game dialogue". The owner's example: Lucia gives Jason an injection and he moves on the webcam
+  as if he got the energy too, without saying anything.
 
 ## Boast, then fail (gameplay story clips)
 The owner's favourite gameplay clip: someone promises, boasts or claims ("ye mission like a boss karenge",

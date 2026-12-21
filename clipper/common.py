@@ -120,6 +120,10 @@ DEFAULT_SETTINGS = {
     'high_fps': False,             # true: 50/60 fps videos give 50/60 fps clips (smoother, about 2x the edit time)
     'cam_zoom': 'auto',            # auto: a quick check per video; only a webcam with empty space gets zoomed clips
                                    # (CK-001..003) | always: every webcam clip | off
+    'eagle_eye': 'auto',           # Eagle Eye (CK-005): moments the picture shows and the words don't (quiet action,
+                                   # silent webcam reactions). auto: gameplay and live streams in standard and deep
+                                   # mode | on: every video, every mode | off. "eagle eye" / "no eagle eye" in the
+                                   # message decides for that video
     'sound_cleanup': 'off',        # the clips' sound, cleaned (CK-004): off (as recorded) | voice_cleaning (Sidon:
                                    # the voice rebuilt clean, also a far laptop mic; 493 MB, 2+ GB memory) |
                                    # noise_removal (DPDFNet: noise and game sound down, the voice as it was; 15 MB);

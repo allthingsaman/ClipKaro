@@ -152,6 +152,8 @@ clipper/                     the toolbox (Python)
     private.py    gameplay and streams: an email address or phone number said out loud (pieces said one right
                   after another, never everyday talk): hidden from the readers, cut out of clips
     watch.py      gameplay and streams: frame sheets for the readers, close-ups (zoom.py), events into clips (events.py)
+    eagleeye.py   Eagle Eye (v3.4): the picture scan (`run.py eagle`), the moments the words don't point at, their
+                  sheets for the eventfinders (via zoom.py), and frame strips for the critic's few-word ideas
     landscape.py  a 16:9 copy of finished clips: cut --landscape-copy (same timeline) + the standing edit's plan
                   redrawn for 1920x1080 (edit.write_ass with a frame size) + its sound
     subtitles.py  English gameplay: the game's own subtitles read on screen (rapidocr, English PP-OCRv5) -> game lines
@@ -699,6 +701,53 @@ zooms, no caption across a layout switch) holds; the captions sit on the lower s
 when they talk alone for 6 s, else everyone. Tested on 3 minutes of a Hinglish panel podcast (three on a sofa,
 two-shots and close-ups between): every wide shot stacked all three, two-shots split as before, close-ups
 cropped; 4 of 6 voices placed. Signals cache version 3 (re-cut clips measure again).
+
+### 5.4b-2d Eagle Eye: moments the picture shows (v3.4: `eagleeye.py`, `watch.zoom`, `watch.collect`, `critic.clip_block`)
+Picking starts from the words: the readers name spots for close-ups mostly where the words point, the critic reads
+words only, and `motion.json` marks only bursts far above the whole video's usual movement. On the owner's laptop-mic
+GTA 6 stream (20 Dec 2026) that missed two scenes with almost no words from him (a rescue on a dock with a police car
+exploding, and an injection in an ambulance that he answered with a silent move on the webcam).
+
+**When** (`eagleeye.mode`): settings.json `"eagle_eye"` `"auto"` (default) turns it on where `watch.wanted` holds
+(gameplay and live streams) in standard and deep mode; quick mode and every other video only with
+`parts --eagle-eye yes` (the message said "eagle eye"), which also makes `watch.wanted` true (`eagleeye.forced`), so
+that video gets frame sheets, close-ups and `events`. `--eagle-eye no`, `"off"` and live clipping (`CLIPKARO_LIVE`)
+turn it off; `"on"` is every video in every mode.
+
+**The scan** (`eagleeye.scan`, `run.py eagle`, started in the background when `parts` says so): the video in 10-minute
+pieces (pieces wholly inside a break screen skipped) read at 4 frames a second, 192x108 grey, by a processor worker
+(`-threads cores-2 -skip_loop_filter all -flags2 fast`) and, when `gpu.cuda_device_count()` and `ffmpeg -hwaccels`
+allow, a graphics-card worker (`-hwaccel cuda`) at the same time; on the owner's laptop 18x and 12x realtime. A
+graphics-card piece that fails goes back to the processor. `measure` gives per step the mean change of the picture
+outside the webcam box (1 px margin), the mean change inside the webcam's inner 15-85 % (a round webcam has game at
+its corners) and the brightness. Saved in `frames/eagle-scan.npz` with a signature (scan version, video name and
+size, webcam box); `frames/eagle-scan.progress` is the heartbeat `zoom` waits on.
+
+**The moments** (`eagleeye.signals`, `eagleeye.moments`): per second, seconds in a break or black (brightness < 16)
+left out; the picture's change as a 5 s median (a scene cut alone is no action) against both the stream's usual
+gameplay and the 2 minutes around (`busy`); the webcam's change held 0.5 s against the 2 minutes around, its excess
+over 2x summed over 8 s (`cam_move`); the sound's jump (`watch.loudness`); and the streamer's talk (voices.json's
+main voice, else any word). Code can't tell meaning (on that stream 114 loud moments and 92 silent webcam jumps
+looked alike), so each signal is ranked within the video (0-1 over its real seconds) after a 12 s window maximum:
+`action = (sound rank + busy rank) x (0.6 + 0.4 x quiet)` and `reaction = cam_move rank` where the streamer talks at
+most 30 % of the 11 s around. About one moment per 2.5 minutes of real video (at least 4), a quarter of them webcam
+ones, 20 s apart and from every spot the readers named. On the stream: the injection reaction 9th of the webcam list,
+the dock scene 17th, 29th and 36th of the action list.
+
+**The look** (`eagleeye.packets`, from `watch.zoom`): each moment is a row of 7 frames, one every 3 s from 12 s
+before it (the webcam inset large for webcam moments), 3 rows to a sheet (`frames/eagle-NNN.jpg`), 30 moments per
+packet (`frames/eagle-batch-NN.txt`), numbered after the readers' spots in `frames/spots.json` (`"by": "eagle"`).
+The same `clipkaro-eventfinder` answers them (its "Eagle Eye packets" part: wordless action and webcam reactions
+count; `end` may be past the row, at most 40 s); `watch.collect` reads both kinds and marks Eagle Eye events
+`"by": "eagle"`. A row costs about a third of a close-up's picture.
+
+**The critic** (`eagleeye.strips_for`, `critic.prepare`): with Eagle Eye on, an idea whose streamer talks less than
+35 % of its time gets `critic/frames/f-<hash>.jpg` (8 frames spread over its pieces, the time in the clip on each;
+at most 12 per round, the fewest words first) and a `FRAMES` line in its block; the critic's instructions say to
+judge such a clip on what is seen. The webcam is drawn in its own shape at 100 px high in a 320x180 tile (bigger
+than on the frame sheets, smaller than on Eagle Eye's webcam rows, so the game still shows around it). The file name
+is a hash of the ranges, the same in every run (no label leaks); a repair round reuses its strips, and strips no
+packet points at any more are deleted.
 
 ### 5.4b-4 The Hinglish speech model (v2.3: `fetch.hinglish_model`, `romanize.ROMAN_RESPELL`)
 With an NVIDIA card and English-letter captions, Hindi and Hinglish videos are written down by
