@@ -687,7 +687,7 @@ class EdgeFlash(unittest.TestCase):
         self.assertEqual(cut.merge_edge_slivers(shots[:2]), shots[:2])     # nothing short: unchanged
 
     def test_a_cut_deep_in_a_kept_lead_in_or_tail_moves_nothing(self):
-        # v3.3.1, the buggy clip of 21 Dec: an event clip starts 15 s before anyone talks, and a camera cut
+        # v3.4, the buggy clip of 21 Dec: an event clip starts 15 s before anyone talks, and a camera cut
         # 9 s into that quiet start moved the clip's start past it (19 s became 4 s, the event was lost)
         def scores(cut_at):
             return lambda t0, dur: [(t0 + i * 0.04, 0.9 if abs(t0 + i * 0.04 - cut_at) < 0.02 else 0.01)
@@ -702,6 +702,14 @@ class EdgeFlash(unittest.TestCase):
         last_e = self.words[-1]['e']
         clip = {'ranges': [[10.0, last_e + 5.0]], 'keep_whole': [[last_e, last_e + 5.0]]}
         self.assertEqual(cut.edge_trims(clip, self.words, 25.0, scores(last_e + 2.0)), {})
+
+    def test_the_check_measures_a_kept_quiet_start(self):
+        # v3.4: an Eagle Eye clip 6 s of picture before its first word, kept whole: `cut --check` said 14 s for 21 s
+        first, last = self.words[0]['s'], self.words[-1]['e']
+        plain = {'ranges': [[first - 6.0, last]]}
+        kept = dict(plain, keep_whole=[[first - 6.0, last]])
+        self.assertLess(cut.clip_length(plain, self.words), last - first + 1.0)       # trimmed to the words
+        self.assertAlmostEqual(cut.clip_length(kept, self.words), last - first + 6.0, places=2)
 
     def test_no_cut_no_change(self):
         self.assertEqual(self.trims(-100), {})

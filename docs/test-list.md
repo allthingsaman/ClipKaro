@@ -3,8 +3,8 @@
 Everything built after **v2.7.1** (the stable version before 3.0) is tested here, by you. It was released as
 **v3.0** on 10 December 2026, and **v3.1** (PostKaro offered at install, sound effects at setup: section 3) on
 11 December 2026, and **v3.2** (the webcam zooms in on you, 60 fps clips: section 3) on 19 December 2026; **v3.3**
-(voice cleaning and noise removal: section 3) on 21 December 2026. **v3.4** (Eagle Eye: section 3) is built and
-not released yet; your notes become the fixes of **v3.4.1**. That is ClipKaro **v2.8 to v3.1** and PostKaro **0.9.0 to 0.10.1** (plus the Studio's hook
+(voice cleaning and noise removal: section 3) and **v3.4** (Eagle Eye: section 3) on 21 December 2026; your notes
+become the fixes of **v3.4.1**. That is ClipKaro **v2.8 to v3.1** and PostKaro **0.9.0 to 0.10.1** (plus the Studio's hook
 switch, PostKaro 0.18.1, and its header fix, 0.18.2).
 
 How it goes (decided 2026-11-23):
@@ -26,7 +26,7 @@ Of the 108 checks: **36 ticked** (✅), **25 quick looks** (👀), **46 to test*
 2026-12-11: section 3. v3.2, the webcam zoom and 60 fps clips, on 2026-12-19: section 3 too. v3.3, voice cleaning
 and noise removal, on 2026-12-21: section 3 too. v3.4, Eagle Eye, on 2026-12-21 as well: section 3 too.)
 
-The automatic tests (`python run.py test --full`: 269 tests, including a tiny made-up video from start to end) all
+The automatic tests (`python run.py test --full`: 270 tests, including a tiny made-up video from start to end) all
 pass. They prove the code works, not that the clips look right.
 
 ---
@@ -506,4 +506,4 @@ Under the box that failed, write:
 
 For example: "Following, clip 3 of the class video, 0:21: he walks off the right side for a second, the camera
 catches up late." These notes are the finishing touches. Claude fixes them one by one, you check the fixes, and
-then the fixes are released as v3.3.1.
+then the fixes are released as v3.4.1.

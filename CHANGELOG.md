@@ -1,6 +1,6 @@
 # What's new
 
-## v3.4 (not released yet)
+## v3.4 (21 December 2026)
 
 - **Eagle Eye: ClipKaro watches the video, not only hears it.** In gameplay the game itself is often the clip:
   a rescue, a chase, cars blowing up, while you say little or nothing; or you react on the webcam without a
@@ -12,13 +12,14 @@
   itself for gameplay and live streams in standard and deep mode; say **eagle eye** to use it in quick mode or
   on any other video (a podcast, a vlog); **no eagle eye**, or `"eagle_eye": "off"` in settings.json, turns it
   off. It costs about 5 to 7 percent more of your Claude plan on a long stream. Never in live clipping.
-
-## v3.3.1 (not released yet)
-
+- **The helpers read the game's own game-over screens.** Every packet of frames now lists a WASTED or FAILED
+  screen among the words, so no helper has to read small text on a frame.
 - **Game event clips keep their whole start.** A clip that starts on something happening in the game, before
   anyone talks, could lose its start (and the event itself) when the game's camera changed in that quiet
   stretch: a 19-second clip of a buggy flipping over came out 4 seconds long. Fixed; other clips are cut exactly
   as before.
+- **The cut check measures a quiet start it keeps.** It said "14 s, too short" for a 21-second clip whose first
+  seconds are picture only. Fixed; it was only a wrong warning.
 
 ## v3.3 (21 December 2026)
 

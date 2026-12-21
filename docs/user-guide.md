@@ -183,6 +183,9 @@ Some examples:
 - "use yellow captions" · "use #00E5FF as the caption colour"
 - "Hindi captions in Hindi letters" (instead of English letters)
 - "it's a gameplay video" (usually not needed: see below)
+- "voice cleaning" (your mic was bad or far away: the voice comes out clean and close) · "noise removal"
+  (noise and game sound go down, your voice stays as it was)
+- "eagle eye" (also look at the picture for moments, on any video) · "no eagle eye"
 
 **Long videos** need no special words either. A video of an hour or more is read in parts of
 about 20 minutes, all at the same time (Claude says, for example, "Reading the video in 6 parts at
@@ -253,6 +256,19 @@ after: the bike catches fire, the chair breaks, the car flips. For gameplay and 
 helpers look at the video too (a frame every 10 seconds, with the loud moments marked), take a closer look
 where something happens, and the clip then starts at the moment itself, not when the talking starts.
 Podcasts and talks are not affected.
+
+**Eagle Eye: moments nobody talks about.** Sometimes the game itself is the clip: Lucia drags Jason to a
+boat while a police car blows up, and you hardly say a word. Or you react on your webcam without a sound.
+Since 3.4, while Claude reads the words, your computer scans the whole video (no Claude, a few minutes)
+and marks the moments where the game gets busy and loud while you are quiet, or where your webcam moves
+much more than usual. Claude's helpers look at frames of each one, and the good ones become clips. It is
+on by itself for gameplay and live streams in standard and deep mode. In quick mode, or on a podcast or
+any other video, say "eagle eye" to use it; say "no eagle eye" to skip it. It uses about 5 to 7 percent
+more of your Claude plan on a long stream.
+
+**Your webcam, framed.** In gameplay clips the game sits on top and your webcam below. When you sit to one
+side of your camera and the rest is empty room, the webcam zooms in on you by itself and follows you when
+you move (a quick look once per video decides; no Claude).
 
 **Careful listening on noisy streams.** When you and your friends talk over game sound in Hindi or
 Hinglish, one speech model gets many words wrong. With an NVIDIA graphics card, ClipKaro has two more
@@ -397,8 +413,8 @@ text Claude reads and writes):
 | | 30-minute podcast | 30-minute gameplay stream |
 |---|---|---|
 | Quick ("quick clip this") | about 0.3 million tokens | about 0.45 million |
-| Standard (the default) | about 0.6 million | about 0.75 million |
-| Deep ("deep clip this") | about 1.1 million | about 1.25 million |
+| Standard (the default) | about 0.6 million | about 0.8 million (with Eagle Eye) |
+| Deep ("deep clip this") | about 1.1 million | about 1.3 million (with Eagle Eye) |
 
 To see what that means for your own plan, type `/usage` in Claude Code before and after your first
 video. On Claude's Pro plan, quick mode is the everyday choice. More numbers:

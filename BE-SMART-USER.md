@@ -27,7 +27,8 @@ what it needs, and judge only as carefully as the video deserves.
 | **10-21 minutes** | Standard | The critic finds the strongest 3-5. Deep isn't offered: too short for a story spread across it. |
 | **21-40 minutes** | Standard | ClipKaro asks once about deep clips: say **no** unless you know a story comes back later in the video. |
 | **A podcast or interview, 40 minutes or more** | Standard, or **Deep** when a question and its answer are far apart | This is what deep clips are made for. Often none is good enough, and Claude says so honestly. |
-| **Gameplay or a live stream** | Standard | The jokes and reactions are local (a fail and the laugh right after it). Deep only for long streams with callbacks ("like a boss" ... then the fail 20 minutes later). |
+| **Gameplay or a live stream** | Standard | The jokes and reactions are local (a fail and the laugh right after it). Deep only for long streams with callbacks ("like a boss" ... then the fail 20 minutes later). Standard and deep also get **Eagle Eye** by themselves: quiet action and your silent webcam reactions become clips too. |
+| **Gameplay, but you're saving your plan** | Quick | No Eagle Eye in quick mode unless you say "eagle eye" (then the quiet action is found too, for about 5 percent more). |
 | **Many videos in one day / you're near your plan's limit** | Quick | About half of Standard. Read the captions yourself before posting: Quick doesn't check them. |
 | **A test, or "is this video even worth it?"** | Quick + "show me the moments before you cut them" | You see the ideas first and stop if nothing is good. |
 | **Someone else's video** (you clip a channel you like) | Standard | Fine, but PostKaro will warn about copyright: your choice. |
@@ -60,6 +61,10 @@ Put everything in **one message**: it saves a round trip (and usage). Any langua
 | No credit / no logo / no outro | "no credit" · "no logo" · "no outro" | |
 | One of your brands | "Brand: mychannel" | That brand's logo, outro and credit text (a folder in `brand`). Checked before the download starts. |
 | Hindi letters in captions | "Hindi captions in Hindi letters" | Devanagari instead of Roman Hinglish. |
+| A bad or far-away mic | "voice cleaning" | Your voice rebuilt clean and close (about a minute more per clip; a 493 MB download the first time). No Claude usage. |
+| Noise or a loud game, a good mic | "noise removal" | Noise and game sound go down, your voice stays as recorded (about 20 s a clip). No Claude usage. |
+| Moments the picture shows, on any video | "eagle eye" | ClipKaro also watches the picture: a quiet chase, a crash with nobody talking, a silent laugh. Already on for gameplay and streams in standard and deep mode; say it in quick mode or on a podcast. About 5 to 7 percent more usage. |
+| Skip the picture check | "no eagle eye" | Saves those 5 to 7 percent on a gameplay video where only the talk matters. |
 | A fix after you watched | "clip 2 starts too early" · "in clip 4, 'bow' should be 'boat'" | Only that clip is made again. |
 
 **Examples of one good message:**
@@ -67,6 +72,7 @@ Put everything in **one message**: it saves a round trip (and usage). Any langua
 - *"quick clip this: (path to my video), only the parts about the trailer"*
 - *"deep clip this: (link to a 1-hour podcast), at least 8 clips, hook title"*
 - *"clip this stream: (path), no limit, show me the moments before you cut them"*
+- *"quick clip this: (my gameplay video), eagle eye, voice cleaning"* (light on your plan, still finds the quiet action)
 
 **Things you never need to say:** that it's gameplay, a stream, a podcast with two people, or Hinglish.
 ClipKaro sees that by itself (webcam layout, break screens left out, split screens, Roman Hinglish captions,
@@ -89,7 +95,9 @@ careful listening on noisy Hindi streams with an NVIDIA card).
 9. **On a small plan:** Google Antigravity's free plan is usually enough for about one video per session.
 
 **Gameplay and streams cost a little extra in every mode** (about 0.15 million tokens per 30 minutes: the word check
-of every clip and the frame sheets). That's what keeps captions right on noisy Hindi streams: worth it.
+of every clip and the frame sheets). That's what keeps captions right on noisy Hindi streams: worth it. In standard
+and deep mode, **Eagle Eye** adds about 5 to 7 percent more (0.16 million tokens on a 2½-hour stream); its picture
+scan itself is free (your computer does it while Claude reads). Say "no eagle eye" when only the talk matters.
 
 ---
 

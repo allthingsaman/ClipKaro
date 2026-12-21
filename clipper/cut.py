@@ -371,6 +371,14 @@ def snap_piece(clip, s, e, words):
     return (trim['s'], trim['e'], r[2], r[3]) if r and trim else r
 
 
+def clip_length(clip, words):
+    """The clip's length as the cut makes it (before pause cuts): each piece snapped like snap_piece, so a quiet
+    start or end kept whole (keep_whole, an event clip's lead-in) counts (v3.4: `cut --check` said 14 s for a
+    21 s clip)."""
+    made = [snap_piece(clip, s, e, words) for s, e in clip['ranges']]
+    return sum(x[1] - x[0] if x else e - s for x, (s, e) in zip(made, clip['ranges']))
+
+
 # ---------- no flash of another shot at a piece's edge ----------
 # A camera cut in a piece's last frames shows a few frames of the next shot: a flicker of another face
 # as the clip ends (5 of the 106 test clips, found by qa). The shot detector ignores cuts that close to
@@ -385,7 +393,7 @@ EDGE_WORD_GAP = 0.03       # a moved edge stays at least this far from the word
 EDGE_HOLD = 0.50           # at most this much of a still frame at an edge
 EDGE_MIN_SHOT = 0.6        # a framing switch (split <-> speaker) never leaves a piece's first / last shot shorter
 EDGE_ZONE = 0.6            # a flash lives only in a piece's first / last frames: a cut further in is the clip's own
-                           # (v3.3.1: an event clip's 15 s quiet lead-in lost its start, and its event, to a cut in it)
+                           # (v3.4: an event clip's 15 s quiet lead-in lost its start, and its event, to a cut in it)
 
 
 def scene_scores(video, t0, dur):
@@ -1051,7 +1059,7 @@ def main():
         if want and cid not in want:
             continue
         snapped = [snap_range(s, e, words) for s, e in clip['ranges']]
-        total = sum(x[1] - x[0] if x else e - s for x, (s, e) in zip(snapped, clip['ranges']))
+        total = clip_length(clip, words)
         msgs = boundary_warnings(clip['ranges'], words)
         for k, (x, (s, e)) in enumerate(zip(snapped, clip['ranges']), 1):   # v2.9: shown as given, not skipped
             if x is None:

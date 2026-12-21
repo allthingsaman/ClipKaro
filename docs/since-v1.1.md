@@ -492,8 +492,13 @@ changed. Only new ones were added.
   crash comes first, the words later) was moved to start after a camera cut in that stretch: a 19 s clip of a
   buggy flipping over came out 4 s long, without the flip. The same could happen to a kept ending (the blast
   after the last word). Now only a cut in a piece's first or last 0.6 s counts as a flash, as was meant.
-  *(v3.3.1, 2026-12-21, found while clipping the owner's laptop-mic stream)*
+  *(v3.4, 2026-12-21, found while clipping the owner's laptop-mic stream)*
   - Way back: none needed (it was a fault); every other clip is cut exactly as before.
+- ⬆ **`cut --check` measures a kept quiet start.** A clip whose first seconds are picture only, kept whole
+  (an Eagle Eye clip, an event clip's lead-in), was reported as "length 14s is outside 15-90 s" while the cut
+  made it 21 s: the check measured from the first word. It now measures each piece the way the cut makes it.
+  *(v3.4, 2026-12-21)*
+  - Way back: none needed (a wrong warning); nothing about the cut changes.
 - ⬆ **No sound spike at a clip's very first moment.** A loud sound in a clip's first milliseconds made
   the sound encoder overshoot, whatever the limiter did, so the quality check failed the clip (clip 149
   of a GTA stream: -0.7 dB at 12 ms, the limit is -1). Now the sound fades in over 30 ms at the very

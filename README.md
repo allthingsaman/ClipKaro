@@ -14,9 +14,9 @@ Reels and TikTok**: framed on whoever is talking, opening on the best line, with
 word by word. It's free, it runs on your own computer, and it works just as well for **Hindi and
 Hinglish** as for English.
 
-> 🆕 **ClipKaro 3.0 is out:** clips that open on their best line, a page to fix a clip by clicking, a brand
-> per channel, b-roll, compilations across streams, learning from your views and more.
-> [What's new](#whats-new-in-30). Already using ClipKaro? Tell Claude "update ClipKaro".
+> 🆕 **ClipKaro 3.4 is out:** Eagle Eye watches the picture, so quiet action and your silent reactions on the
+> webcam become clips too; voice cleaning for a bad mic; the webcam zooms in on you.
+> [What's new](#whats-new). Already using ClipKaro? Tell Claude "update ClipKaro".
 
 > 💡 **Use it smartly:** [BE-SMART-USER.md](BE-SMART-USER.md) shows which mode fits which video (quick, standard,
 > deep), what to type for each kind of video, and how to get the best clips with the least of your Claude plan.
@@ -38,11 +38,22 @@ you:  clip this video: https://youtu.be/...
 > **New to all this?** Start with the **[user guide](docs/user-guide.md)**: simple steps, no coding
 > needed.
 
-## What's new in 3.0
+## What's new
 
 Everything below works by itself unless it says "ask". Every change has a way back:
 [docs/since-v1.1.md](docs/since-v1.1.md). Details of each version: [CHANGELOG.md](CHANGELOG.md).
 
+**New in 3.2 to 3.4**
+- 🦅 **[Eagle Eye](#eagle-eye)** (3.4): ClipKaro watches the picture, not only the words. A quiet chase,
+  a crash with nobody talking, or your silent reaction on the webcam can now become a clip. On by itself
+  for gameplay and live streams.
+- 🎧 **Voice cleaning and noise removal** (3.3, ask): "voice cleaning" makes a bad or far-away mic sound
+  clean and close; "noise removal" takes noise and game sound down and leaves your voice as it is.
+- 🔍 **The webcam zooms in on you** (3.2): when you sit to one side of your camera, gameplay clips zoom into
+  the webcam around you and follow you when you move. **60 fps clips** when you switch them on
+  (`"high_fps": true`).
+
+**In 3.0**
 - 🪝 **[Hook first](#hook-first)**: a clip can open on its best line even when it
   was said later, then go back and tell the story.
 - 🖱️ **[The review Studio](#studio)** in PostKaro: fix a clip by
@@ -156,6 +167,7 @@ fall in the picture; the mumbled words after it get no caption rather than a wro
 A long stream where you and your friends play and talk on voice chat needs nothing but the link:
 - **It watches the game, not just the words.** A clip starts at the crash or the fall, not at the shout
   after it, and a quiet second where something happens on screen stays in.
+- **Eagle Eye** (3.4) also finds the moments nobody talks about: [see below](#eagle-eye).
 - **Careful listening.** On noisy Hinglish streams two more speech models check every caption word (with
   an NVIDIA card); words nobody can make out get no caption.
 - **Your friends count like you.** Their banter and roasts become clips, with captions; the game
@@ -164,6 +176,31 @@ A long stream where you and your friends play and talk on voice chat needs nothi
   credit, and an email address or phone number said on stream cut out.
 
 Podcasts and talks aren't touched by any of this.
+
+<a id="eagle-eye"></a>
+
+### 🦅 Eagle Eye: the moments nobody talks about (3.4)
+
+<p align="center">
+  <img src="docs/media/eagle-eye.gif" alt="Left: the owner's 2.5-hour GTA 6 stream at 1:58:13, a garage scene; the car he brought pours smoke and he cracks up on the round webcam. Right: the vertical clip ClipKaro made of it, the game on top and his laugh below, with Hinglish captions." width="800">
+</p>
+<p align="center"><sub>Real output from the owner's own GTA 6 stream, recorded on a laptop mic. No line of talk pointed at this
+moment: Eagle Eye found it in the picture.</sub></p>
+
+In gameplay the game itself is often the clip: a rescue, a chase, cars blowing up, while you hardly say a word. Or
+you react on your webcam without a sound. ClipKaro used to find clips through the words, so these could be missed.
+- **It watches the picture.** While Claude reads the words, your computer scans the whole video (no Claude, about
+  6 minutes for a 2-hour stream, done before the reading is): where the game is busy and loud while you say
+  little, and where your webcam moves far more than usual while you are quiet.
+- **Claude's helpers look at each moment** as a row of frames (a frame every 1.5 seconds for a webcam moment, your
+  webcam drawn big), and the good ones become clips that start at the moment itself.
+- **Wordless clips get a fair score:** a clip idea with few words shows its frames to the second opinion.
+- **On a real 2.5-hour stream** it found 8 clips the words had missed: a police car blast and a boat escape, a
+  shootout, a burning house that blows up, a WASTED with the streamer throwing himself back in his chair, and the
+  laugh above.
+- **When:** by itself for gameplay and live streams in standard and deep mode. Say **"eagle eye"** in quick mode
+  or on any other video (a podcast, a vlog), **"no eagle eye"** to skip it. Never in live clipping. It adds about
+  5 to 7 percent to your Claude usage on a long stream.
 
 <a id="compilations"></a>
 
@@ -351,6 +388,7 @@ the same in every mode: the framing, the captions, the edit, Hinglish, gameplay 
 | **Hook first** (open on the best line said later) | short hooks only (5 s or less) | yes, the critic picks the order | yes |
 | **Caption check** (Claude fixes misheard words, like "sorry" written as "saari") | no | yes | yes |
 | **Deep clips** (two moments far apart joined into one story, checked by 3 honesty judges) | no | no | yes |
+| **Eagle Eye** (gameplay and streams: moments the picture shows, like a silent reaction on your webcam) | when you say "eagle eye" | yes | yes |
 | **How much of your Claude plan** (measured, for a 30-minute video) | about 0.3 million tokens | about 0.6 million | about 1.1 million |
 | **How long it takes** | fastest | a few minutes more | the longest |
 | **Best for** | short videos, many videos a day, saving your plan, a quick first look | most videos: the best clips without thinking about it | long podcasts and interviews (40 minutes or more) where a question and its answer are far apart |
@@ -542,6 +580,8 @@ Add your wishes to the same message, in normal words (English, Hindi or Hinglish
 - "hook title" (a big 3-6 word title for the first seconds; only when you ask) · "no emojis"
 - "add b-roll" (a picture or a short trailer piece over the speaker when a film, place or person is named)
 - "Brand: mychannel" (that channel's logo, outro and credit) · "no logo" · "no outro" · "no credit"
+- "voice cleaning" (a clean, close voice from a bad mic) · "noise removal" (noise and game sound down, your voice as it is)
+- "eagle eye" (also find the moments the picture shows, on any video or in quick mode) · "no eagle eye"
 - "use #00E5FF as the caption colour" · "Hindi captions in Hindi letters"
 - "it's a gameplay video" · "keep it wide (16:9)" · "landscape copy" (a wide copy next to the standing clip) · "export to resolve" (finish a clip in DaVinci Resolve) · "the video is in English"
 - After you see the clips: "clip 2 starts too early" · "make clip 1 shorter" · "use yellow captions"
