@@ -9,7 +9,8 @@ captions carry the words and short labels say what happens. Made with ffmpeg onl
 about 1-6 MB each. caption-looks needs the clip rendered in each look first (output/zz-looks/<look>.mp4, with
 edit --look; that scratch project was deleted after the picture was made).
 
-eagle-eye is from the owner's laptop-mic GTA 6 stream of 20 December 2026 (clip 42 of that project).
+eagle-eye is from the owner's laptop-mic GTA 6 stream of 20 December 2026 (clip 11 of that project: the
+ambulance chase, at his wish a fight in place of the garage laugh of clip 42).
 
 Kept as they are, made from videos no longer on the laptop: live-clipping (live_demo made it), the two
 gameplay GIFs, and three from public podcasts on YouTube shown as demos (deep-clip, two-people and
@@ -277,15 +278,17 @@ def demos():
             labels=[(0, 4.7, '1. It opens on the best line, said at 4:01'),
                     (4.7, 10.0, '2. A flash, and back to the story at 3:19'),
                     (10.0, 15.5, '3. The story ends on that line again')], colors=64, fps=6),
-        # Eagle Eye (3.4): a silent reaction on the webcam that no line of talk pointed at
+        # Eagle Eye (3.4): the ambulance chase, where he hardly talks: Eagle Eye caught his silent grin (58:23),
+        # the frame sheets the police car going up in flames (59:03), both in one clip
         'eagle-eye': lambda: make(
-            'eagle-eye', project('v2963910360'), 42, 0.0, 15.2, 'Eagle Eye: a moment the words missed',
+            'eagle-eye', project('v2963910360'), 11, 0, 0, 'ClipKaro watches the picture: a police chase',
             OWN + 'GTA 6 stream (laptop mic)', moments_label=False,
-            marks=[(7093.5, 'found in the picture 1:58:13', 'left')],
-            labels=[(0, 3.0, '1. The garage looks at the car he brought'),
-                    (3.0, 7.0, '2. Smoke pours out of it'),
-                    (7.0, 11.5, '3. He cracks up on the webcam'),
-                    (11.5, 15.2, '4. Eagle Eye found it in the picture')], colors=64, fps=6),
+            windows=[(6.0, 10.5), (20.0, 29.0), (33.5, 38.5)],
+            marks=[(3503.0, 'Eagle Eye 58:23', 'left'), (3542.7, 'blast 59:03', 'right')],
+            labels=[(0, 4.5, '1. Eagle Eye: his silent grin, 58:23'),
+                    (4.5, 9.0, '2. The police chase the ambulance'),
+                    (9.0, 13.5, '3. Jason fires back, sparks fly'),
+                    (13.5, 18.5, '4. A police car goes up in flames')], colors=56, fps=5),
         # a compilation from more than one stream
         'compilation': lambda: clip_only(
             'compilation', edited(project('zz-comptest'), 1), [(0.0, 5.5), (10.2, 15.7), (19.3, 24.8)],

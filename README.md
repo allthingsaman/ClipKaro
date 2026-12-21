@@ -182,10 +182,10 @@ Podcasts and talks aren't touched by any of this.
 ### 🦅 Eagle Eye: the moments nobody talks about (3.4)
 
 <p align="center">
-  <img src="docs/media/eagle-eye.gif" alt="Left: the owner's 2.5-hour GTA 6 stream at 1:58:13, a garage scene; the car he brought pours smoke and he cracks up on the round webcam. Right: the vertical clip ClipKaro made of it, the game on top and his laugh below, with Hinglish captions." width="800">
+  <img src="docs/media/eagle-eye.gif" alt="Left: the owner's 2.5-hour GTA 6 stream at 58:23 to 59:03, an ambulance chase: he grins on the round webcam without a word, police cars chase the ambulance, Jason fires back from its rear doors, sparks fly and a police car goes up in flames. Right: the vertical clip ClipKaro made of it, the game on top and his webcam below, with Hinglish captions." width="800">
 </p>
-<p align="center"><sub>Real output from the owner's own GTA 6 stream, recorded on a laptop mic. No line of talk pointed at this
-moment: Eagle Eye found it in the picture.</sub></p>
+<p align="center"><sub>Real output from the owner's own GTA 6 stream, recorded on a laptop mic. He hardly talks in this chase:
+Eagle Eye caught his silent grin on the webcam, and ClipKaro's look at the game caught the police car blast.</sub></p>
 
 In gameplay the game itself is often the clip: a rescue, a chase, cars blowing up, while you hardly say a word. Or
 you react on your webcam without a sound. ClipKaro used to find clips through the words, so these could be missed.
