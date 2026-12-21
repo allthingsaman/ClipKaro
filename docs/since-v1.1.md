@@ -294,7 +294,7 @@ changed. Only new ones were added.
   own, and "noise removal" (DPDFNet, EditKaro's model) takes the noise and the game sound down with the voice
   unchanged; the clip's own sound stays 12 dB under the cleaned voice. Off unless asked, in every mode, and
   nothing is downloaded until a cleaner is first asked for (493 MB and 15 MB, then kept). Costs more only when
-  used: about 1 minute (voice cleaning) or 20 seconds (noise removal) more per clip, no Claude usage.
+  used: about the clip's own length (voice cleaning) or half of it (noise removal) more per clip, no Claude usage.
   *(v3.3, 2026-12-21, the owner's requests: "If user want this feature, they can explicitly say that"; "I am
   thinking of keeping both model"; "instead of being fixed on 12 seconds ... I want you to be variable depending
   on how much memory has been free"; "it will only download when user asks for this feature")*

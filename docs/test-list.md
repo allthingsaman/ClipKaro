@@ -3,8 +3,8 @@
 Everything built after **v2.7.1** (the stable version before 3.0) is tested here, by you. It was released as
 **v3.0** on 10 December 2026, and **v3.1** (PostKaro offered at install, sound effects at setup: section 3) on
 11 December 2026, and **v3.2** (the webcam zooms in on you, 60 fps clips: section 3) on 19 December 2026; **v3.3**
-(voice cleaning and noise removal: section 3) is not released yet; your notes become
-the fixes of **v3.2.1**. That is ClipKaro **v2.8 to v3.1** and PostKaro **0.9.0 to 0.10.1** (plus the Studio's hook
+(voice cleaning and noise removal: section 3) on 21 December 2026; your notes become
+the fixes of **v3.3.1**. That is ClipKaro **v2.8 to v3.1** and PostKaro **0.9.0 to 0.10.1** (plus the Studio's hook
 switch, PostKaro 0.18.1, and its header fix, 0.18.2).
 
 How it goes (decided 2026-11-23):
@@ -12,7 +12,7 @@ How it goes (decided 2026-11-23):
 2. You tick a box when it works. When it doesn't, write a note under the box (see "Writing down a problem" at the
    end).
 3. Your notes become the **finishing touches**: Claude fixes each gap, and you check the fixes.
-4. When you're happy with everything, the fixes are released as **v3.2.1**.
+4. When you're happy with everything, the fixes are released as **v3.3.1**.
 
 **The marks** (Claude's own testing while building, 2026-11-23, all on the Fedora laptop):
 - ✅ **Claude tested it, you can skip it.** The box is already ticked, with a note on how it was tested.
@@ -21,7 +21,7 @@ How it goes (decided 2026-11-23):
   real clipping chat) or only automatic tests cover it.
 - ❓ **Needs your answer.**
 
-Of the 101 checks: **32 ticked** (✅), **24 quick looks** (👀), **44 to test** (🧪) and **1 answer** (❓).
+Of the 102 checks: **33 ticked** (✅), **24 quick looks** (👀), **44 to test** (🧪) and **1 answer** (❓).
 (Hook first, v2.18, was added on 2026-12-10: section 4. v3.1, PostKaro at install and sound effects at setup, on
 2026-12-11: section 3. v3.2, the webcam zoom and 60 fps clips, on 2026-12-19: section 3 too. v3.3, voice cleaning
 and noise removal, on 2026-12-21: section 3 too.)
@@ -173,6 +173,10 @@ downloaded the first time you ask for it, and kept. The video remembers it, so t
   noise removal gives exactly EditKaro's sound, and its voice cleaning gives the same speech, at the same time,
   as the Sidon files you liked (loudness 0.975 alike; the waveform differs a little because the pieces are
   20 s now). 75 s took 36 s (noise removal, 0.4 GB) and 65-73 s (voice cleaning, 2.6 GB).
+- [x] ✅ *Claude's test: 16 clips of that stream (deep clips, Brand: gamingthings), made with voice cleaning on
+  21 December.* Every clip was cleaned, all in 20 s pieces (7 GB was free), in 10 to 36 s per clip (5½ minutes for
+  6½ minutes of clips: about the clip's own length), with 2.7 GB of memory at most. The whole edit took 10½ minutes,
+  and the quality check found nothing to fix.
 - [ ] 👀 Watch three clips of that stream (made with voice cleaning). Is your voice clear, does the game still come
   through, and does any word sound wrong? Say "noise removal on clip N" for one you like less.
 - [ ] 🧪 On a video with a good mic but a loud game or fan, say "noise removal". The noise goes, your voice sounds
@@ -473,4 +477,4 @@ Under the box that failed, write:
 
 For example: "Following, clip 3 of the class video, 0:21: he walks off the right side for a second, the camera
 catches up late." These notes are the finishing touches. Claude fixes them one by one, you check the fixes, and
-then the fixes are released as v3.2.1.
+then the fixes are released as v3.3.1.

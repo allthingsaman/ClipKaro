@@ -1,6 +1,6 @@
 # What's new
 
-## v3.3 (not released yet)
+## v3.3 (21 December 2026)
 
 - **Clean the sound of your clips, when you ask.** Say **voice cleaning** and your voice in the clips is
   rebuilt clean and clear: background noise and game sound go, and a far or "robotic" voice (your mic was off
@@ -8,8 +8,8 @@
   takes the noise and game sound down but leaves your voice exactly as recorded. The game stays in the clip,
   quieter, so crashes and laughs are still heard. Neither is on unless you ask, in any mode; each model is
   downloaded only the first time you ask for it (493 MB for voice cleaning, 15 MB for noise removal) and then
-  kept. Voice cleaning adds about a minute per clip and adjusts itself to the free memory, so it never fills
-  it; noise removal adds about 20 seconds. Works for live clipping too ("live clip my stream with voice
+  kept. Voice cleaning takes about as long as the clip itself (10 to 36 seconds per clip on the first stream) and
+  adjusts itself to the free memory, so it never fills it; noise removal takes about half that. Works for live clipping too ("live clip my stream with voice
   cleaning").
 - **Writing a video down again now redoes its voice marks.** When a video was written down again (for example in
   Hinglish, after the first try guessed English), the "other voice" and "voice raised" notes of the first try

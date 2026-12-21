@@ -61,7 +61,7 @@ and posting texts, "F******" (unless "no stars": `edit --no-stars`; `references/
 each clip, then `edit --hook-title`), a caption look, and **"b-roll"** (step 5b). Without "hook title": no
 `hook_text`; without "b-roll": no `broll` marks.
 **Sound cleaning, only when named, in any mode:** **"voice cleaning"** ("clean my voice", "clean the voice",
-"my mic was bad"): `edit --voice-cleaning` (Sidon rebuilds the voice; about 1 min more per clip; downloads
+"my mic was bad"): `edit --voice-cleaning` (Sidon rebuilds the voice; about as long as the clip; downloads
 493 MB the first time, say so). **"noise removal"** ("remove noise", "background remover", "remove the
 background noise"): `edit --noise-removal` (DPDFNet; the voice as recorded; about 20 s a clip; 15 MB the
 first time). "Only my voice" / "no game sound": add `--keep-db off`; "keep the game louder": `--keep-db 6`.
