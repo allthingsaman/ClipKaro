@@ -260,10 +260,10 @@ Podcasts and talks are not affected.
 **Eagle Eye: moments nobody talks about.** Sometimes the game itself is the clip: Lucia drags Jason to a
 boat while a police car blows up, and you hardly say a word. Or you react on your webcam without a sound.
 Since 3.4, while Claude reads the words, your computer scans the whole video (no Claude, a few minutes)
-and marks the moments where the game gets busy and loud while you are quiet, or where your webcam moves
-much more than usual. Claude's helpers look at frames of each one, and the good ones become clips. It is
+and marks the moments where the game gets busy and loud while you are quiet, where guns fire or something
+blows up, or where your webcam moves much more than usual. Claude's helpers look at frames of each one, and the good ones become clips. It is
 on by itself for gameplay and live streams in standard and deep mode. In quick mode, or on a podcast or
-any other video, say "eagle eye" to use it; say "no eagle eye" to skip it. It uses about 5 to 7 percent
+any other video, say "eagle eye" to use it; say "no eagle eye" to skip it. It uses about 7 to 9 percent
 more of your Claude plan on a long stream.
 
 **Your webcam, framed.** In gameplay clips the game sits on top and your webcam below. When you sit to one

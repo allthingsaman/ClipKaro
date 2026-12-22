@@ -305,6 +305,13 @@ changed. Only new ones were added.
   - Tested on the stream above: of its 52 moments the helpers made 8 clips the words had missed (the dock blast
     and escape at 24:51, the standoff, fight and shootout, the burning house, the WASTED chair throw, his laugh at
     the smoking car), and after webcam rows went to a frame every 1.5 s, the injection reaction (58:23) too.
+- ⬆ **Eagle Eye finds long fights too** *(v3.4.1, CK-006, 2026-12-22)*. It listened for jumps in the sound, and a
+  fight that is loud from start to end has none: on the same stream the hospital shootout (52:59-56:27, hardly a
+  word) was never shown to the helpers. Now they also look at the gunfire, explosions and crashes `fetch` already
+  heard in the sound, at most a third more moments; the moments of v3.4 are all still there.
+  - Way back: `"eagle_eye_marks": false`. A video without such marks is handled exactly as before.
+  - Tested on that stream: 15 new moments; a fresh helper called 4 of them clips, 3 in the hospital shootout and 1
+    a garage fight that had been added by hand. It looked at the kayak chase (44:27) and said no.
 
 ## Cutting and editing
 
@@ -716,6 +723,8 @@ changed. Only new ones were added.
   stream: 52 moments for 0.16M new tokens, $1.28, next to 3.36M for the whole run; about 600 tokens per critic
   strip), plus the usual cost of the extra clips it finds. Waiting: the scan runs while the readers read (5 min
   49 s for that stream), so a run is only about 1-2 minutes longer, plus the helpers' look at the moments. Way back: "no eagle eye"; `"eagle_eye": "off"`.
+  Since v3.4.1 the gunfire, explosion and crash moments add about 2 percent on a stream full of fights (15 moments:
+  about 0.06M tokens), nothing on one without. Way back: `"eagle_eye_marks": false`.
 - ⚠ **Hook first** *(v2.18)*: an idea that opens on a hook is scored in 2-3 orders, each one more clip in the
   critic's packets (about 1,000-2,000 tokens a run, three runs). A longer hook played once costs one judge,
   a clip in its own order three (about 30,000 tokens a judge, measured 2026-12-10). A hook played twice, the

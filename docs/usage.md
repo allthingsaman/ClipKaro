@@ -259,9 +259,11 @@ the words, so such moments could be missed. Eagle Eye looks at the picture too:
 1. A quick scan of the whole video by code (no Claude usage) marks where a lot happens on screen and in the
    sound while you talk little, and where your webcam moves a lot while you are quiet. A 2.5-hour stream takes
    about 6 minutes on a laptop with an NVIDIA card, and it runs while the reading helpers read, so you
-   hardly wait for it.
-2. Claude's helpers look at those moments (about one per 2.5 minutes of video, three to a picture) and say
-   which are worth a clip; those become clips like any other.
+   hardly wait for it. It also marks the gunfire, explosions and crashes heard in the sound, so a long fight is
+   found even when it is loud from start to end and nothing in it stands out.
+2. Claude's helpers look at those moments (about one per 2.5 minutes of video, and up to a third more for the
+   gunfire, explosions and crashes; three to a picture) and say which are worth a clip; those become clips like
+   any other.
 3. A clip idea with few words gets a few frames in front of the second opinion (the critic), so it is judged
    on what is seen.
 
@@ -274,10 +276,11 @@ the words, so such moments could be missed. Eagle Eye looks at the picture too:
 
 > clip this vlog, **eagle eye**: https://youtu.be/...
 
-- **Cost:** about 5 to 7 percent more of your Claude plan on a long stream (a video that used 100 parts uses
-  about 105 to 107), plus the usual cost of the extra clips it finds.
+- **Cost:** about 7 to 9 percent more of your Claude plan on a long stream (a video that used 100 parts uses
+  about 107 to 109; a stream without gunfire about 105 to 107), plus the usual cost of the extra clips it finds.
 - **No thanks:** say **no eagle eye** for one video, or set `"eagle_eye": "off"` in `settings.json`.
-  `"eagle_eye": "on"` uses it on every video, in every mode.
+  `"eagle_eye": "on"` uses it on every video, in every mode. `"eagle_eye_marks": false` leaves out only the
+  gunfire, explosion and crash moments.
 
 ### Clean the sound: voice cleaning or noise removal
 For a video whose sound is hard to hear: your mic was off and the laptop's own mic picked you up, the game
@@ -542,6 +545,7 @@ Claude to change them.
   "high_fps": false,
   "cam_zoom": "auto",
   "eagle_eye": "auto",
+  "eagle_eye_marks": true,
   "sound_cleanup": "off",
   "sound_cleanup_keep_db": 12,
   "cookies_file": null
@@ -613,6 +617,7 @@ over `settings.json`, and it is never committed to GitHub, so a channel name sta
 | `facecam` | `null` | only if the webcam is found in the wrong place (it is found by itself, also with two or three people in it): the webcam's fixed position, as parts of the picture: `{"x": 0.80, "y": 0.35, "w": 0.19, "h": 0.34, "shape": "circle"}` (`x` left, `y` top, `w` width, `h` height; `shape` is `circle` or `rect`) |
 | `cam_zoom` | `"auto"` | gameplay with a webcam. `"auto"`: once per video, a quick look at about 15 moments (about 4 seconds, no Claude) decides; a webcam the people already fill keeps the whole webcam, as before, with no work per clip (`-> webcam zoom: the webcam is well framed`). `"always"`: every webcam clip is checked. When it zooms: when the people fill only part of the camera picture, the webcam picture is zoomed in around them (as far as it takes; faces stay whole, a cut shoulder is fine), and the framing follows them: when they move, it switches at once to a new crop, at a jump cut when there is one, else at a pause between words, and each framing holds at least 4 seconds. The webcam keeps its place and size; a well-framed webcam stays whole. Code only, about 5 seconds a clip, no Claude. `cut` prints `webcam zoom 1.3x-1.5x (2 framings ...)` and saves every framing in `frames/cam-zoom/NN.jpg`. One clip: `"cam_zoom": false` in clips.json turns it off, `"cam_zoom": true` checks it whatever the video check said, `"cam_zoom": [x, y, w, h]` (video pixels) sets your own box. `"off"`: the whole webcam always, as before |
 | `eagle_eye` | `"auto"` | Eagle Eye: moments the picture shows and the words don't (quiet action, silent webcam reactions). `"auto"`: on for gameplay and live streams in standard and deep mode; in quick mode and on other videos only when you say "eagle eye". `"on"`: every video, every mode. `"off"`: never ("eagle eye" in a message still turns it on for that video). Never in live clipping |
+| `eagle_eye_marks` | `true` | with Eagle Eye on: the helpers also look at the gunfire, explosions and crashes heard in the sound (at most a third more moments), so long fights are found. `false`: only the moments of version 3.4 |
 | `sound_cleanup` | `"off"` | the clips' sound, cleaned (see "Clean the sound" above). `"off"`: as recorded. `"voice_cleaning"`: every clip's voice rebuilt clean (Sidon; about as long as the clip). `"noise_removal"`: noise and game sound down, the voice as it was (DPDFNet; about 20 seconds a clip). Usually you just say it in the chat, for one video |
 | `sound_cleanup_keep_db` | `12` | with a cleaner: the clip's own sound (the game, laughs) stays under the cleaned voice, this many dB quieter; `6` keeps it louder, `null` leaves only the cleaned voice |
 | `facecam_margins` | `{"left": 50, "right": 50, "top": 50, "bottom": 30}` | gameplay with a webcam: the free space (in pixels of the 1080x1920 clip) kept around the webcam below the game. The webcam grows until one side reaches it: a 16:9 webcam fills the width, a round one the height. The top space keeps the captions off the webcam. `{"left": 60, "right": 60, "top": 90, "bottom": 30}` is the smaller webcam of before |

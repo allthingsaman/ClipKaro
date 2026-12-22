@@ -184,13 +184,14 @@ helpers' look at the picture scan's moments and frames for the critic. Measured 
 2026): 52 moments looked at for about 0.16 million tokens ($1.28), and 12 frame strips of about 600 tokens each in
 the critic's packets; about 5 to 6 percent of that run's 3.4 million. The scan itself is code (no Claude usage):
 5 minutes 49 seconds for the stream's 2 h 14 min of real video on a laptop with an NVIDIA card, while the readers
-read, plus about a minute to make the sheets.
+read, plus about a minute to make the sheets. Since v3.4.1 the helpers also look at the gunfire, explosions and
+crashes heard in the sound: 15 more moments on that stream, about 0.06 million tokens (22 December 2026).
 
 | Video length | Extra for Eagle Eye |
 |---|---|
-| 30 minutes | about 0.04-0.06 million ($0.3-0.5) |
-| 1 hour | about 0.07-0.1 million ($0.6-0.8) |
-| 2.5 hours | about 0.16-0.2 million ($1.3-1.6) |
+| 30 minutes | about 0.04-0.08 million ($0.3-0.6) |
+| 1 hour | about 0.07-0.13 million ($0.6-1.1) |
+| 2.5 hours | about 0.16-0.26 million ($1.3-2.1) |
 
 **More clips cost more.** Every extra clip idea is judged three times by the critic (about $0.08 an
 idea), every picked clip gets its posting texts, and in gameplay its word check. "No limit" on a

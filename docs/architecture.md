@@ -734,6 +734,17 @@ most 30 % of the 11 s around. About one moment per 2.5 minutes of real video (at
 ones, 20 s apart and from every spot the readers named. On the stream: the injection reaction 9th of the webcam list,
 the dock scene 17th, 29th and 36th of the action list.
 
+**The marks** (CK-006: `eagleeye.marks`, called last in `moments`): `watch.loudness` is a jump over the minute around,
+so a fight that is loud from start to end scores near zero inside it (the stream's hospital shootout, 52:59-56:27,
+stood 117th of 254 on the action list, 39 shown). `transcript/cues.json` already has the gunfire, explosions and
+crashes YAMNet heard (`bursts`, `[start, end, kind, strength]`, the clearest few per 10 minutes), so each of them
+becomes a game moment too: the surest first, centred 3 s after its start (`MARK_AFTER`: a row from 9 s before to 9 s
+after), 20 s from every spot and moment already there, none in a break screen, at most a third of the usual number
+(`MARK_SHARE`). They come on top: the two lists above are picked first and stay exactly as they were. No marks (a
+stream with friends talking over the game had none in 4 hours), or `"eagle_eye_marks": false`, gives v3.4's list.
+A rule that also asked for a loud stretch around the mark was tried and dropped: it kept 8 of 16 marks and lost real
+fights.
+
 **The look** (`eagleeye.packets`, from `watch.zoom`): each moment is a row of 7 frames, one every 3 s from 12 s
 before it (the webcam inset large for webcam moments), 3 rows to a sheet (`frames/eagle-NNN.jpg`), 30 moments per
 packet (`frames/eagle-batch-NN.txt`), numbered after the readers' spots in `frames/spots.json` (`"by": "eagle"`).

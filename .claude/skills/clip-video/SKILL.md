@@ -192,7 +192,7 @@ let the critic judge them (section 2a).
    The readers got a sheet of frames (one every 10 s) with their part and named spots worth a closer look. Run
    `python run.py zoom <project>`: it makes close-ups (one frame a second) and packets, and with **Eagle Eye**
    also `frames/eagle-batch-NN.txt`: the moments the picture scan found that no reader named (loud and busy
-   with few words, the webcam moving while the streamer is quiet), three to a sheet (it waits for the scan if
+   with few words, the webcam moving while the streamer is quiet, gunfire or a blast in the sound), three to a sheet (it waits for the scan if
    it still runs). Start one **`clipkaro-eventfinder`** helper per packet, zoom and eagle packets alike, all at
    once (without that helper type, a general helper told to follow `.claude/agents/clipkaro-eventfinder.md`;
    they can run next to the critic), then `python run.py zoom <project>` again: it lists the events worth a

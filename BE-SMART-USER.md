@@ -28,7 +28,7 @@ what it needs, and judge only as carefully as the video deserves.
 | **21-40 minutes** | Standard | ClipKaro asks once about deep clips: say **no** unless you know a story comes back later in the video. |
 | **A podcast or interview, 40 minutes or more** | Standard, or **Deep** when a question and its answer are far apart | This is what deep clips are made for. Often none is good enough, and Claude says so honestly. |
 | **Gameplay or a live stream** | Standard | The jokes and reactions are local (a fail and the laugh right after it). Deep only for long streams with callbacks ("like a boss" ... then the fail 20 minutes later). Standard and deep also get **Eagle Eye** by themselves: quiet action and your silent webcam reactions become clips too. |
-| **Gameplay, but you're saving your plan** | Quick | No Eagle Eye in quick mode unless you say "eagle eye" (then the quiet action is found too, for about 5 percent more). |
+| **Gameplay, but you're saving your plan** | Quick | No Eagle Eye in quick mode unless you say "eagle eye" (then the quiet action is found too, for about 7 percent more). |
 | **Many videos in one day / you're near your plan's limit** | Quick | About half of Standard. Read the captions yourself before posting: Quick doesn't check them. |
 | **A test, or "is this video even worth it?"** | Quick + "show me the moments before you cut them" | You see the ideas first and stop if nothing is good. |
 | **Someone else's video** (you clip a channel you like) | Standard | Fine, but PostKaro will warn about copyright: your choice. |
@@ -63,8 +63,8 @@ Put everything in **one message**: it saves a round trip (and usage). Any langua
 | Hindi letters in captions | "Hindi captions in Hindi letters" | Devanagari instead of Roman Hinglish. |
 | A bad or far-away mic | "voice cleaning" | Your voice rebuilt clean and close (about a minute more per clip; a 493 MB download the first time). No Claude usage. |
 | Noise or a loud game, a good mic | "noise removal" | Noise and game sound go down, your voice stays as recorded (about 20 s a clip). No Claude usage. |
-| Moments the picture shows, on any video | "eagle eye" | ClipKaro also watches the picture: a quiet chase, a crash with nobody talking, a silent laugh. Already on for gameplay and streams in standard and deep mode; say it in quick mode or on a podcast. About 5 to 7 percent more usage. |
-| Skip the picture check | "no eagle eye" | Saves those 5 to 7 percent on a gameplay video where only the talk matters. |
+| Moments the picture shows, on any video | "eagle eye" | ClipKaro also watches the picture: a quiet chase, a crash with nobody talking, a silent laugh. Already on for gameplay and streams in standard and deep mode; say it in quick mode or on a podcast. About 7 to 9 percent more usage. |
+| Skip the picture check | "no eagle eye" | Saves those 7 to 9 percent on a gameplay video where only the talk matters. |
 | A fix after you watched | "clip 2 starts too early" · "in clip 4, 'bow' should be 'boat'" | Only that clip is made again. |
 
 **Examples of one good message:**
@@ -96,7 +96,7 @@ careful listening on noisy Hindi streams with an NVIDIA card).
 
 **Gameplay and streams cost a little extra in every mode** (about 0.15 million tokens per 30 minutes: the word check
 of every clip and the frame sheets). That's what keeps captions right on noisy Hindi streams: worth it. In standard
-and deep mode, **Eagle Eye** adds about 5 to 7 percent more (0.16 million tokens on a 2½-hour stream); its picture
+and deep mode, **Eagle Eye** adds about 7 to 9 percent more (about 0.22 million tokens on a 2½-hour stream); its picture
 scan itself is free (your computer does it while Claude reads). Say "no eagle eye" when only the talk matters.
 
 ---

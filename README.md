@@ -200,7 +200,7 @@ you react on your webcam without a sound. ClipKaro used to find clips through th
   laugh above.
 - **When:** by itself for gameplay and live streams in standard and deep mode. Say **"eagle eye"** in quick mode
   or on any other video (a podcast, a vlog), **"no eagle eye"** to skip it. Never in live clipping. It adds about
-  5 to 7 percent to your Claude usage on a long stream.
+  7 to 9 percent to your Claude usage on a long stream.
 
 <a id="compilations"></a>
 

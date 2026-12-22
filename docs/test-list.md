@@ -21,12 +21,12 @@ How it goes (decided 2026-11-23):
   real clipping chat) or only automatic tests cover it.
 - ❓ **Needs your answer.**
 
-Of the 108 checks: **36 ticked** (✅), **25 quick looks** (👀), **46 to test** (🧪) and **1 answer** (❓).
+Of the 111 checks: **38 ticked** (✅), **26 quick looks** (👀), **46 to test** (🧪) and **1 answer** (❓).
 (Hook first, v2.18, was added on 2026-12-10: section 4. v3.1, PostKaro at install and sound effects at setup, on
 2026-12-11: section 3. v3.2, the webcam zoom and 60 fps clips, on 2026-12-19: section 3 too. v3.3, voice cleaning
 and noise removal, on 2026-12-21: section 3 too. v3.4, Eagle Eye, on 2026-12-21 as well: section 3 too.)
 
-The automatic tests (`python run.py test --full`: 270 tests, including a tiny made-up video from start to end) all
+The automatic tests (`python run.py test --full`: 274 tests, including a tiny made-up video from start to end) all
 pass. They prove the code works, not that the clips look right.
 
 ---
@@ -208,6 +208,11 @@ On by itself for gameplay and live streams in standard and advanced mode. In qui
   you post them? A "no" here tells Claude what Eagle Eye should skip.
 - [ ] 🧪 Clip a new gameplay stream in standard mode. `parts` says `-> eagle eye: on`, Claude starts the scan in the
   background, and the report has clips no line of talk led to. Note how long the whole run took.
+- [x] ✅ *Claude's test: long fights (v3.4.1, CK-006), on a copy of the same stream.* All 52 moments of before are still
+  there, and 15 more come from gunfire and crashes in the sound. A fresh helper called 4 of them clips: 3 parts of the
+  hospital shootout (50:46, 53:43, 54:13) and the garage fight (1:48:53). It said no to the kayak chase (44:27).
+- [x] ✅ *Claude's test: a stream without such marks* (your four-hour stream with friends). It gets no extra moments.
+- [ ] 👀 Watch clip 44 of that stream, the hospital shootout. Is it the kind of fight you want found by itself?
 - [ ] 🧪 Clip a podcast with "eagle eye" in your message (it gets frame sheets too, which podcasts never get
   otherwise), and one in quick mode with "eagle eye".
 

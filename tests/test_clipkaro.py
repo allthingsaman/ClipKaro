@@ -4297,6 +4297,59 @@ class EagleEye(unittest.TestCase):
             ms = eagleeye.moments(p, proj, [], eagleeye.signals(p, proj, arr))
             self.assertFalse([m for m in ms if 490 <= m['at'] < 515 or 690 <= m['at'] < 780], ms)
 
+    def _marked(self, d, bursts, spots=(), breaks=(), cfg=None):
+        """(today's moments, the moments with these gunfire / explosion / crash marks in cues.json)."""
+        from clipper import eagleeye
+        p, proj, arr = self._project(d, breaks=breaks)
+        sig = eagleeye.signals(p, proj, arr)
+        before = eagleeye.moments(p, proj, spots, sig, {})
+        (p / 'transcript' / 'cues.json').write_text(json.dumps({'v': 1, 'bursts': bursts}))
+        return before, eagleeye.moments(p, proj, spots, sig, cfg or {})
+
+    def _free(self, moments, n, a=30, b=1170):
+        """n seconds far (45 s and more) from every moment and from each other."""
+        out = []
+        for t in range(a, b):
+            if len(out) < n and all(abs(t - x) >= 45 for x in [m['at'] for m in moments] + out):
+                out.append(t)
+        return out
+
+    def test_a_long_fight_without_a_jump_is_found_by_its_gunfire(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as d2:
+            t = self._free(self._marked(d, [])[0], 1)[0]
+            before, after = self._marked(d2, [[t + 0.4, t + 6.0, 'gunfire', 0.8]])
+            new = [m for m in after if m not in before]
+            self.assertEqual([m for m in after if m in before], before)            # nothing of today's list is lost
+            self.assertEqual([(m['at'], m['where'], m['by']) for m in new], [(t + 3.0, 'game', 'eagle')])
+            self.assertTrue(new[0]['why'].startswith('Eagle Eye: gunfire in the sound at '), new)
+            self.assertEqual(after, sorted(after, key=lambda m: m['at']))
+
+    def test_marks_keep_away_from_breaks_reader_spots_and_each_other(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as d2:
+            a, b, c = self._free(self._marked(d, [])[0], 3)
+            before, after = self._marked(d2, [[a, a + 2, 'explosion', 0.9], [b, b + 2, 'crash', 0.9],
+                                              [c, c + 2, 'gunfire', 0.6], [c + 8, c + 9, 'gunfire', 0.9]],
+                                         spots=[{'at': float(a + 5)}], breaks=[(b - 5.0, b + 10.0)])
+            new = [m['at'] for m in after if m not in before]
+            self.assertFalse([t for t in new if abs(t - a) < 20 or abs(t - b) < 15], new)
+            self.assertEqual([t for t in new if abs(t - c) < 20], [c + 11.0])      # the surer of two close marks
+
+    def test_marks_have_a_limit_and_a_way_back(self):
+        from clipper import common, eagleeye
+        many = [[float(t), t + 1.0, 'gunfire', 0.5] for t in range(5, 1195, 10)]
+        with tempfile.TemporaryDirectory() as d:
+            before, after = self._marked(d, many)
+            cap = max(4, round(20 / eagleeye.MIN_PER_MOMENT))
+            self.assertEqual([m for m in after if m in before], before)
+            self.assertTrue(0 < len(after) - len(before) <= cap // eagleeye.MARK_SHARE)
+        with tempfile.TemporaryDirectory() as d:
+            before, after = self._marked(d, many, cfg={'eagle_eye_marks': False})
+            self.assertEqual(after, before)
+        with tempfile.TemporaryDirectory() as d:
+            before, after = self._marked(d, [])
+            self.assertEqual(after, before)
+        self.assertIs(common.DEFAULT_SETTINGS['eagle_eye_marks'], True)
+
     def test_a_video_without_a_webcam_gets_only_game_moments(self):
         import numpy as np
         from clipper import eagleeye

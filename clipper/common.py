@@ -124,6 +124,8 @@ DEFAULT_SETTINGS = {
                                    # silent webcam reactions). auto: gameplay and live streams in standard and deep
                                    # mode | on: every video, every mode | off. "eagle eye" / "no eagle eye" in the
                                    # message decides for that video
+    'eagle_eye_marks': True,       # Eagle Eye also shows the helpers the gunfire, explosions and crashes heard in the
+                                   # sound (CK-006: a long fight has no sudden jump) | false: v3.4's moments only
     'sound_cleanup': 'off',        # the clips' sound, cleaned (CK-004): off (as recorded) | voice_cleaning (Sidon:
                                    # the voice rebuilt clean, also a far laptop mic; 493 MB, 2+ GB memory) |
                                    # noise_removal (DPDFNet: noise and game sound down, the voice as it was; 15 MB);

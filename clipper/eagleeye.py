@@ -21,7 +21,10 @@ How:
    while the streamer says little (the sound's jump plus the picture's change, against both the stream's usual
    gameplay and the 2 minutes around it); (b) the webcam moving far more than in the minutes around while the
    streamer is quiet (a silent reaction). About one moment per 2.5 minutes of real video, a quarter of them webcam
-   ones, none near a spot the readers already named.
+   ones, none near a spot the readers already named. On top of those (CK-006, `marks`): the gunfire, explosions and
+   crashes `fetch` heard in the sound (cues.json "bursts"). A long fight is loud from start to end, so nothing in it
+   jumps: on the same stream the hospital shootout (52:59-56:27, no words) ranked 117th of 254 and was never shown,
+   with two gunfire marks inside it. At most a third more moments; the lists above keep their places.
 3. **The helpers look** (`packets`, from `run.py zoom`): three moments per picture sheet, each as a row of 7 frames
    one every 3 s, so the `clipkaro-eventfinder` helpers check many moments for little usage (frames/eagle-NN.jpg,
    frames/eagle-batch-NN.txt). Their "clip" answers become events like the readers' (frames/events.json), and
@@ -32,7 +35,8 @@ How:
 When (the owner's rules, 21 Dec 2026): on by itself for gameplay and live streams in standard and deep mode; only
 when named ("eagle eye") in quick mode and on every other video, in any mode; never in live clipping. settings.json
 "eagle_eye": "auto" (that), "on" (every video, every mode) or "off"; "no eagle eye" in the message turns it off
-for that video (`parts --eagle-eye yes|no` records the message's word).
+for that video (`parts --eagle-eye yes|no` records the message's word). "eagle_eye_marks": false leaves out the gunfire,
+explosion and crash moments (v3.4's lists only).
 """
 import argparse
 import os
@@ -55,6 +59,8 @@ LOCAL_S = 60               # "the minutes around": this many seconds on each sid
 MIN_PER_MOMENT = 2.5       # about one moment per this many minutes of real video
 CAM_SHARE = 4              # a quarter of the moments are webcam ones (when there is a webcam)
 APART_S = 20               # moments (and reader spots) at least this far apart
+MARK_SHARE = 3             # gunfire / explosion / crash marks: at most a third of the moments above, on top of them
+MARK_AFTER = 3             # a mark's row centres this many seconds after it starts: 9 s before it to 9 s after
 QUIET_TALK = 0.3           # a webcam moment needs the streamer quiet: talking at most this share of the seconds
 ROW_FRAMES, ROW_STEP, ROW_BEFORE = 7, 3.0, 12.0   # a moment's row: 7 frames, one every 3 s, from 12 s before
 CAM_STEP, CAM_BEFORE = 1.5, 7.5                   # a webcam moment's row: one every 1.5 s (a jolt lasts 1-2 s: at
@@ -423,12 +429,38 @@ def _why(sig, t, kind):
         if float(sig['loud'][a:b].max()) >= 6:
             bits.append(f"the sound jumps {float(sig['loud'][a:b].max()):.0f} dB")
         bits.append(f"the picture is {float(sig['busy'][a:b].max()):.1f}x as busy as usual")
+    return 'Eagle Eye: ' + ', '.join(bits + [_talk_note(sig, t)])
+
+
+def _talk_note(sig, t):
     talk = float(sig['talk'][max(0, t - 10):t + 11].mean())
-    bits.append('the streamer is quiet' if talk < 0.1 else f'the streamer talks {talk:.0%} of the time')
-    return 'Eagle Eye: ' + ', '.join(bits)
+    return 'the streamer is quiet' if talk < 0.1 else f'the streamer talks {talk:.0%} of the time'
 
 
-def moments(pdir, project, reader_spots=(), sig=None):
+def marks(pdir, sig, taken, k):
+    """Up to k moments at the gunfire, explosions and crashes heard in the sound (transcript/cues.json "bursts":
+    [start, end, kind, strength]), the surest first, APART_S from each other and from `taken`; none in a break
+    screen. [] without marks (sound.py keeps only the clearest, and talk over the game can hide them)."""
+    bursts = (load_json(pdir / 'transcript' / 'cues.json') or {}).get('bursts') or []
+    out, taken = [], list(taken)
+    for b in sorted(bursts, key=lambda b: (-(b[3] if len(b) > 3 else 0), b[0])):
+        if len(out) >= k:
+            break
+        t = int(b[0])
+        at = min(sig['n'] - 1, t + MARK_AFTER)
+        if not (0 <= t < sig['n'] and sig['valid'][t]) or any(abs(at - x) < APART_S for x in taken):
+            continue
+        taken.append(at)
+        out.append({'at': float(at), 'where': 'game', 'why': _mark_why(sig, t, b[2]), 'by': 'eagle'})
+    return out
+
+
+def _mark_why(sig, t, kind):
+    said = {'explosion': 'an explosion', 'crash': 'a crash'}.get(kind, kind)
+    return f'Eagle Eye: {said} in the sound at {fmt_ts(t).split(".")[0]}, {_talk_note(sig, t)}'
+
+
+def moments(pdir, project, reader_spots=(), sig=None, cfg=None):
     """The moments to show the helpers: [{'at', 'where', 'why', 'by': 'eagle'}], in time order."""
     sig = sig or signals(pdir, project)
     if not sig:
@@ -441,6 +473,8 @@ def moments(pdir, project, reader_spots=(), sig=None):
     acts = _pick(sig['action'], sig['valid'], taken + [at for _, at in cams], cap - len(cams), lambda t: _peak(sig, t))
     out = [{'at': float(at), 'where': 'webcam', 'why': _why(sig, t, 'webcam'), 'by': 'eagle'} for t, at in cams]
     out += [{'at': float(at), 'where': 'game', 'why': _why(sig, t, 'game'), 'by': 'eagle'} for t, at in acts]
+    if (settings() if cfg is None else cfg).get('eagle_eye_marks', True):
+        out += marks(pdir, sig, taken + [int(m['at']) for m in out], max(1, cap // MARK_SHARE))
     return sorted(out, key=lambda m: m['at'])
 
 

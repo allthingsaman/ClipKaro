@@ -1,5 +1,14 @@
 # What's new
 
+## v3.4.1 (not released yet)
+
+- **Eagle Eye finds long fights too.** It noticed sudden loud moments, but a long shootout is loud from start to
+  end, so nothing in it stood out: a hospital shootout of three and a half minutes was missed on a real stream. Now
+  Claude's helpers also look at the gunfire, explosions and crashes heard in the game's sound. Everything Eagle Eye
+  found before is still found. It adds about 2 percent to your Claude usage on a stream full of fights, and nothing
+  on a video without them. When friends talk over the game, their voices can hide the shots, so it may add nothing
+  there. `"eagle_eye_marks": false` in settings.json turns it off.
+
 ## v3.4 (21 December 2026)
 
 - **Eagle Eye: ClipKaro watches the video, not only hears it.** In gameplay the game itself is often the clip:
