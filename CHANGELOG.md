@@ -1,6 +1,6 @@
 # What's new
 
-## v3.4.1 (not released yet)
+## v3.4.1 (22 December 2026)
 
 - **Eagle Eye finds long fights too.** It noticed sudden loud moments, but a long shootout is loud from start to
   end, so nothing in it stood out: a hospital shootout of three and a half minutes was missed on a real stream. Now

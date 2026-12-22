@@ -1,10 +1,10 @@
-# Testing guide for v3.0 to v3.4
+# Testing guide for v3.0 to v3.4.1
 
 Everything built after **v2.7.1** (the stable version before 3.0) is tested here, by you. It was released as
 **v3.0** on 10 December 2026, and **v3.1** (PostKaro offered at install, sound effects at setup: section 3) on
 11 December 2026, and **v3.2** (the webcam zooms in on you, 60 fps clips: section 3) on 19 December 2026; **v3.3**
-(voice cleaning and noise removal: section 3) and **v3.4** (Eagle Eye: section 3) on 21 December 2026; your notes
-become the fixes of **v3.4.1**. That is ClipKaro **v2.8 to v3.1** and PostKaro **0.9.0 to 0.10.1** (plus the Studio's hook
+(voice cleaning and noise removal: section 3) and **v3.4** (Eagle Eye: section 3) on 21 December 2026; **v3.4.1**
+(Eagle Eye finds long fights: section 3) on 22 December 2026; your notes become the fixes of **v3.4.2**. That is ClipKaro **v2.8 to v3.1** and PostKaro **0.9.0 to 0.10.1** (plus the Studio's hook
 switch, PostKaro 0.18.1, and its header fix, 0.18.2).
 
 How it goes (decided 2026-11-23):
@@ -12,7 +12,7 @@ How it goes (decided 2026-11-23):
 2. You tick a box when it works. When it doesn't, write a note under the box (see "Writing down a problem" at the
    end).
 3. Your notes become the **finishing touches**: Claude fixes each gap, and you check the fixes.
-4. When you're happy with everything, the fixes are released as **v3.4.1**.
+4. When you're happy with everything, the fixes are released as **v3.4.2**.
 
 **The marks** (Claude's own testing while building, 2026-11-23, all on the Fedora laptop):
 - ✅ **Claude tested it, you can skip it.** The box is already ticked, with a note on how it was tested.
@@ -24,7 +24,8 @@ How it goes (decided 2026-11-23):
 Of the 111 checks: **38 ticked** (✅), **26 quick looks** (👀), **46 to test** (🧪) and **1 answer** (❓).
 (Hook first, v2.18, was added on 2026-12-10: section 4. v3.1, PostKaro at install and sound effects at setup, on
 2026-12-11: section 3. v3.2, the webcam zoom and 60 fps clips, on 2026-12-19: section 3 too. v3.3, voice cleaning
-and noise removal, on 2026-12-21: section 3 too. v3.4, Eagle Eye, on 2026-12-21 as well: section 3 too.)
+and noise removal, on 2026-12-21: section 3 too. v3.4, Eagle Eye, on 2026-12-21 as well, and v3.4.1, long
+fights, on 2026-12-22: section 3 too.)
 
 The automatic tests (`python run.py test --full`: 274 tests, including a tiny made-up video from start to end) all
 pass. They prove the code works, not that the clips look right.
@@ -105,7 +106,7 @@ in v2.7.1.
 
 ---
 
-## 3. New in v3.1 to v3.4
+## 3. New in v3.1 to v3.4.1
 
 ### Sound effects at setup
 **What it is.** Setup (`python install.py`, which Claude runs when someone says "install this repo") downloads the
@@ -511,4 +512,4 @@ Under the box that failed, write:
 
 For example: "Following, clip 3 of the class video, 0:21: he walks off the right side for a second, the camera
 catches up late." These notes are the finishing touches. Claude fixes them one by one, you check the fixes, and
-then the fixes are released as v3.4.1.
+then the fixes are released as v3.4.2.

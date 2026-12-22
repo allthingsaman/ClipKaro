@@ -14,8 +14,8 @@ Reels and TikTok**: framed on whoever is talking, opening on the best line, with
 word by word. It's free, it runs on your own computer, and it works just as well for **Hindi and
 Hinglish** as for English.
 
-> 🆕 **ClipKaro 3.4 is out:** Eagle Eye watches the picture, so quiet action and your silent reactions on the
-> webcam become clips too; voice cleaning for a bad mic; the webcam zooms in on you.
+> 🆕 **ClipKaro 3.4.1 is out:** Eagle Eye finds long fights too. It watches the picture, so quiet action and your
+> silent reactions on the webcam become clips; voice cleaning for a bad mic; the webcam zooms in on you.
 > [What's new](#whats-new). Already using ClipKaro? Tell Claude "update ClipKaro".
 
 > 💡 **Use it smartly:** [BE-SMART-USER.md](BE-SMART-USER.md) shows which mode fits which video (quick, standard,
@@ -43,10 +43,10 @@ you:  clip this video: https://youtu.be/...
 Everything below works by itself unless it says "ask". Every change has a way back:
 [docs/since-v1.1.md](docs/since-v1.1.md). Details of each version: [CHANGELOG.md](CHANGELOG.md).
 
-**New in 3.2 to 3.4**
+**New in 3.2 to 3.4.1**
 - 🦅 **[Eagle Eye](#eagle-eye)** (3.4): ClipKaro watches the picture, not only the words. A quiet chase,
   a crash with nobody talking, or your silent reaction on the webcam can now become a clip. On by itself
-  for gameplay and live streams.
+  for gameplay and live streams. Since 3.4.1 it finds long shootouts too.
 - 🎧 **Voice cleaning and noise removal** (3.3, ask): "voice cleaning" makes a bad or far-away mic sound
   clean and close; "noise removal" takes noise and game sound down and leaves your voice as it is.
 - 🔍 **The webcam zooms in on you** (3.2): when you sit to one side of your camera, gameplay clips zoom into
@@ -192,12 +192,15 @@ you react on your webcam without a sound. ClipKaro used to find clips through th
 - **It watches the picture.** While Claude reads the words, your computer scans the whole video (no Claude, about
   6 minutes for a 2-hour stream, done before the reading is): where the game is busy and loud while you say
   little, and where your webcam moves far more than usual while you are quiet.
+- **It hears long fights** (3.4.1). A long shootout is loud from start to end, so no single moment stands out. The
+  helpers now also look at the gunfire, explosions and crashes heard in the game's sound. When friends talk over
+  the game, their voices can hide the shots, so it may add nothing there.
 - **Claude's helpers look at each moment** as a row of frames (a frame every 1.5 seconds for a webcam moment, your
   webcam drawn big), and the good ones become clips that start at the moment itself.
 - **Wordless clips get a fair score:** a clip idea with few words shows its frames to the second opinion.
 - **On a real 2.5-hour stream** it found 8 clips the words had missed: a police car blast and a boat escape, a
-  shootout, a burning house that blows up, a WASTED with the streamer throwing himself back in his chair, and the
-  laugh above.
+  shootout, a burning house that blows up, a WASTED with the streamer throwing himself back in his chair, and his
+  laugh at a smoking car. With 3.4.1 it also found a hospital shootout of three and a half minutes on that stream.
 - **When:** by itself for gameplay and live streams in standard and deep mode. Say **"eagle eye"** in quick mode
   or on any other video (a podcast, a vlog), **"no eagle eye"** to skip it. Never in live clipping. It adds about
   7 to 9 percent to your Claude usage on a long stream.
