@@ -494,6 +494,10 @@ changed. Only new ones were added.
   the last word is still being said, the picture holds the last frame for a moment while the word ends;
   a split screen never switches for less than 0.6 s at an edge. No word is cut. *(v2.3, 2026-11-14)*
   - Way back: none needed (a flash was a fault); clips without such a cut are cut exactly as before.
+  - Fixed in v3.4.2 *(2026-12-23)*: since ffmpeg 7.1 the held frame was never added (`setpts` forgets the frame rate,
+    and `tpad` adds nothing without one), so such a piece's picture was up to 0.5 s shorter than its sound and the
+    lips ran early. Found in 4 of 108 clips on disk. The frame rate is now set right before the hold, and the test
+    runs the filter for real instead of only reading its text.
 - ⬆ **A game event clip keeps its quiet start and its kept ending.** The flash fix above looked for a camera cut
   in the whole quiet stretch before the first word, so an event clip that starts 15 s before anyone talks (the
   crash comes first, the words later) was moved to start after a camera cut in that stretch: a 19 s clip of a

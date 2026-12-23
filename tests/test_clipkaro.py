@@ -672,9 +672,28 @@ class EdgeFlash(unittest.TestCase):
         self.assertAlmostEqual(tr['e'], round(self.end, 3))   # the sound plays to the end of the word
         self.assertGreater(tr['hold_out'], 0.1)
         self.assertLessEqual(tr["hold_out"], cut.EDGE_HOLD + 0.5 / 25.0 + 1e-6)   # up to half a frame more
-        f = cut.edge_hold_filter('0:v', tr, 3.0, '0h')
+        f = cut.edge_hold_filter('0:v', tr, 3.0, '0h', 25)
         self.assertIn('tpad=', f)
         self.assertIn('stop_mode=clone', f)
+
+    def test_the_held_frame_keeps_the_picture_as_long_as_the_sound(self):
+        # v3.4.2, the Doomsday review of 23 Dec: on ffmpeg 7.1 the still frame was never added, the picture
+        # came out 0.47 s short and the lips ran ahead of the voice. So the filter is really run here.
+        import shutil
+        import subprocess
+        if not shutil.which('ffmpeg'):
+            self.skipTest('ffmpeg not installed')
+        import numpy as np
+        for hi, ho in ((0.4, 0.0), (0.0, 0.4), (0.4, 0.2)):
+            f = cut.edge_hold_filter('0:v', {'hold_in': hi, 'hold_out': ho}, 2.0, 'o', 25)
+            r = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=64x36:rate=25:duration=2',
+                                '-filter_complex', f'{f};[o]format=gray[g]', '-map', '[g]', '-f', 'rawvideo', '-'],
+                               capture_output=True, check=True)
+            fr = np.frombuffer(r.stdout, np.uint8).reshape(-1, 36, 64)
+            self.assertEqual(len(fr), 50, (hi, ho))                      # 2 s at 25 frames a second, as the sound
+            first, last = round(hi * 25), round(ho * 25)
+            self.assertTrue((fr[:first + 1] == fr[0]).all(), (hi, ho))           # the still at the start
+            self.assertTrue((fr[len(fr) - last - 1:] == fr[-1]).all(), (hi, ho))     # and at the end
 
     def test_framing_switch_never_leaves_a_sliver_at_an_edge(self):
         # podcast clip 14: the split screen switched to a speaker crop 0.3 s before the end

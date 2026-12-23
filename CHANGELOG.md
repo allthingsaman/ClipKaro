@@ -1,5 +1,12 @@
 # What's new
 
+## v3.4.2 (not released yet)
+
+- **Lips and voice stay together at a cut.** When the camera changed right at the start or end of a piece, ClipKaro
+  holds one frame still so no flash is seen. With a newer ffmpeg (7.1) that still frame was silently left out: the
+  picture of such a clip came out up to half a second shorter than its sound, so the lips ran ahead of the voice, or
+  the last moment was missing. Fixed; it happened in about 1 clip in 25. Every other clip is cut exactly as before.
+
 ## v3.4.1 (22 December 2026)
 
 - **Eagle Eye finds long fights too.** It noticed sudden loud moments, but a long shootout is loud from start to

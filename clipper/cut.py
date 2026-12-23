@@ -456,10 +456,12 @@ def merge_edge_slivers(shots, min_s=EDGE_MIN_SHOT):
     return shots
 
 
-def edge_hold_filter(src, trim, dur, out):
-    """A filter that replaces a piece's first / last frames by a still of the frame next to them."""
+def edge_hold_filter(src, trim, dur, out, fps):
+    """A filter that replaces a piece's first / last frames by a still of the frame next to them.
+    `fps` must stand right before tpad: since ffmpeg 7.1 setpts forgets the frame rate, and without one
+    tpad adds nothing (v3.4.2: the picture came out up to half a second shorter than the sound)."""
     hi, ho = trim.get('hold_in', 0.0), trim.get('hold_out', 0.0)
-    return (f'[{src}]trim=start={hi:.3f}:end={dur - ho:.3f},setpts=PTS-STARTPTS,'
+    return (f'[{src}]trim=start={hi:.3f}:end={dur - ho:.3f},setpts=PTS-STARTPTS,fps={fps},'
             f'tpad=start_mode=clone:start_duration={hi:.3f}:stop_mode=clone:stop_duration={ho:.3f}[{out}]')
 
 
@@ -797,7 +799,7 @@ def build_clip(video, info, clip, words, out_mp4, horizontal=False, fc=None, pla
         src = f'{n}:v'
         trim = (clip.get('edge_trims') or {}).get(f'{s:.3f}-{e:.3f}')
         if trim and (trim.get('hold_in') or trim.get('hold_out')):     # a still frame instead of a flash
-            chains.append(edge_hold_filter(src, trim, dur, f'{n}h'))
+            chains.append(edge_hold_filter(src, trim, dur, f'{n}h', fps))
             src = f'{n}h'
         if fc:
             ml = f'mask{n}' if fc['mask'] else None

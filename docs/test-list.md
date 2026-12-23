@@ -27,7 +27,7 @@ Of the 111 checks: **38 ticked** (✅), **26 quick looks** (👀), **46 to test*
 and noise removal, on 2026-12-21: section 3 too. v3.4, Eagle Eye, on 2026-12-21 as well, and v3.4.1, long
 fights, on 2026-12-22: section 3 too.)
 
-The automatic tests (`python run.py test --full`: 274 tests, including a tiny made-up video from start to end) all
+The automatic tests (`python run.py test --full`: 275 tests, including a tiny made-up video from start to end) all
 pass. They prove the code works, not that the clips look right.
 
 ---
