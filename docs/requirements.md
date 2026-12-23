@@ -41,11 +41,15 @@ ready-made full ffmpeg for them (it builds it, which takes a long time).
 
 | Your graphics card | What happens |
 |---|---|
-| **NVIDIA, 4 GB or more** | ✅ Fast. `install.py` finds it and sets it up by itself. The big speech model used about **2.3 GB** of the card's memory in our tests. |
-| **NVIDIA, 2-3 GB** | Might work: if the card runs out of memory, ClipKaro tries a lighter setting, and then falls back to the processor (slow). |
+| **NVIDIA, 4 GB or more** | ✅ Fast. `install.py` finds it and sets it up by itself. Hindi and Hinglish use up to **3.4 GB** of the card's memory, or 2.4 GB in a lighter way ClipKaro picks by itself when less is free; other languages 1.5 to 3 GB. |
+| **NVIDIA, 2-3 GB** | Other languages work in a lighter way (1.5 GB free is enough). Hindi and Hinglish need 2.4 GB free, else the processor is used (slow). |
 | **NVIDIA, older than GTX 10-series** | Too old: the processor is used (slow). |
 | **AMD or Intel graphics** | Not used for this: the processor is used (slow). |
 | **Mac (any)** | The processor is used (slow). Apple Silicon is quicker than older Macs, but still much slower than an NVIDIA card. |
+
+**Card busy with something else** (a game, a video editor)? ClipKaro looks first, uses what is free, and waits up to
+15 minutes when it is too little (`"card_wait_min"` in settings.json). It never stops because of the card.
+`python run.py gpu` shows how much is free and what will run on it.
 
 You need an NVIDIA **driver** recent enough for CUDA 12 (version 525 or newer on Linux, 528 or
 newer on Windows): simply install the latest one. You don't need to install anything else from

@@ -87,11 +87,17 @@ def render(cut_mp4, land, audio_from, out_mp4, ass, encoder):
                       f"enable='between(t,{e['t0']:.2f},{e['t1']:.2f})'[ce{k}]")
         cur, n = f'ce{k}', n + 1
     chains.append(f'[{cur}]format=yuv420p[out]')
-    cmd = ['ffmpeg', '-v', 'error', '-y', *inputs, '-filter_complex', ';'.join(chains), '-map', '[out]', '-map', '1:a',
-           *encoder, '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', str(Path(out_mp4).resolve())]
-    r = subprocess.run(cmd, capture_output=True, text=True, cwd=work)
-    if r.returncode != 0:
-        die('landscape render failed: ' + (r.stderr or '')[-600:])
+    err = ['']
+
+    def encode(enc):
+        r = subprocess.run(['ffmpeg', '-v', 'error', '-y', *inputs, '-filter_complex', ';'.join(chains), '-map', '[out]',
+                            '-map', '1:a', *enc, '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart',
+                            str(Path(out_mp4).resolve())], capture_output=True, text=True, cwd=work)
+        err[0] = r.stderr or ''
+        return r.returncode == 0
+    from .edit import with_encoder
+    if not with_encoder(encoder, encode):
+        die('landscape render failed: ' + err[0][-600:])
 
 
 def main():
@@ -131,7 +137,6 @@ def main():
                             ','.join(missing)])
         if r.returncode != 0:
             die('the wide cut failed (see above)')
-    encoder = edit.video_encoder(settings())[0]
     work = pdir / '.work'
     for cid, name, edited in todo:
         wide = pdir / 'clips-landscape' / f'{name}.mp4'
@@ -148,7 +153,7 @@ def main():
             print(f'   ! clip {cid}: the wide cut is not the same length as the standing one: its own sound '
                   f'(no sound effects)')
         out = pdir / 'edited' / f'{name}-landscape.mp4'
-        render(wide, land, edited if same else wide, out, ass, encoder)
+        render(wide, land, edited if same else wide, out, ass, edit.clip_encoder(settings()))
         print(f'   ok {out.name}  ({duration(out):.1f} s, 1920x1080)')
 
 

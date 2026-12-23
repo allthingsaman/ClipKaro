@@ -30,6 +30,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from . import card
 from .common import OUTPUT, ROOT, bold_note, die, load_json, probe, save_json, settings, slugify
 
 VIDEO_EXT = ('.mkv', '.mp4', '.mov', '.flv', '.ts')
@@ -101,20 +102,10 @@ def finished_pieces(folder, since, sizes, now=None):
     return done
 
 
-def free_vram_mb():
-    """Free graphics memory in MB (the first NVIDIA card), or None."""
-    try:
-        r = subprocess.run(['nvidia-smi', '--query-gpu=memory.free', '--format=csv,noheader,nounits'],
-                           capture_output=True, text=True, timeout=10)
-        return int(r.stdout.split()[0]) if r.returncode == 0 and r.stdout.strip() else None
-    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
-        return None
-
-
 def pick_device(cfg):
     """'cuda' when the graphics card has room for the speech model next to OBS, else 'cpu'."""
     need = int(cfg.get('live_vram_mb', 2800))
-    free = free_vram_mb()
+    free = card.free_mb()
     return ('cuda' if free is not None and free >= need else 'cpu'), free
 
 

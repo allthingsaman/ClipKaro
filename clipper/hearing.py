@@ -19,7 +19,6 @@ Tested on that stream: 583 caption words fixed, 176 doubtful spots hidden, about
 card for the second hearing and ~8 minutes per 100 clips for the re-hearing (RTX 3050, 4 GB).
 Models: Trelis Research's Hinglish Whisper and Oriserve's Hindi2Hinglish-Swift (Apache-2.0).
 """
-import gc
 import json
 import os
 import re
@@ -29,12 +28,15 @@ import wave
 
 import numpy as np
 
+from . import card
 from .common import fmt_ts, load_json, norm_token, save_json, settings
 
 SECOND = 'nikh360pro/capsbro-hinglish-ct2'                 # Hindi in Devanagari, English in Roman
 THIRD = 'MSpider3/whisper-hindi2hinglish-swift-ct2'         # Roman Hinglish
 SHORT = {SECOND: 'capsbro', THIRD: 'swift'}
-BATCH = 2                  # batch size on the graphics card (8 ran out of memory on a 4 GB card)
+BATCH = 2                  # batch size on the graphics card (8 ran out of memory on a 4 GB card); 1 when it is short
+CPU_LEFT_S = 900.0         # card busy: at most this much of the second hearing is finished on the processor (about
+                           # 0.6x the length of the sound); more is left out, the readers have the transcript
 CHUNK_S = 600.0            # the second hearing reads the audio in 10-minute chunks (memory)
 PER_PACKET = 20            # clips per word-check packet
 HEAR_V = 3                 # how clips are heard; a clip heard an older way is heard again
@@ -72,13 +74,13 @@ def wanted(project, cfg=None, device=None):
     return True, 'Hindi / Hinglish gameplay or stream, NVIDIA graphics card'
 
 
-def _pipeline(name):
-    from . import gpu
-    gpu.enable_nvidia_libs()
-    from faster_whisper import BatchedInferencePipeline, WhisperModel
-    from .models import model_path
-    m = WhisperModel(model_path(name, progress=True), device='cuda', compute_type='int8_float16')
-    return m, BatchedInferencePipeline(m)
+def _speech(name, patience=None, cpu_ok=None):
+    """The speech model on the graphics card, lighter when its memory is short, else on the processor (card.py)."""
+    need = card.NEED_MB
+    modes = [card.Mode('cuda', 'int8_float16', name, need['second'], BATCH),
+             card.Mode('cuda', 'int8_float16', name, need['second light'], 1)] if name == SECOND else \
+        [card.Mode('cuda', 'int8_float16', name, need['third'], BATCH)]
+    return card.Speech(modes + [card.Mode('cpu', 'int8', name)], patience, cpu_ok, progress=True)
 
 
 def _wav(pdir):
@@ -122,34 +124,49 @@ def _read(w, s, e):
 # ---------------------------------------------------------------- 1. the second hearing of the whole video
 
 def hear_full(pdir, quiet=False):
-    """The second hearing of the whole video: second-hearing/full.json {'model', 'segments': [{s, e, t}]}."""
+    """The second hearing of the whole video: second-hearing/full.json {'model', 'segments': [{s, e, t}]}. It goes
+    on where an earlier run stopped ('upto'). When the card stays busy, what was heard so far is kept
+    ('complete': false) and the readers get that."""
     out = pdir / 'second-hearing' / 'full.json'
     out.parent.mkdir(exist_ok=True)
     done = load_json(out) or {}
     if done.get('model') == SECOND and done.get('complete'):
         return out
-    m, bp = _pipeline(SECOND)
     segs, t0 = [], time.time()
     rng = (load_json(pdir / 'project.json', {}) or {}).get('range')    # "only the first hour" (v2.8)
+    left = [0.0]
+    model = _speech(SECOND, cpu_ok=lambda: left[0] <= CPU_LEFT_S)
     with wave.open(str(_wav(pdir))) as w:
         total = w.getnframes() / w.getframerate()
         a = 0.0
         if rng:
             a, total = float(rng[0]), min(total, float(rng[1])) if rng[1] is not None else total
+        if done.get('model') == SECOND and done.get('range') == rng and a < (done.get('upto') or 0) <= total:
+            segs, a = done.get('segments') or [], float(done['upto'])
+            if not quiet:
+                print(f'   second hearing: going on from {fmt_ts(a).split(".")[0]}', flush=True)
         while a < total:
             b = min(total, a + CHUNK_S)
-            audio = _read(w, a, b)
-            res, _ = bp.transcribe(audio, language='en', batch_size=BATCH, beam_size=5, vad_filter=True)
+            audio, left[0] = _read(w, a, b), total - a
+            try:
+                res, _ = model.batched(audio, language='en', beam_size=5, vad_filter=True)
+            except card.Busy:
+                print(f'   the graphics card is busy: the second hearing stops at {fmt_ts(a).split(".")[0]} of '
+                      f'{fmt_ts(total).split(".")[0]} (the rest would take too long on the processor). Clipping goes on; '
+                      f'`python run.py hear {pdir.name}` hears the rest', flush=True)
+                break
             segs += [{'s': round(a + s.start, 2), 'e': round(a + s.end, 2), 't': s.text.strip()} for s in res
                      if s.text.strip()]
-            save_json(out, {'model': SECOND, 'segments': segs, 'complete': False})
+            save_json(out, {'model': SECOND, 'segments': segs, 'complete': False, 'upto': b, 'range': rng})
             if not quiet:
                 print(f'   second hearing: {fmt_ts(b).split(".")[0]} of {fmt_ts(total).split(".")[0]} '
                       f'({time.time() - t0:.0f} s)', flush=True)
             a = b
-    save_json(out, {'model': SECOND, 'segments': segs, 'complete': True})
-    del bp, m
-    gc.collect()
+        else:
+            save_json(out, {'model': SECOND, 'segments': segs, 'complete': True})
+    model.close()
+    if not out.exists():                              # stopped before the first stretch
+        save_json(out, {'model': SECOND, 'segments': [], 'complete': False})
     return out
 
 
@@ -180,6 +197,7 @@ def hear_clips(pdir, ids=None, quiet=False):
     todo = [c for k, c in enumerate(clips, 1) if not ids or int(c.get('id', k)) in ids]
     folder = pdir / 'second-hearing' / 'clips'
     folder.mkdir(parents=True, exist_ok=True)
+    patience = card.Patience()                        # one wait for the whole step, not one per model
     with wave.open(str(_wav(pdir))) as w:
         for name in (SECOND, THIRD):
             out = folder / f'{SHORT[name]}.json'
@@ -188,7 +206,7 @@ def hear_clips(pdir, ids=None, quiet=False):
                     or any(p.get('v') != HEAR_V for p in heard.get(str(c['id']), []))]
             if not need:
                 continue
-            m, bp = _pipeline(name)
+            model = _speech(name, patience)
             t0 = time.time()
             for n, c in enumerate(need, 1):
                 pieces = []
@@ -197,7 +215,7 @@ def hear_clips(pdir, ids=None, quiet=False):
                     # no speech detector on a clip: with it, the Roman model looped ("bhai, bhai, bhai ...") and
                     # missed words on a GTA stream; without it, it heard more, just as fast
                     audio = _read(w, a0, e + 0.6)
-                    res, _ = bp.transcribe(audio, language='en', batch_size=BATCH, beam_size=5, word_timestamps=True,
+                    res, _ = model.batched(audio, language='en', beam_size=5, word_timestamps=True,
                                            vad_filter=False, clip_timestamps=_windows(audio))
                     ws = no_loops([[x.word.strip(), round(a0 + x.start, 2), round(a0 + x.end, 2)]
                                    for sg in res for x in (sg.words or []) if x.word.strip()])
@@ -207,8 +225,7 @@ def hear_clips(pdir, ids=None, quiet=False):
                 if not quiet and (n % 10 == 0 or n == len(need)):
                     print(f'   {SHORT[name]}: {n} of {len(need)} clip(s) heard again ({time.time() - t0:.0f} s)',
                           flush=True)
-            del bp, m                                 # free the card before the next model loads
-            gc.collect()
+            model.close()                             # free the card before the next model loads
     return folder
 
 

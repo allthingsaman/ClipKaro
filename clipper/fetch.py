@@ -25,7 +25,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import gpu
+from . import card, gpu
 from .models import is_network_error, model_path, network_help
 from .common import (OUTPUT, die, ffmpeg, fmt_ts, has_devanagari, is_sentence_end, load_json, norm_token, probe,
                      save_json, settings, slugify)
@@ -1026,24 +1026,60 @@ def repair_stretched(model, audio, words, lang, beam_size, prompt=None, around=2
     return out, changes
 
 
-def _transcribe_once(audio, model_name, lang, device, compute, beam):
-    from faster_whisper import BatchedInferencePipeline, WhisperModel
-    if device == 'cuda':
-        gpu.enable_nvidia_libs()
-    hindi = is_hindi(lang)
-    if device == 'cuda':
-        speed = 'a few minutes even for a long video'
-    elif hindi:
-        speed = 'on a laptop CPU 1-4x as long as the video'
+def speech_modes(model_req, lang, device):
+    """The ways of running the speech model, the best first (card.Mode): on the card in full, lighter, then the
+    processor. The Hinglish model stays the Hinglish model on the processor while the card is busy (about 4x the
+    length of the sound, large-v3-turbo 1.5x): one transcript is never half in English letters and half in Hindi
+    ones, and the work is back on the card a minute after that is free. Without a card, or with one that is no use
+    (speech_alone): the processor's own model, as always."""
+    if device != 'cuda':
+        return [speech_alone(model_req, lang)]
+    name, need = pick_model(model_req, lang, 'cuda'), card.NEED_MB
+    if writes_roman(name):
+        # its weights are 8-bit; as 16-bit it would need a bigger card than 4 GB
+        known = name == HINGLISH_MODEL
+        return [card.Mode('cuda', 'int8_float16', name, need['hinglish'] if known else None),
+                card.Mode('cuda', 'int8_float16', name, need['hinglish light'] if known else None, 1, (('best_of', 1),)),
+                card.Mode('cpu', 'int8', name, None, 1, (('best_of', 1),))]
+    known = name == 'large-v3-turbo'
+    if is_hindi(lang):
+        modes = [card.Mode('cuda', 'float16', name, need['turbo'] if known else None),
+                 card.Mode('cuda', 'int8_float16', name, need['turbo int8'] if known else None)]
     else:
-        speed = 'on a laptop CPU roughly 1/5 of the video length'
-    print(f'-> transcribing with whisper "{model_name}" on {device.upper()} ({speed}; '
-          f'the first run also downloads the model) ...', flush=True)
-    model = WhisperModel(model_path(model_name), device=device, compute_type=compute,
-                         cpu_threads=max(1, (os.cpu_count() or 4) - 1))
+        modes = [card.Mode('cuda', 'float16', name, need['turbo batch'] if known else None, 8),
+                 card.Mode('cuda', 'int8_float16', name, need['turbo batch int8'] if known else None, 8),
+                 card.Mode('cuda', 'int8_float16', name, need['turbo batch int8 small'] if known else None, 2)]
+    return modes + [card.Mode('cpu', 'int8', pick_model(model_req, lang, 'cpu'), None, 8)]
+
+
+def speech_alone(model_req, lang):
+    """The processor's own way: there is no card, or it is broken or too small, so the work never goes back to it."""
+    return card.Mode('cpu', 'int8', pick_model(model_req, lang, 'cpu'), None, 8)
+
+
+def _announce(lang):
+    def say(mode):
+        if mode.device == 'cuda':
+            speed = 'a few minutes even for a long video'
+        elif is_hindi(lang):
+            speed = 'on a laptop CPU 1-4x as long as the video'
+        else:
+            speed = 'on a laptop CPU roughly 1/5 of the video length'
+        print(f'-> transcribing with whisper "{mode.name}" on {mode.device.upper()} ({speed}; '
+              f'the first run also downloads the model) ...', flush=True)
+    return say
+
+
+def _transcribe(audio, lang, model, beam):
+    """The words of the whole audio. model: a card.Speech, which repeats only the stretch it was hearing when the
+    graphics card fills up; every piece before it is kept."""
+    hindi = is_hindi(lang)
+    model.ready()
+    roman = writes_roman(model.mode.name)         # fixed from here on: the model that loaded is kept
     language = 'hi' if hindi else lang
-    beam_size = beam or (5 if hindi or device == 'cuda' else 1)
-    pipe = None if hindi else BatchedInferencePipeline(model=model)
+
+    def beam_size():
+        return beam or (5 if hindi or model.device == 'cuda' else 1)
     pieces = split_points(audio)
     if len(pieces) > 1:
         print(f'   long video: transcribing it in {len(pieces)} pieces of about '
@@ -1055,15 +1091,19 @@ def _transcribe_once(audio, model_name, lang, device, compute, beam):
         # piece hears OVERLAP_S past its cut and keeps only the words before the cut, which then lie
         # in a full window. The next piece starts right at the cut, in a pause (starts were clean).
         piece, off = audio[a:min(len(audio), b + OVERLAP_S * SR)], a / SR
-        if hindi and writes_roman(model_name):
+        model.ready()                          # which device decides the beam size below
+
+        def progress(t, off=off):
+            nonlocal last_print
+            if time.time() - last_print > 20:
+                print(f'   {(off + t) / total:5.0%}  ({fmt_ts(off + t)} / {fmt_ts(total)})', flush=True)
+                last_print = time.time()
+
+        def heard(seg):
+            progress(seg.end)
+        if hindi and roman:
             # the Hinglish model: each piece of speech on its own (in one 30 s window it can loop)
-            def progress(t, off=off):
-                nonlocal last_print
-                if time.time() - last_print > 20:
-                    print(f'   {(off + t) / total:5.0%}  ({fmt_ts(off + t)} / {fmt_ts(total)})', flush=True)
-                    last_print = time.time()
-            segments = []
-            got = decode_in_pieces(model, piece, language, beam_size,
+            got = decode_in_pieces(model, piece, language, beam_size(),
                                    HINGLISH_PROMPT if lang == HINGLISH else None, progress)
         elif hindi:
             # One window at a time. Hindi in Devanagari needs 3-4x the tokens of English, so a 30 s
@@ -1071,30 +1111,24 @@ def _transcribe_once(audio, model_name, lang, device, compute, beam):
             # of dropping the rest (batched mode lost whole sentences in tests), and a looping window
             # is retried at a higher temperature. VAD skips silences, where Whisper tends to invent text.
             segments, _ = model.transcribe(
-                piece, language=language, beam_size=beam_size, word_timestamps=True, vad_filter=True,
+                piece, progress=heard, language=language, beam_size=beam_size(), word_timestamps=True, vad_filter=True,
                 condition_on_previous_text=False, hotwords=HINGLISH_PROMPT if lang == HINGLISH else None)
         else:
             # batched inference: ~2x faster than sequential on CPU with the same words (benchmarked)
-            segments, _ = pipe.transcribe(piece, language=language, batch_size=8, word_timestamps=True,
-                                          beam_size=beam_size)
-        if not (hindi and writes_roman(model_name)):
-            got = []
-        for seg in segments:
-            got += [_word(w) for w in seg.words or [] if w.word.strip()]
-            if time.time() - last_print > 20:
-                done = off + seg.end
-                print(f'   {done / total:5.0%}  ({fmt_ts(done)} / {fmt_ts(total)})', flush=True)
-                last_print = time.time()
-        got = fill_gaps(model, piece, got, language, beam_size)
+            segments, _ = model.batched(piece, progress=heard, language=language, word_timestamps=True,
+                                        beam_size=beam_size())
+        if not (hindi and roman):
+            got = [_word(w) for seg in segments for w in seg.words or [] if w.word.strip()]
+        got = fill_gaps(model, piece, got, language, beam_size())
         if len(pieces) > 1:
             got = [{**w, 's': round(w['s'] + off, 3), 'e': round(min(w['e'] + off, b / SR), 3)} for w in got
                    if w['s'] + off < b / SR]
         words = join_pieces(words, got)
-    words, _ = repair_stretched(model, audio, clean_words(words), language, beam_size,
+    words, _ = repair_stretched(model, audio, clean_words(words), language, beam_size(),
                                 HINGLISH_PROMPT if lang == HINGLISH else None)
-    words, info = relisten(model, audio, words, language, beam_size)
+    words, info = relisten(model, audio, words, language, beam_size())
     relisten_report(info)
-    if writes_roman(model_name):
+    if roman:
         words = [w for w in words if not is_nan(w['w'])]
     return words
 
@@ -1116,7 +1150,8 @@ def join_pieces(words, got, max_dup=3, within=3.0):
 
 
 def transcribe(wav, model_req, lang_req, device_req, beam=None):
-    """-> (words, language, model, device). Uses the NVIDIA GPU when it can and falls back to the CPU."""
+    """-> (words, language, model, device). Uses the graphics card when it can: a busy one is waited for, and one
+    that fills up in the middle costs only the stretch being heard (card.Speech), never what is written down."""
     import soundfile as sf
     audio, sr = sf.read(str(wav), dtype='float32')
     try:
@@ -1135,29 +1170,17 @@ def transcribe(wav, model_req, lang_req, device_req, beam=None):
             else:
                 print('   Hindi/Hinglish: Hindi is written in Devanagari, English words in Roman. '
                       'Not right? rerun with --lang en --retranscribe')
-    device = gpu.pick_device(device_req)
-    attempts = [('cuda', 'float16'), ('cuda', 'int8_float16'), ('cpu', 'int8')] if device == 'cuda' \
-        else [('cpu', 'int8')]
-    if device == 'cuda' and writes_roman(pick_model(model_req, lang, 'cuda')):
-        # the Hinglish model's weights are 8-bit; as 16-bit it needs ~3 GB and fails on a 4 GB card,
-        # and a failed load can leave the card too full for a second try
-        attempts = [('cuda', 'int8_float16'), ('cpu', 'int8')]
-    i = 0
-    while True:
-        dev, compute = attempts[i]
-        model_name = pick_model(model_req, lang, dev)
-        try:
-            return _transcribe_once(audio, model_name, lang, dev, compute, beam), lang, model_name, dev
-        except Exception as e:
-            if is_network_error(e):          # the model download failed: no other device will help
-                die(network_help(model_name, e))
-            if dev == 'cpu':
-                raise
-            msg, hint = gpu.describe_error(e)
-            print(f'   ! GPU transcription failed: {msg}\n     ({hint})')
-            # only an out-of-memory error is worth a lighter retry on the GPU; anything else -> CPU
-            i = i + 1 if compute == 'float16' and 'out of memory' in msg.lower() else len(attempts) - 1
-            print(f'   -> retrying on {attempts[i][0].upper()} ({attempts[i][1]})', flush=True)
+    model = card.Speech(speech_modes(model_req, lang, gpu.pick_device(device_req)), announce=_announce(lang),
+                        alone=speech_alone(model_req, lang))
+    try:
+        words = _transcribe(audio, lang, model, beam)
+    except Exception as e:
+        if is_network_error(e):              # the model download failed: no other device will help
+            die(network_help(model.mode.name, e))
+        raise
+    finally:
+        model.close()
+    return words, lang, *model.most_used()
 
 
 def sentences(words, soft_max=30, hard_max=60, gap=0.8):

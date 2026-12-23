@@ -185,6 +185,7 @@ clipper/                     the toolbox (Python)
                   the orders the critic compares, which judges it needs, and when a jump gets the flash
     post.py       hands the finished clips to PostKaro: post.json, and PostKaro's link when installed
     gpu.py        NVIDIA GPU detection, CUDA libraries, GPU self-test
+    card.py       the card manager: free memory, waiting for a busy card, a speech model that survives a full one
     models.py     Whisper model downloads from Hugging Face (with retry/resume)
     common.py     shared helpers: paths, settings, JSON, text, ffmpeg/ffprobe wrappers
 remotion/                    optional second render engine (React + Remotion)
@@ -402,12 +403,11 @@ deterministic rules in the scripts. Here is each decision, in the order it happe
 | Other languages, no GPU | `small` (multilingual) |
 | `--model` / `"model"` set | exactly that model (`.en` is dropped for non-English videos) |
 
-The device is the NVIDIA GPU when CTranslate2 can see one, else the CPU. If GPU transcription
-fails it retries automatically: `cuda float16` → (only after an out-of-memory error)
-`cuda int8_float16` → `cpu int8`, printing why. A failed model download stops instead, because no
-other device would help.
+The device is the NVIDIA GPU when CTranslate2 can see one, else the CPU. `fetch.speech_modes` lists the ways of
+running the model, the best first, each with the card memory it needs (`card.NEED_MB`, measured), and `card.Speech`
+picks and changes between them (section 6). A failed model download stops instead, because no other device would help.
 
-### 5.3 Transcription (`fetch._transcribe_once`)
+### 5.3 Transcription (`fetch._transcribe`)
 - **Long audio in pieces** (`split_points`): Whisper first turns all the audio it is given into one
   big table of sound features. For 3 hours that took about 7 GB of memory and crashed a 16 GB
   laptop. So audio longer than 30 minutes (`LONG_S`) is transcribed in pieces of at most 20 minutes
@@ -1566,6 +1566,22 @@ inside PostKaro, which adds the clips and returns the page link that the AI edit
 - `run.py gpu [model]` runs a 5-second test transcription on the GPU and prints the result.
 - Language detection always runs the small `base` model on the CPU (a few seconds); the
   transcription itself runs on the GPU.
+
+**The card manager (`card.py`, CK-008).** Every heavy step asks it before using the card:
+- `card.ask(needs, patience)`: the first way that fits the free memory (`nvidia-smi`). Nothing fits but an empty card
+  would do: it waits, looking every 20 s, at most `"card_wait_min"` for the whole job (`Patience`; 0 during live
+  clipping). Memory that can't be read: the card is simply tried.
+- `card.Speech(modes)` wraps faster-whisper. Its calls return finished lists, so a full card shows inside the call,
+  and only that call is repeated: with the same way when there is room again, else a lighter one, else the processor.
+  A way that fails twice in a row is given up. On the processor it looks every 60 s whether the card is free again. An
+  error that is not about memory (missing libraries) means the processor for good.
+- What needs the memory: Whisper's five guesses at a hard stretch (`best_of=5`) take 1 GB on the Hinglish model, so
+  its lighter way makes one guess (3.4 GB → 2.4 GB). CTranslate2's memory settings made no difference.
+- The Hinglish model stays itself on the processor while the card is busy, or a transcript would be half Roman, half
+  Devanagari. With a card that is no use at all (`alone`), the processor's own model is used, as without a card.
+- Careful listening: at most 15 minutes of sound are finished on the processor (`CPU_LEFT_S`); more is left out, and
+  `full.json` remembers where to go on (`upto`).
+- The encoder: `edit.clip_encoder` looks before each clip, `edit.with_encoder` encodes a failed clip again with libx264.
 
 ---
 

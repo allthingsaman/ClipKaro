@@ -89,6 +89,9 @@ clipping. When `parts` says so, start `run.py eagle <project>` in the background
   on purpose, give a way back (a setting, a phrase, an option). Record each change in
   `docs/since-v1.1.md` (marked ⬆ upgrade, ↔ different on purpose, or ⚠ costs more) in the same commit.
   After changing the code, run `python run.py test` (fast) and add a test for what you changed.
+- **The graphics card** (CK-008): every heavy step asks `clipper/card.py` before it uses the card (how much is free,
+  wait, lighter, or the processor), and a card that fails never stops a run. A new step that uses the card gets its
+  measured need in `card.NEED_MB`.
 - User documentation is in `docs/` (start at `docs/README.md`; for people new to all this:
   `docs/user-guide.md`; how the code works: `docs/architecture.md`). Keep it in sync when behaviour
   or options change, and write it in simple, everyday words.

@@ -26,6 +26,7 @@ import numpy as np
 
 from . import brand as brandlib
 from . import brandkit
+from . import card
 from . import emoji as emojilib
 from . import music as musiclib
 from . import layout as layoutlib
@@ -389,12 +390,35 @@ def video_encoder(cfg):
     want = str(os.environ.get('CLIPKARO_ENCODER') or cfg.get('encoder', 'auto')).lower()
     if want not in _ENCODER:
         ok = False
-        if want in ('auto', 'nvenc'):
+        if want == 'nvenc' or (want == 'auto' and card.allowed(cfg)):       # "device": "cpu" keeps the card out
             r = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=320x240:r=30:d=0.2',
                                 '-c:v', 'h264_nvenc', '-f', 'null', '-'], capture_output=True)
             ok = r.returncode == 0
         _ENCODER[want] = (NVENC, 'h264_nvenc') if ok else (X264, 'libx264')
     return _ENCODER[want]
+
+
+def on_card(encoder):
+    return 'h264_nvenc' in encoder
+
+
+def clip_encoder(cfg, say=print):
+    """video_encoder's arguments for one clip: the processor's when the card has no room for it right now."""
+    enc = video_encoder(cfg)[0]
+    if on_card(enc) and not card.encoder_fits():
+        say('   (the graphics card is full: this clip is encoded on the processor)')
+        return X264
+    return enc
+
+
+def with_encoder(encoder, encode, say=print):
+    """encode(encoder arguments) -> True when it worked. One that fails on the card is done again on the processor."""
+    if encode(encoder):
+        return True
+    if not on_card(encoder):
+        return False
+    say('   ! the graphics card could not encode this clip: again on the processor')
+    return encode(X264)
 
 
 def load_emojis(marks):
@@ -444,6 +468,13 @@ def finish_args(plan, vf):
 
 def render_python(clip_mp4, plan, audio, out_mp4, workdir):
     need('ffmpeg')
+    if not with_encoder(plan.get('encoder') or video_encoder(settings())[0],
+                        lambda enc: _render_python(clip_mp4, plan, audio, out_mp4, workdir, enc)):
+        die('python engine: ffmpeg encode failed')
+
+
+def _render_python(clip_mp4, plan, audio, out_mp4, workdir, encoder):
+    """The frame loop, once. -> True when the encoder finished the clip."""
     ass = workdir / ass_name(out_mp4.stem)
     write_ass(plan, ass)
     fonts_rel = os.path.relpath(FONTS, workdir).replace('\\', '/')
@@ -455,7 +486,7 @@ def render_python(clip_mp4, plan, audio, out_mp4, workdir):
     extra, video = finish_args(plan, vf)
     enc = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{W}x{H}',
                             '-r', str(plan['fps']), '-i', '-', '-i', str(audio), *extra, *video,
-                            '-map', '1:a', *(plan.get('encoder') or video_encoder(settings())[0]),
+                            '-map', '1:a', *encoder,
                             '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-shortest',
                             '-movflags', '+faststart', str(tmp.resolve())],
                            stdin=subprocess.PIPE, cwd=workdir)
@@ -498,13 +529,22 @@ def render_python(clip_mp4, plan, audio, out_mp4, workdir):
                 out = bf
         if emojis:
             out = draw_emojis(out, emojis, f / plan['fps'])
-        enc.stdin.write(out.tobytes())
+        try:
+            enc.stdin.write(out.tobytes())
+        except OSError:                          # the encoder stopped in the middle
+            break
         f += 1
-    enc.stdin.close()
+    try:
+        enc.stdin.close()
+    except OSError:
+        pass
+    dec.stdout.close()
     dec.wait()
     if enc.wait() != 0:
-        die('python engine: ffmpeg encode failed')
+        tmp.unlink(missing_ok=True)
+        return False
     tmp.replace(out_mp4)
+    return True
 
 
 # ---------------- remotion engine ----------------
@@ -545,11 +585,13 @@ def render_remotion(clip_mp4, plan, audio, out_mp4, workdir):
         fonts_rel = os.path.relpath(FONTS, workdir).replace('\\', '/')
         vf = f"ass={ass.name}:fontsdir={fonts_rel}" if plan.get('credit') else 'null'
         extra, video = finish_args(plan, vf)
-        r = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(silent.resolve()), '-i', str(Path(audio).resolve()),
-                            *extra, *video, '-map', '1:a', *(plan.get('encoder') or video_encoder(settings())[0]),
-                            '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-shortest', '-movflags', '+faststart',
-                            str(Path(out_mp4).resolve())], cwd=workdir)
-        if r.returncode != 0:
+
+        def encode(enc):
+            return subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(silent.resolve()), '-i',
+                                   str(Path(audio).resolve()), *extra, *video, '-map', '1:a', *enc, '-pix_fmt', 'yuv420p',
+                                   '-c:a', 'copy', '-shortest', '-movflags', '+faststart',
+                                   str(Path(out_mp4).resolve())], cwd=workdir).returncode == 0
+        if not with_encoder(plan.get('encoder') or video_encoder(settings())[0], encode):
             die('remotion engine: adding the credit / logo / outro failed')
     else:
         ffmpeg('-i', silent, '-i', audio, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'copy', '-shortest',
@@ -681,7 +723,7 @@ def edit_one(job):
     kit = job.get('kit') or {}
     plan.update(credit=kit.get('credit'), logo=kit.get('logo'), outro=kit.get('outro'))
     save_json(work / f"{meta['name']}.plan.json", {k: v for k, v in plan.items() if k != 'cam'})
-    plan['encoder'] = video_encoder(cfg)[0]
+    plan['encoder'] = clip_encoder(cfg, say)
     audio = work / f"{meta['name']}.mix.m4a"
     track = None
     music_on = cfg.get('music', False) if a.music is None else a.music

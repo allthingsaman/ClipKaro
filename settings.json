@@ -36,6 +36,7 @@
   "twitch_delay": 10,
   "live_post": "now",
   "live_vram_mb": 2800,
+  "card_wait_min": 15,
   "encoder": "auto",
   "render_workers": "auto",
   "high_fps": false,

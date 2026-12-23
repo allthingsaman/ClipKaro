@@ -135,4 +135,7 @@ def selftest(model_name='tiny'):
 if __name__ == '__main__':
     ok, msg = selftest(sys.argv[1] if len(sys.argv) > 1 else 'tiny')
     print(('[ok] GPU: ' if ok else '[!] GPU not usable: ') + msg)
+    if ok:
+        from .card import report
+        print('\n'.join('     ' + line for line in report()))
     sys.exit(0 if ok else 1)

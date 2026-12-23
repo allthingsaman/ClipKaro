@@ -1,5 +1,20 @@
 # What's new
 
+## Next version (not released yet)
+
+- **A busy graphics card no longer stops or restarts anything.** ClipKaro now looks at how much of the card's memory
+  is free before it writes down the words or listens carefully, and works with that. When the card is busy it waits,
+  up to 15 minutes, because an hour on the card beats four on the processor. When another program takes the card's
+  memory in the middle, only the few seconds being heard are done again, everything before is kept, and work that had
+  to move to the processor goes back to the card by itself once it is free. Before, the whole video was written down
+  again from the start.
+- **Hindi and Hinglish work with less free card memory.** The speech model needed 3.4 GB at its hardest moments; when
+  less is free it now has a lighter way that needs 2.4 GB.
+- **An edit never stops because of the card.** When the card can't encode a clip, that clip is made on the processor
+  and the others carry on.
+- `python run.py gpu` also shows how much of the card is free and what will run on it. New setting `"card_wait_min"`
+  (15; 0 = never wait). `"device": "cpu"` now keeps everything off the card, the video encoder too.
+
 ## v3.4.2 (23 December 2026)
 
 - **Lips and voice stay together at a cut.** When the camera changed right at the start or end of a piece, ClipKaro

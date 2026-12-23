@@ -29,8 +29,10 @@ def main():
     except Exception as e:
         die(f'the second hearing failed ({type(e).__name__}: {e}). Clipping works without it; '
             f'`python run.py hear {pdir.name}` tries again.')
-    n = len((load_json(out) or {}).get('segments', []))
-    print(f'-> second hearing: {n} stretches of speech in {out.relative_to(pdir)}; `parts` hands it to the readers')
+    heard = load_json(out) or {}
+    n = len(heard.get('segments', []))
+    print(f'-> second hearing{"" if heard.get("complete") else " (a part of the video)"}: {n} stretches of speech in '
+          f'{out.relative_to(pdir)}; `parts` hands it to the readers')
 
 
 if __name__ == '__main__':

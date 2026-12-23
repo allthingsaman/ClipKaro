@@ -540,6 +540,7 @@ Claude to change them.
   "twitch_delay": 10,
   "live_post": "now",
   "live_vram_mb": 2800,
+  "card_wait_min": 15,
   "encoder": "auto",
   "render_workers": "auto",
   "high_fps": false,
@@ -611,6 +612,7 @@ over `settings.json`, and it is never committed to GitHub, so a channel name sta
 | `twitch_delay` | `10` | live clipping: seconds your Twitch viewers are behind you (their reactions are moved this much earlier) |
 | `live_post` | `now` | live clipping: `now` posts every clip at once; `dry` is for a test stream: PostKaro only shows what it would post ("turn on test mode" / "turn off test mode") |
 | `live_vram_mb` | `2800` | live clipping: the words are written down on the graphics card only when OBS leaves at least this much of its memory free (MB); otherwise on the processor |
+| `card_wait_min` | `15` | a busy graphics card: how many minutes one job waits for it before it uses the processor (writing down the words, careful listening). `0`: never wait. Never waits while live clipping runs |
 | `jump_cuts` | `true` | `false`: every pause kept, as in v1.1 (only as a way back; pause cutting is part of every clip) |
 | `safe_zones` | `true` | `false`: captions on one fixed line and up to 940 px wide, as in v1.1 (only as a way back: they may cover a chin or sit under TikTok's buttons) |
 | `jump_label` | `false` | `true`: a small "27 MIN LATER" label where a deep clip jumps in time (the white flash and a soft whoosh are always there) |

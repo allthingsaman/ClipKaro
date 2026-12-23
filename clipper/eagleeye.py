@@ -153,8 +153,9 @@ def measure(frames, keep, inner):
 
 def _gpu_ok():
     try:
+        from .card import allowed
         from .gpu import cuda_device_count
-        if cuda_device_count() <= 0:
+        if cuda_device_count() <= 0 or not allowed():
             return False
         out = subprocess.run(['ffmpeg', '-hide_banner', '-hwaccels'], capture_output=True, text=True, timeout=20).stdout
         return 'cuda' in out.split()

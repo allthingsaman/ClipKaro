@@ -1148,11 +1148,14 @@ class ReleaseReviewFixes(unittest.TestCase):
         seen = []
 
         class Stub:                                    # faster-whisper's batch mode, as strict as the real one
-            def transcribe(self, audio, **kw):
+            def batched(self, audio, **kw):
                 if kw.get('clip_timestamps') is None and len(audio) / sr >= 30:
                     raise RuntimeError('No clip timestamps found.')
                 seen.append(kw.get('clip_timestamps'))
                 return [], None
+
+            def close(self):
+                pass
         with tempfile.TemporaryDirectory() as d:
             pdir = Path(d)
             (pdir / 'source').mkdir()
@@ -1163,7 +1166,7 @@ class ReleaseReviewFixes(unittest.TestCase):
                 w.writeframes((audio * 20000).astype(np.int16).tobytes())
             (pdir / 'clips.json').write_text(json.dumps({'clips': [{'id': 1, 'ranges': [[6.0, 40.0]]},
                                                                    {'id': 2, 'ranges': [[10.0, 25.0]]}]}))
-            with mock.patch.object(hearing, '_pipeline', return_value=(object(), Stub())):
+            with mock.patch.object(hearing, '_speech', return_value=Stub()):
                 hearing.hear_clips(pdir, quiet=True)                           # crashed on clip 1 before
         self.assertEqual(len(seen), 4)                                         # 2 clips x 2 models
         self.assertTrue(seen[0] and seen[1] is None)                           # long: windows; short: whole
@@ -4271,6 +4274,250 @@ class FreeMemory(unittest.TestCase):
         with mock.patch.object(common.sys, 'platform', 'plan9'), mock.patch.dict('sys.modules', {'psutil': None}):
             self.assertIsNone(common.free_memory_gb())
             self.assertEqual(soundclean.sidon_piece(soundclean.free_memory_gb()), soundclean.DEFAULT_PIECE)
+
+
+class CardManager(unittest.TestCase):
+    """The graphics card shared and busy (card.py, CK-008): a made-up card, no real one needed."""
+
+    FULL = RuntimeError('CUDA failed with error out of memory')
+
+    def setUp(self):
+        from clipper import card
+        self.card, self.free, self.slept, self.loads, self.said = card, [3757], [], [], []
+        # the free memory: the next reading each time, the last one from then on
+        self.read = lambda: ((self.free.pop(0) if len(self.free) > 1 else self.free[0]), 4096)
+        for p in (mock.patch.object(card, 'memory', lambda: self.read()),
+                  mock.patch.object(card.time, 'sleep', self.slept.append),
+                  mock.patch.object(card, 'load_model', self.load),
+                  mock.patch.dict(os.environ)):
+            p.start()
+            self.addCleanup(p.stop)
+        os.environ.pop('CLIPKARO_LIVE', None)
+        self.fail_at = set()             # numbers of the calls that find the card full
+        self.calls = []                  # (audio, device, options) of every call, also the failed ones
+
+    def load(self, mode, progress=False):
+        self.loads.append(mode)
+        test = self
+
+        class Model:
+            def transcribe(self, audio, **kw):
+                def heard():
+                    test.calls.append((audio, mode.device, kw))
+                    if mode.device == 'cuda' and len(test.calls) in test.fail_at:
+                        raise test.FULL
+                    yield f'words of {audio}'
+                return heard(), 'info'               # like the real one: it fails while the answer is read
+        return Model()
+
+    def speech(self, minutes=0, **kw):
+        c = self.card
+        modes = [c.Mode('cuda', 'int8_float16', 'm', 3400), c.Mode('cuda', 'int8_float16', 'm', 2400, 1, (('best_of', 1),)),
+                 c.Mode('cpu', 'int8', 'm')]
+        return c.Speech(modes, c.Patience(minutes), say=self.said.append, **kw)
+
+    def test_ask_takes_what_fits(self):
+        needs = [('full', 3400), ('lighter', 2400)]
+        for free, want in ((3757, 'full'), (3399, 'lighter'), (2400, 'lighter'), (900, None)):
+            self.free[:] = [free]
+            self.assertEqual(self.card.ask(needs, None, self.said.append), want)
+        self.assertEqual(self.slept, [])
+
+    def test_waits_until_the_card_is_free_and_never_longer_than_allowed(self):
+        self.free[:] = [500, 500, 500, 3757]
+        p = self.card.Patience(15)
+        self.assertEqual(self.card.ask([('full', 3400)], p, self.said.append), 'full')
+        self.assertEqual(sum(self.slept), 3 * self.card.LOOK_S)
+        self.assertIn('waiting', self.said[0])
+        self.free[:] = [500]
+        self.assertIsNone(self.card.ask([('full', 3400)], p, self.said.append))
+        self.assertEqual(sum(self.slept), 15 * 60)             # both waits together: one job, one limit
+        self.assertIsNone(self.card.ask([('full', 3400)], p, self.said.append))
+        self.assertEqual(sum(self.slept), 15 * 60)
+
+    def test_no_wait_at_zero_live_or_on_a_card_too_small(self):
+        self.free[:] = [500]
+        self.assertIsNone(self.card.ask([('full', 3400)], self.card.Patience(0), self.said.append))
+        with mock.patch.dict(os.environ, {'CLIPKARO_LIVE': '1'}):
+            self.assertEqual(self.card.Patience().left, 0)
+        self.assertIsNone(self.card.ask([('full', 9000)], self.card.Patience(15), self.said.append))
+        self.assertEqual(self.slept, [])
+        self.assertIn('too small', self.said[-1])
+
+    def test_unreadable_memory_is_no_error(self):
+        self.read = lambda: (None, None)
+        self.assertEqual(self.card.ask([('full', 3400)], None), 'full')
+        self.assertTrue(self.card.encoder_fits())
+        s = self.speech()
+        self.assertEqual(s.transcribe('a')[0], ['words of a'])
+
+    def test_nvidia_smi_missing_or_odd(self):
+        mock.patch.stopall()
+        from clipper import card
+        for answer in (OSError('no such file'), mock.Mock(returncode=0, stdout='[N/A], [N/A]\n'),
+                       mock.Mock(returncode=9, stdout='')):
+            with mock.patch.object(card.subprocess, 'run', side_effect=[answer]):
+                self.assertEqual(card.memory(), (None, None))
+        with mock.patch.object(card.subprocess, 'run', side_effect=[mock.Mock(returncode=0, stdout='100, 2048\n9, 8192\n')]):
+            self.assertEqual(card.memory(), (9, 8192))
+
+    def test_full_card_repeats_only_that_stretch(self):
+        s = self.speech()
+        self.fail_at = {3}
+        got = [s.transcribe(x)[0][0] for x in 'abcde']
+        self.assertEqual(got, [f'words of {x}' for x in 'abcde'])
+        self.assertEqual([c[0] for c in self.calls], list('abccde'))         # only c again
+        self.assertEqual({c[1] for c in self.calls}, {'cuda'})               # and it had room: still on the card
+
+    def test_lighter_when_another_program_keeps_some_memory(self):
+        s = self.speech()
+        self.fail_at = {2}
+        self.free[:] = [3757, 2500]                                          # another program came in between
+        for x in 'abc':
+            s.transcribe(x, beam_size=5, best_of=5)
+        self.assertEqual([c[2]['best_of'] for c in self.calls], [5, 5, 1, 1])
+        self.assertEqual({c[1] for c in self.calls}, {'cuda'})
+
+    def test_a_way_that_keeps_failing_is_given_up(self):
+        s = self.speech()
+        self.fail_at = set(range(1, 50))                                     # the card says free, but nothing works
+        self.assertEqual(s.transcribe('a')[0], ['words of a'])
+        self.assertEqual([c[1] for c in self.calls], ['cuda'] * 4 + ['cpu'])
+
+    def test_processor_while_busy_then_back_to_the_card(self):
+        self.free[:] = [500]
+        s = self.speech()
+        clock = [1000.0]
+        with mock.patch.object(self.card.time, 'monotonic', lambda: clock[0]):
+            s.transcribe('a')
+            s.transcribe('b')
+            self.free[:] = [3757]
+            s.transcribe('c')                                                # too soon to look again
+            clock[0] += self.card.BACK_S + 1
+            s.transcribe('d')
+        self.assertEqual([c[1] for c in self.calls], ['cpu', 'cpu', 'cpu', 'cuda'])
+        self.assertEqual(s.most_used(), ('m', 'cpu'))
+
+    def test_broken_card_goes_to_the_processor_for_good(self):
+        s = self.speech(minutes=15)
+        self.FULL = RuntimeError('Library cublas64_12.dll is not found')
+        self.fail_at = {2}
+        got = [s.transcribe(x)[0][0] for x in 'abc']
+        self.assertEqual((got, self.slept), ([f'words of {x}' for x in 'abc'], []))
+        self.assertEqual([c[1] for c in self.calls], ['cuda', 'cuda', 'cpu', 'cpu'])
+
+    def test_a_card_that_is_no_use_leaves_the_processor_its_own_model(self):
+        alone = self.card.Mode('cpu', 'int8', 'fast')
+        real = self.load
+
+        def broken(mode, progress=False):
+            if mode.device == 'cuda':
+                raise RuntimeError('Library cublas64_12.dll is not found')
+            return real(mode)
+        with mock.patch.object(self.card, 'load_model', broken):
+            s = self.speech(alone=alone)
+            s.transcribe('a')
+            self.assertEqual(s.mode.name, 'fast')
+            with mock.patch.object(self, 'read', lambda: (None, None)):          # and no nvidia-smi either
+                s = self.speech(alone=alone)
+                s.transcribe('a')
+                self.assertEqual(s.mode.name, 'fast')
+        self.read = lambda: (1900, 2048)                                     # a 2 GB card
+        s = self.speech(minutes=15, alone=alone)
+        s.transcribe('a')
+        self.assertEqual((s.mode.name, self.slept), ('fast', []))
+        self.read = lambda: (500, 4096)                                      # only busy: the same model, slower
+        s = self.speech(alone=alone)
+        s.transcribe('a')
+        self.assertEqual((s.mode.name, s.device), ('m', 'cpu'))
+
+    def test_an_error_on_the_processor_is_an_error(self):
+        self.free[:] = [500]
+        s = self.speech()
+        with mock.patch.object(self.card, 'load_model', side_effect=RuntimeError('bad file')):
+            with self.assertRaises(RuntimeError):
+                s.transcribe('a')
+
+    def test_busy_when_the_processor_is_not_wanted(self):
+        self.free[:] = [500]
+        with self.assertRaises(self.card.Busy):
+            self.speech(cpu_ok=lambda: False).transcribe('a')
+
+    def test_the_words_modes(self):
+        from clipper import fetch
+        with mock.patch.object(fetch, 'settings', return_value={}):
+            m = fetch.speech_modes('auto', 'hinglish', 'cuda')
+            self.assertEqual({x.name for x in m}, {fetch.HINGLISH_MODEL})    # never half Roman, half Devanagari
+            self.assertEqual((m[0].extra, m[-1].device), ((), 'cpu'))        # the full way: as before CK-008
+            m = fetch.speech_modes('auto', 'en', 'cuda')
+            self.assertEqual([(x.compute, x.name) for x in m][::3], [('float16', 'large-v3-turbo'), ('int8', 'small.en')])
+            self.assertEqual(m[0].batch, 8)
+            m = fetch.speech_modes('auto', 'hinglish', 'cpu')                # no card, or --device cpu: as before
+            self.assertEqual([(x.device, x.name) for x in m], [('cpu', 'large-v3-turbo')])
+            m = fetch.speech_modes('auto', 'en', 'cpu')
+            self.assertEqual([(x.name, x.batch, x.extra) for x in m], [('small.en', 8, ())])
+            self.assertIsNone(fetch.speech_modes('medium', 'en', 'cuda')[0].need)       # not measured: just tried
+
+    def hear(self, minutes_long, before=None):
+        import wave
+        from clipper import hearing
+        test = self
+
+        class Whole:                                                         # the batch mode, one call a chunk
+            def batched(self, audio, **kw):
+                if test.free[0] < 1000:
+                    raise test.card.Busy('busy')
+                test.calls.append(len(audio) / 16000)
+                test.free.append(test.free.pop(0))
+                return [mock.Mock(start=1.0, end=2.0, text=' hello ')], None
+
+            def close(self):
+                pass
+        with tempfile.TemporaryDirectory() as d:
+            pdir = Path(d)
+            (pdir / 'source').mkdir()
+            (pdir / 'second-hearing').mkdir()
+            if before:
+                (pdir / 'second-hearing' / 'full.json').write_text(json.dumps(before))
+            with wave.open(str(pdir / 'source' / 'audio16k.wav'), 'wb') as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(16000)
+                w.writeframes(bytes(int(minutes_long * 60 * 32000)))
+            with mock.patch.object(hearing, '_speech', return_value=Whole()), contextlib.redirect_stdout(io.StringIO()):
+                return json.loads(hearing.hear_full(pdir).read_text())
+
+    def test_second_hearing_keeps_what_it_heard_and_goes_on_later(self):
+        from clipper import hearing
+        self.free[:] = [3757, 500]                                           # the card is taken after 10 minutes
+        got = self.hear(25)
+        self.assertEqual((got['complete'], got['upto'], len(got['segments'])), (False, 600.0, 1))
+        self.free[:], self.calls[:] = [3757], []
+        got = self.hear(25, before=got)
+        self.assertEqual((got['complete'], len(got['segments'])), (True, 3))
+        self.assertEqual(self.calls, [600.0, 300.0])                         # the first 10 minutes not again
+        self.free[:] = [500]
+        self.assertEqual(self.hear(5), {'model': hearing.SECOND, 'segments': [], 'complete': False})
+
+    def test_encoder_falls_back_per_clip(self):
+        from clipper import edit
+        tried = []
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(edit.with_encoder(edit.NVENC, lambda e: tried.append(e) or e is edit.X264))
+        self.assertEqual(tried, [edit.NVENC, edit.X264])
+        self.assertFalse(edit.with_encoder(edit.X264, lambda e: False))      # the processor failed: a real error
+        with mock.patch.object(edit, 'video_encoder', return_value=(edit.NVENC, 'h264_nvenc')):
+            self.assertIs(edit.clip_encoder({}), edit.NVENC)
+            self.free[:] = [100]
+            self.assertIs(edit.clip_encoder({}, self.said.append), edit.X264)
+
+    def test_the_ways_back(self):
+        from clipper import edit
+        with mock.patch.dict(edit._ENCODER, clear=True), mock.patch.object(edit.subprocess, 'run') as run:
+            self.assertEqual(edit.video_encoder({'device': 'cpu'}), (edit.X264, 'libx264'))
+            self.assertEqual(edit.video_encoder({'encoder': 'x264'}), (edit.X264, 'libx264'))
+            run.assert_not_called()
+        self.assertFalse(self.card.allowed({'device': 'cpu'}))
 
 
 class EagleEye(unittest.TestCase):

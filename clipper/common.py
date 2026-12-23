@@ -115,6 +115,8 @@ DEFAULT_SETTINGS = {
     'twitch_delay': 10,            # seconds the Twitch audience is behind you (their reactions come later)
     'live_post': 'now',            # live clipping: now (post everywhere at once) | dry (a test stream: post nothing)
     'live_vram_mb': 2800,          # live: write down the words on the graphics card only with this much free memory
+    'card_wait_min': 15,           # a busy graphics card: the long steps (the words, careful listening) wait up to this
+                                   # many minutes for it before they use the processor (CK-008); 0: never wait
     'encoder': 'auto',             # auto (the NVIDIA encoder if it works, else the processor) | nvenc | x264
     'render_workers': 'auto',      # clips edited at once: auto (2 with 4+ cores and 4+ GB free) | 1 | 2 ...
     'high_fps': False,             # true: 50/60 fps videos give 50/60 fps clips (smoother, about 2x the edit time)

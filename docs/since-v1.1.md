@@ -317,6 +317,17 @@ changed. Only new ones were added.
   - Tested on that stream: 15 new moments; a fresh helper called 4 of them clips, 3 in the hospital shootout and 1
     a garage fight that had been added by hand. It looked at the kayak chase (44:27) and said no.
 
+- ⬆ **A busy graphics card never stops a run** *(CK-008 phase 1, 2026-12-23)*. v1.1 tried the card, and when its
+  memory ran out wrote the whole video down again, lighter or on the processor. Now every long step looks at the free
+  memory first (`card.py`), waits up to 15 minutes for a busy card, repeats only the stretch it was hearing when the
+  card fills up, and goes back to the card once it is free. A clip the card can't encode is encoded on the processor.
+  With a free card the words are the same as before (checked with the same random seed: every word and time).
+  - ↔ While the card is only busy, Hinglish stays with the Hinglish model on the processor (about 4x the length of
+    the sound) instead of large-v3-turbo (about 1.5x, twice as many mistakes, in Hindi letters). A card that is broken
+    or too small gets large-v3-turbo, as before.
+  - ↔ `"device": "cpu"` keeps the video encoder and Eagle Eye off the card too, not only the words.
+  - Way back: `"card_wait_min": 0` never waits.
+
 ## Cutting and editing
 
 - ⬆ ⚠ **Voice cleaning and noise removal, when you ask for them** (CK-004). v1.1 always used the clip's sound as

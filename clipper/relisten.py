@@ -19,14 +19,12 @@ word hidden before stays hidden (only lines now heard clearly can show).
 Then re-cut the clips it names.
 """
 import argparse
-import os
 import shutil
 
-from . import gpu
+from . import card, gpu
 from .common import fmt_ts, load_json, project_dir
-from .fetch import (HINGLISH, HINGLISH_PROMPT, is_hindi, relisten, relisten_report, repair_stretched, to_wav16k,
-                    write_transcript)
-from .models import model_path
+from .fetch import (HINGLISH, HINGLISH_PROMPT, is_hindi, relisten, relisten_report, repair_stretched, speech_modes,
+                    to_wav16k, write_transcript)
 
 
 def keep_hidden(before, new):
@@ -76,16 +74,11 @@ def main():
             from .cut import audio16k, ensure_video
             wav = audio16k(pdir, ensure_video(pdir, project))
     import soundfile as sf
-    from faster_whisper import WhisperModel
     audio, _ = sf.read(str(wav), dtype='float32')
-    device = gpu.pick_device(a.device)
-    if device == 'cuda':
-        gpu.enable_nvidia_libs()
     name = project.get('asr_model') or 'large-v3-turbo'
-    print(f'-> listening again with whisper "{name}" on {device.upper()} ...', flush=True)
-    model = WhisperModel(model_path(name), device=device, compute_type='float16' if device == 'cuda' else 'int8',
-                         cpu_threads=max(1, (os.cpu_count() or 4) - 1))
     lang = project.get('language') or 'en'
+    model = card.Speech(speech_modes(name, lang, gpu.pick_device(a.device)), announce=lambda m: print(
+        f'-> listening again with whisper "{m.name}" on {m.device.upper()} ...', flush=True))
     before = [dict(w) for w in words]
 
     if a.stretched:

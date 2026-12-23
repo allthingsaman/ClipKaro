@@ -270,8 +270,8 @@ Do this every time you stream.
 ## Your computer and the stream
 - While a live session runs, ClipKaro gives way to OBS: low priority, editing on the processor, and the
   graphics card only when OBS leaves enough memory free (`"live_vram_mb"`, 2800 MB).
-- **Graphics memory** (4 GB on an RTX 3050): OBS takes about 1-1.5 GB, the Hinglish speech model about
-  2.3 GB. When there isn't room, ClipKaro writes the words down on the processor instead (slower).
+- **Graphics memory** (4 GB on an RTX 3050): OBS takes about 1-1.5 GB, the Hinglish speech model 2.4 GB
+  in its lighter way (3.4 GB in full). When there isn't room, ClipKaro writes the words down on the processor instead (slower).
   Turning off OBS's preview while streaming (right-click the preview) saves a little more.
 - **In-game radio:** songs on GTA's car radio get copyright claims on YouTube and Instagram. Turn the
   radio off or down while streaming.
