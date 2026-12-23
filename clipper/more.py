@@ -31,29 +31,47 @@ def _same(r1, r2):
     return len(r1) == len(r2) and all(abs(a - c) <= 1.0 and abs(b - d) <= 1.0 for (a, b), (c, d) in zip(r1, r2))
 
 
+def _touch(r1, r2):
+    return any(min(b, d) > max(a, c) for a, b in r1 for c, d in r2)
+
+
 def ideas(pdir):
-    """Every clip idea the video has, best first: [{id, ranges, title, score, scored_by, notes}]."""
+    """Every clip idea the video has, best first: [{id, ranges, title, score, scored_by, notes, aka}].
+    The critic names the ideas anew each round (s1, s2 ...), so "s5" of the repair round is another idea than
+    "s5" of the round before: a name counts only within its round, and "origin" (the "from" of a repaired
+    clip) is looked up in the rounds before it (v3.4.2). "aka": every name the idea has had."""
     cdir = pdir / 'critic'
     rounds = sorted((cdir / 'old').glob('*/critic.json')) if (cdir / 'old').exists() else []
     rounds.append(cdir / 'critic.json')
-    seen = {}                                     # id -> idea; a later round replaces an earlier one
-    for f in rounds:
-        doc = load_json(f) or {}
-        for x in doc.get('clips', []):
-            # a repaired version replaces its original; the winning order of a hook-first idea ("c3~plain",
-            # v2.18) stands for the idea itself, so its reader candidate "c3" is not offered again
-            key = x.get('origin') or x.get('version_of') or x['id']
-            old = next((k for k, v in seen.items() if k == key or _same(v['ranges'], x['ranges'])), None)
-            if old:
-                seen.pop(old)
-            seen[key] = {'id': x['id'] if x.get('version_of') and not x.get('origin') else key,
-                         'ranges': x['ranges'], 'title': x.get('title') or '',
-                         'score': x.get('clip_score'), 'rank': x.get('rank_score', x.get('clip_score')),
-                         'band': x.get('band'), 'scored_by': 'critic',
-                         'notes': [n for n in x.get('notes') or [] if isinstance(n, str)]}
-    out = sorted(seen.values(), key=lambda v: (-(v['rank'] or 0), v['ranges'][0][0]))
+    docs = [(load_json(f) or {}).get('clips', []) for f in rounds]
+    newest = {x['id'] for x in docs[-1]}
+    kept, before, judged = [], [], set()          # before: per earlier round {name: idea}; judged: names the critic saw
+    for n, doc in enumerate(docs):
+        now, fresh = {}, []
+        for x in doc:
+            # the winning order of a hook-first idea ("c3~plain", v2.18) stands for the idea itself, so its
+            # reader candidate "c3" is not offered again
+            names = {x['id'], x.get('version_of') or x['id']}
+            origin = x.get('origin')
+            old = next((r[origin] for r in reversed(before) if origin in r), None) if origin else None
+            # a repaired version replaces its original, and so does the same idea judged again
+            gone = [v for v in kept if v is old or _same(v['ranges'], x['ranges'])
+                    or (not origin and names & v['names'] and _touch(v['ranges'], x['ranges']))]
+            kept = [v for v in kept if not any(v is g for g in gone)]
+            aka = names | ({origin} if origin else set()) | {m for g in gone for m in g['aka']}
+            judged |= aka
+            idea = {'id': x['id'] if n == len(docs) - 1 or x['id'] not in newest else f"r{n + 1}-{x['id']}",
+                    'ranges': x['ranges'], 'title': x.get('title') or '', 'names': names, 'aka': aka,
+                    'score': x.get('clip_score'), 'rank': x.get('rank_score', x.get('clip_score')),
+                    'band': x.get('band'), 'scored_by': 'critic',
+                    'notes': [m for m in x.get('notes') or [] if isinstance(m, str)]}
+            fresh.append(idea)                    # two repairs of one idea are both kept: unused() takes the better
+            now.update({m: idea for m in names})
+        kept += fresh
+        before.append(now)
+    out = sorted(kept, key=lambda v: (-(v['rank'] or 0), v['ranges'][0][0]))
     for c in sorted(load_json(pdir / 'candidates.json', []) or [], key=lambda c: -(c.get('score') or 0)):
-        if c['id'] not in seen and not any(_same(c['ranges'], v['ranges']) for v in out):
+        if c['id'] not in judged and not any(_same(c['ranges'], v['ranges']) for v in out):
             out.append({'id': c['id'], 'ranges': c['ranges'], 'title': c.get('title') or '',
                         'score': c.get('score'), 'rank': None, 'band': None, 'scored_by': 'reader',
                         'notes': [f"needs context: {c['needs_context']}"] if c.get('needs_context') else []})
@@ -71,11 +89,17 @@ def unused(pdir):
     an idea may share seconds with them, only not be a near-copy or a fourth clip of the same moment."""
     clips = (load_json(pdir / 'clips.json', {}) or {}).get('clips', [])
     taken = [c['ranges'] for c in clips]
-    used_ids = {c.get('from') for c in clips if c.get('from')}
+    every = ideas(pdir)
+    current = {x['id'] for x in every}
+
+    def cut_already(x):
+        """A clip names this idea in "from" (its name now, else one it had before) and shows some of it."""
+        return any((c['from'] == x['id'] or (c['from'] not in current and c['from'] in x.get('aka', ())))
+                   and _touch(x['ranges'], c['ranges']) for c in clips if c.get('from'))
     allow = overlap_mode(load_json(pdir / 'project.json', {}) or {}) == 'allow'
     out = []
-    for x in ideas(pdir):
-        if x['id'] in used_ids:
+    for x in every:
+        if cut_already(x):
             continue
         if allow:
             if not overlap_problem(x['ranges'], [('', r) for r in taken] + [('', y['ranges']) for y in out]):

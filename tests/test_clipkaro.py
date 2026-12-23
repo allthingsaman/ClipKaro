@@ -783,6 +783,49 @@ class MoreClips(unittest.TestCase):
             (p / 'critic' / 'critic.json').write_text(json.dumps({'clips': ideas}))
             self.assertNotIn('p2-c2', [x['id'] for x in more.unused(p)])       # a near-copy of D: never
 
+    def two_rounds(self, d, clips):
+        """The Doomsday review of 23 Dec 2026, made small: both critic rounds name their ideas s1, s2 ..."""
+        p = Path(d)
+        idea = lambda i, a, title, score, **k: {'id': i, 'ranges': [[a, a + 30]], 'title': title, 'clip_score': score,
+                                                'rank_score': score, **k}
+        for f, doc in (('critic/old/20261223-140000', [idea('s1', 100, 'Doom', 6.0), idea('s2', 300, 'Logic', 4.8),
+                                                       idea('s3', 500, 'Thanos', 5.5), idea('s4', 700, 'Thor', 5.2)]),
+                       ('critic', [idea('s1', 100, 'Doom', 6.9, origin='s1'), idea('s2', 505, 'Thanos 2', 6.2, origin='s3'),
+                                   idea('s3', 690, 'Thor 2', 6.9, origin='s4'), idea('s4', 705, 'Thor 3', 4.7, origin='s4')])):
+            (p / f).mkdir(parents=True, exist_ok=True)
+            (p / f / 'critic.json').write_text(json.dumps({'clips': doc}))
+        (p / 'clips.json').write_text(json.dumps({'clips': clips}))
+        return p
+
+    def test_a_name_from_another_round_hides_nothing(self):
+        # v3.4.2: the clip made from this round's "s3" (Thor) also hid the idea whose original was called "s3"
+        # (Thanos, 6.2), and so on: three good ideas of the Doomsday review were never offered
+        with tempfile.TemporaryDirectory() as d:
+            p = self.two_rounds(d, [{'id': 1, 'from': 's1', 'ranges': [[100, 130]]},
+                                    {'id': 2, 'from': 's3', 'ranges': [[690, 720]]}])
+            left = more.unused(p)
+            self.assertEqual([(x['id'], x['title']) for x in left], [('s2', 'Thanos 2'), ('r1-s2', 'Logic')])
+
+    def test_the_better_of_two_repairs_of_one_idea_stays(self):
+        with tempfile.TemporaryDirectory() as d:          # "Thor 3" (4.7) came later and wiped out "Thor 2" (6.9)
+            p = self.two_rounds(d, [{'id': 1, 'from': 's1', 'ranges': [[100, 130]]}])
+            self.assertEqual([x['title'] for x in more.ideas(p)], ['Doom', 'Thor 2', 'Thanos 2', 'Logic', 'Thor 3'])
+            self.assertEqual([x['title'] for x in more.unused(p)], ['Thor 2', 'Thanos 2', 'Logic'])
+
+    def test_a_clip_that_names_the_reader_idea_still_counts_as_cut(self):
+        # a stream (overlaps allowed): the clip names the reader's "p2-c3", the critic's list calls it s1
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)
+            (p / 'critic').mkdir()
+            (p / 'critic' / 'critic.json').write_text(json.dumps({'clips': [
+                {'id': 's1', 'origin': 'p2-c3', 'ranges': [[10, 70]], 'title': 'A', 'clip_score': 7.0},
+                {'id': 's2', 'origin': 'p2-c4', 'ranges': [[200, 240]], 'title': 'B', 'clip_score': 6.0}]}))
+            (p / 'candidates.json').write_text(json.dumps([{'id': 'p2-c3', 'ranges': [[5, 80]], 'score': 9},
+                                                           {'id': 'p2-c4', 'ranges': [[190, 250]], 'score': 8}]))
+            (p / 'project.json').write_text(json.dumps({'video_kind': {'live': True}}))
+            (p / 'clips.json').write_text(json.dumps({'clips': [{'id': 1, 'from': 'p2-c3', 'ranges': [[10, 30]]}]}))
+            self.assertEqual([x['title'] for x in more.unused(p)], ['B'])
+
     def test_overlaps_only_on_gameplay_and_streams(self):
         from unittest import mock
         from clipper import common

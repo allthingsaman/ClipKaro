@@ -152,6 +152,10 @@ changed. Only new ones were added.
 - ⬆ **More clips later, without reading the video again.** The good ideas that weren't cut stay
   saved; "3 more clips from that video" turns the next ones into clips in a few minutes. v1.1 had to
   read the whole video again for that. *(2026-11-13)*
+  - Fixed in v3.4.2 *(2026-12-23)*: the critic names the ideas s1, s2 ... anew each round, and the list compared the
+    names of two rounds, so a cut clip could hide another idea; and of two repairs of one idea the weaker could wipe
+    out the better. On the Doomsday review three ideas of 6.2 were hidden. Checked on 39 projects on disk: 7 hidden
+    ideas came back, none was lost.
 - ⬆ **Repaired clips keep their place.** The repair round judges clips again, and scores wander
   between runs, so a trimmed clip could drop below its own original. Now a second look never costs
   a clip its place, and `cut --check` no longer warns about a repair it made on purpose. *(2026-11-13)*

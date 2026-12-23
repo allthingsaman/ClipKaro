@@ -1006,9 +1006,12 @@ the results. `"learn_from_views": false` keeps the fixed weights.
 ### 5.4e More clips later (`more.py`)
 The critic scores every idea (all candidates of a long video, the shortlist of a short one), and
 only the best become clips. `more` gathers them all: every critic round (the newest round's score
-wins, and a repaired version replaces its original, matched by `origin` or by its ranges), then the
+wins, and a repaired version replaces its original, matched by `origin` or by its ranges; the critic
+names ideas anew each round, so `origin` is looked up only in the rounds before, and an older round's idea
+whose name is taken again is listed as `r1-s5`; two repairs of one idea are both kept), then the
 readers' candidates the critic never judged, then quick mode's `spare` list in clips.json. It drops
-those overlapping a clip that exists (more than 1 s) and, of two that overlap, keeps the better one.
+those a clip names in `"from"` and shows some of, those overlapping a clip that exists (more than 1 s)
+and, of two that overlap, keeps the better one.
 The result is `more.txt`, best first. `--add N` / `--upto N` / `--pick 2,5` append them to clips.json
 (ids after the last clip, `"from"` = the idea's id, `"added_later": true`, the critic's score) and
 print their words, so the AI editor writes only their posting text; then only those clips are cut

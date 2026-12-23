@@ -1049,6 +1049,9 @@ def main():
             repairs.setdefault(c['origin'], []).append(c['ranges'])
     for c in load_json(pdir / 'deep' / 'candidates.json', []) or []:
         cands.setdefault(c['id'], c)             # a deep clip ("d1-c1") from the deep pass
+    from . import more
+    for c in more.ideas(pdir):
+        cands.setdefault(c['id'], c)             # an idea only an earlier critic round judged ("r1-s5", from `more`)
     from .kind import active_breaks, is_irregular, NAMES
     breaks = active_breaks(project)
     quiet_s = QUIET_GAP_S if is_irregular(project) else None
