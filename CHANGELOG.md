@@ -1,6 +1,6 @@
 # What's new
 
-## v3.4.2 (not released yet)
+## v3.4.2 (23 December 2026)
 
 - **Lips and voice stay together at a cut.** When the camera changed right at the start or end of a piece, ClipKaro
   holds one frame still so no flash is seen. With a newer ffmpeg (7.1) that still frame was silently left out: the

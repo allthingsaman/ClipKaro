@@ -14,8 +14,9 @@ Reels and TikTok**: framed on whoever is talking, opening on the best line, with
 word by word. It's free, it runs on your own computer, and it works just as well for **Hindi and
 Hinglish** as for English.
 
-> 🆕 **ClipKaro 3.4.1 is out:** Eagle Eye finds long fights too. It watches the picture, so quiet action and your
-> silent reactions on the webcam become clips; voice cleaning for a bad mic; the webcam zooms in on you.
+> 🆕 **ClipKaro 3.4.2 is out:** lips and voice stay together at every cut, and "more clips" shows every good idea.
+> Also new: Eagle Eye watches the picture, so quiet action, long fights and your silent reactions on the webcam
+> become clips; voice cleaning for a bad mic; the webcam zooms in on you.
 > [What's new](#whats-new). Already using ClipKaro? Tell Claude "update ClipKaro".
 
 > 💡 **Use it smartly:** [BE-SMART-USER.md](BE-SMART-USER.md) shows which mode fits which video (quick, standard,
@@ -43,7 +44,7 @@ you:  clip this video: https://youtu.be/...
 Everything below works by itself unless it says "ask". Every change has a way back:
 [docs/since-v1.1.md](docs/since-v1.1.md). Details of each version: [CHANGELOG.md](CHANGELOG.md).
 
-**New in 3.2 to 3.4.1**
+**New in 3.2 to 3.4.2**
 - 🦅 **[Eagle Eye](#eagle-eye)** (3.4): ClipKaro watches the picture, not only the words. A quiet chase,
   a crash with nobody talking, or your silent reaction on the webcam can now become a clip. On by itself
   for gameplay and live streams. Since 3.4.1 it finds long shootouts too.
@@ -52,6 +53,8 @@ Everything below works by itself unless it says "ask". Every change has a way ba
 - 🔍 **The webcam zooms in on you** (3.2): when you sit to one side of your camera, gameplay clips zoom into
   the webcam around you and follow you when you move. **60 fps clips** when you switch them on
   (`"high_fps": true`).
+- 🔧 **Two fixes** (3.4.2): lips and voice stay together at a cut on newer ffmpeg versions, and "more clips"
+  shows every good idea that is still left.
 
 **In 3.0**
 - 🪝 **[Hook first](#hook-first)**: a clip can open on its best line even when it
