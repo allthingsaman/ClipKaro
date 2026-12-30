@@ -4285,6 +4285,7 @@ class CardManager(unittest.TestCase):
         for p in (mock.patch.object(card, 'memory', lambda: self.read()),
                   mock.patch.object(card.time, 'sleep', self.slept.append),
                   mock.patch.object(card, 'load_model', self.load),
+                  mock.patch.dict(card._FAILED, row=0, rest=0.0),
                   mock.patch.dict(os.environ)):
             p.start()
             self.addCleanup(p.stop)
@@ -4502,7 +4503,7 @@ class CardManager(unittest.TestCase):
             self.assertTrue(edit.with_encoder(edit.NVENC, lambda e: tried.append(e) or e is edit.X264))
         self.assertEqual(tried, [edit.NVENC, edit.X264])
         self.assertFalse(edit.with_encoder(edit.X264, lambda e: False))      # the processor failed: a real error
-        with mock.patch.object(self.card, 'video_encoder', return_value=(edit.NVENC, 'h264_nvenc')):
+        with mock.patch.dict(self.card._ENCODER, {('auto', 'edit'): 'nvenc'}):
             self.assertIs(edit.clip_encoder({}), edit.NVENC)
             self.free[:] = [100]
             self.assertIs(edit.clip_encoder({}, self.said.append), edit.X264)
@@ -4555,7 +4556,8 @@ class CardVideo(unittest.TestCase):
         from clipper import card
         self.card, self.said, self.cmds, self.free, self.broken = card, [], [], [3757], False
         for p in (mock.patch.object(card, 'memory', lambda: (self.free[0], 4096)),
-                  mock.patch.dict(card._ENCODER, clear=True), mock.patch.dict(os.environ)):
+                  mock.patch.dict(card._ENCODER, clear=True), mock.patch.dict(card._FAILED, row=0, rest=0.0),
+                  mock.patch.dict(os.environ)):
             p.start()
             self.addCleanup(p.stop)
         os.environ.pop('CLIPKARO_LIVE', None)
@@ -4579,7 +4581,7 @@ class CardVideo(unittest.TestCase):
                 for step in ('cut', 'compile', 'edit'):
                     self.assertEqual(self.card.video_encoder({'encoder': want}, step),
                                      (self.card.ENCODERS['x264'][step], 'libx264'))
-            self.assertEqual(run.call_count, 2)                      # tested once for each wish
+            self.assertEqual(run.call_count, 2 * 3 * 2)              # once for each wish and step: full, then simple
 
     def test_every_step_has_its_own_quality(self):
         value = lambda args, key: args[args.index(key) + 1]          # noqa: E731
@@ -4590,6 +4592,59 @@ class CardVideo(unittest.TestCase):
         x = {s: self.card.ENCODERS['x264'][s] for s in got}
         self.assertEqual([(value(x[s], '-preset'), value(x[s], '-crf')) for s in ('cut', 'compile', 'edit')],
                          [('fast', '17'), ('veryfast', '15'), ('medium', '18')])
+
+    def old_card(self, args, **kw):
+        """A made-up older card: its encoder works, but not with these options (ffmpeg says "not supported")."""
+        self.cmds.append(args)
+        return mock.Mock(returncode=int(any(x in args for x in ('-temporal-aq', '-b_ref_mode')) or '3' in args))
+
+    def test_an_older_card_gets_the_simpler_way(self):
+        value = lambda args, key: args[args.index(key) + 1]          # noqa: E731
+        with mock.patch.object(self.card.subprocess, 'run', self.old_card):
+            for step in ('cut', 'compile', 'edit'):
+                self.cmds = []
+                args, name = self.card.video_encoder({}, step)
+                self.assertEqual((args, name), (self.card.ENCODERS['nvenc simple'][step], 'h264_nvenc'))
+                full = self.card.ENCODERS['nvenc'][step]
+                for cmd, tried in zip(self.cmds, (full, args)):      # tested with the step's own arguments, a clip's size
+                    self.assertEqual(cmd[cmd.index('-c:v'):-3], [*tried, '-pix_fmt', 'yuv420p'])
+                    self.assertIn('s=1080x1920', value(cmd, '-i'))
+                self.assertEqual(len(self.cmds), 2)
+                self.assertIs(self.card.video_encoder({}, step)[0], args)
+                self.assertEqual(len(self.cmds), 2)                  # one choice for the whole run
+                self.assertTrue(self.card.on_card(args))
+            self.assertEqual(self.card.video_encoder({'encoder': 'x264'}, 'cut')[1], 'libx264')
+
+    def test_a_full_card_is_not_judged(self):
+        with mock.patch.object(self.card.subprocess, 'run', return_value=mock.Mock(returncode=0)) as run:
+            self.free[:] = [100]
+            self.assertIs(self.card.clip_encoder({}, self.said.append, 'cut'), self.card.ENCODERS['x264']['cut'])
+            self.assertIn('card is full', self.said[-1])
+            run.assert_not_called()                                  # no room for the test: nothing remembered
+            self.free[:] = [3757]
+            self.assertIs(self.card.clip_encoder({}, self.said.append, 'cut'), self.card.ENCODERS['nvenc']['cut'])
+
+    def test_a_card_that_keeps_failing_is_left_alone_for_a_while(self):
+        c, x264, now = self.card, self.card.ENCODERS['x264']['cut'], [1000.0]
+
+        def clip(card_works=False, clip_works=True):
+            tried = []
+            ok = c.with_encoder(c.clip_encoder({}, self.said.append, 'cut'),
+                                lambda e: tried.append(e) or clip_works and (card_works or e is x264), self.said.append, 'cut')
+            self.assertEqual(ok, clip_works)
+            return ['card' if c.on_card(e) else 'processor' for e in tried]
+        with mock.patch.object(c, '_works', return_value=True), mock.patch.object(c.time, 'monotonic', lambda: now[0]):
+            both = ['card', 'processor']
+            self.assertEqual([clip(), clip(card_works=True), clip()], [both, ['card'], both])      # not twice in a row
+            clip(clip_works=False)                                   # the processor can't make it either: the clip's fault
+            self.assertNotIn('in a row', self.said[-1])
+            self.assertEqual(clip(), both)
+            self.assertIn('2 clips in a row', self.said[-1])
+            self.assertEqual([clip(), clip()], [['processor']] * 2)  # no failed try on every clip
+            now[0] += c.ENCODER_REST_S + 1
+            self.assertEqual([clip(), clip()], [both, ['processor']])        # one more try, and it rests again
+            now[0] += c.ENCODER_REST_S + 1
+            self.assertEqual([clip(card_works=True), clip(), clip()], [['card'], both, both])      # it works again
 
     def build(self, cfg, blur):
         words = sentence('so this is the first point', 10.0)

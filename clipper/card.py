@@ -9,8 +9,9 @@ Every heavy step asks here before it uses the card, so a busy card never stops a
   again (lighter, after a wait, or on the processor), everything heard before it is kept, and once the card is
   free again the work moves back to it.
 - `video_encoder()` is the one choice of video encoder for every step that makes video (cut, compilations, edit),
-  each step with its own quality. `clip_encoder()` and `with_encoder()` add the fall back to the processor: no
-  room on the card, or an encode that fails on it. It never waits: there the processor costs seconds, not hours.
+  each step with its own quality, tested once a run with the step's own arguments. `clip_encoder()` and
+  `with_encoder()` add the fall back to the processor: no room on the card, or an encode that fails on it. It never
+  waits: there the processor costs seconds, not hours.
 
 `"device": "cpu"` in settings.json keeps everything off the card. `python run.py gpu` shows what was found.
 gpu.py finds the card and its libraries; this file only decides how it is used.
@@ -36,11 +37,12 @@ NEED_MB = {
     'encoder': 400,                                             # a 1080x1920 clip: 295
 }
 SYSTEM_MB = 200          # never free on an empty card (the driver, the desktop)
-CUT_CQ, COMPILE_CQ = 23, 21    # the NVIDIA encoder's quality for cut and compilations (see ENCODERS)
+CUT_CQ, COMPILE_CQ = 21, 21    # the NVIDIA encoder's quality for cut and compilations (see ENCODERS)
 LOOK_S = 20              # while waiting: look at the card this often
 SAY_S = 60               # ... and say so this often
 BACK_S = 60              # on the processor because the card was busy: look this often whether it is free again
 TRIES = 2                # a way of working that fails this often in a row for lack of memory is given up
+ENCODER_REST_S = 300     # a card's encoder that failed on TRIES clips in a row is left alone this long, then tried again
 
 # One way of running a speech model: need None = not known (tried without looking, given up after one failure).
 # batch: for the batch mode; extra: ((option, value), ...) that replace the caller's (the lighter way).
@@ -152,42 +154,67 @@ def _nvenc(cq):
             '-spatial-aq', '1', '-temporal-aq', '1', '-bf', '3', '-b_ref_mode', 'middle']
 
 
+def _nvenc_simple(cq):
+    """Without the three things ffmpeg refuses on older NVIDIA cards ("not supported"): temporal AQ, B-frames, and
+    B-frames as reference. The same level gives the same picture (10 clips), in files about 1.1x bigger."""
+    return ['-c:v', 'h264_nvenc', '-preset', 'p6', '-tune', 'hq', '-rc', 'vbr', '-cq', str(cq), '-b:v', '0',
+            '-spatial-aq', '1', '-bf', '0']
+
+
 def _x264(preset, crf):
     return ['-c:v', 'libx264', '-preset', preset, '-crf', str(crf)]
 
 
 # Every encoder with its ffmpeg name and its own quality for each step that makes video. The quality levels are
 # measured against a perfect (lossless) copy on real gameplay (SSIM, the average and the worst frames, the whole
-# picture and the webcam): the card's level is picked so that no clip comes out worse than the processor's. Cut: 12
-# clips, 24 was a hair below libx264 -crf 17 on one, so 23 (files about 1.5x bigger; `edit` encodes them again).
-# Compilations: 7 pieces, 23 lost on a fast drive, so 21 (against -crf 15; files about 1.6x bigger). The edit's level: on a 42 s clip SSIM 0.9966
-# for libx264 -crf 18, 0.9967 at -cq 22 and 0.9960 at -cq 24; files are about 1.3x bigger at -cq 23.
-# An encoder of another make is one more entry here, and its key in CARD_ENCODERS (the order "auto" tries them).
+# picture and the webcam): the card's level is picked so that no clip comes out worse than the processor's. Cut: 23 was
+# enough for 12 clips with ffmpeg 7.1, but with 9.0 four of 10 fell below libx264 -crf 17 (rides and a chase, at worst
+# 0.9912 against 0.9924), at 22 still one; at 21 none does (files about 1.3x bigger; `edit` encodes them again).
+# Compilations: 7 pieces, 23 lost on a fast drive, so 21 (against -crf 15; files about 1.5x bigger); 6 more with ffmpeg
+# 9.0: it holds.
+# The edit's level: on a 42 s clip SSIM 0.9966 for libx264 -crf 18, 0.9967 at -cq 22 and 0.9960 at -cq 24; files are
+# about 1.3x bigger at -cq 23.
+# An encoder of another make is one more entry here, and its key in CARD_ENCODERS.
 ENCODERS = {
     'x264': {'codec': 'libx264',
              'cut': _x264('fast', 17), 'compile': _x264('veryfast', 15), 'edit': _x264('medium', 18)},
     'nvenc': {'codec': 'h264_nvenc', 'cut': _nvenc(CUT_CQ), 'compile': _nvenc(COMPILE_CQ), 'edit': _nvenc(23)},
+    'nvenc simple': {'codec': 'h264_nvenc', 'cut': _nvenc_simple(CUT_CQ), 'compile': _nvenc_simple(COMPILE_CQ),
+                     'edit': _nvenc_simple(23)},
 }
-CARD_ENCODERS = ('nvenc',)
-_ENCODER = {}                  # what was asked for -> the encoder's key, tested once a run
+# the name in settings.json -> its entries above, the best first: the first one the card takes is used. "auto" goes
+# through all of them, in this order.
+CARD_ENCODERS = {'nvenc': ('nvenc', 'nvenc simple')}
+_ENCODER = {}                  # (what was asked for, step) -> the encoder's key, tested once a run
+_FAILED = {'row': 0, 'rest': 0.0}      # clips in a row the card's encoder failed on; no clip goes to it before "rest"
 
 
-def _works(key):
-    """A tiny test encode: the only sure way to know that a card's encoder works here."""
-    r = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=320x240:r=30:d=0.2',
-                        '-c:v', ENCODERS[key]['codec'], '-f', 'null', '-'], capture_output=True)
+def _works(encoder):
+    """A test encode of a few frames with a step's real arguments, in the size and format of a clip: the only sure way
+    to know. A card can have an encoder and still refuse some of its options, and then every real clip would fail."""
+    r = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=1080x1920:r=30:d=0.3', *encoder,
+                        '-pix_fmt', 'yuv420p', '-f', 'null', '-'], capture_output=True)
     return r.returncode == 0
+
+
+def encoder_key(cfg, step='edit'):
+    """The entry of ENCODERS a step uses, or None: a card's encoder is wanted, but the card has no room for the test
+    now (that proves nothing: asked again for the next clip)."""
+    want = str(os.environ.get('CLIPKARO_ENCODER') or cfg.get('encoder', 'auto')).lower()
+    if (want, step) not in _ENCODER:
+        # "device": "cpu" keeps the card out of "auto"; a card encoder named outright is still tried
+        tries = [k for keys in CARD_ENCODERS.values() for k in keys] if want == 'auto' and allowed(cfg) \
+            else CARD_ENCODERS.get(want, ())
+        if tries and not encoder_fits():
+            return None
+        _ENCODER[want, step] = next((key for key in tries if _works(ENCODERS[key][step])), 'x264')
+    return _ENCODER[want, step]
 
 
 def video_encoder(cfg, step='edit'):
     """(ffmpeg arguments, encoder name) for a step ("cut", "compile", "edit"): settings.json "encoder": auto (the
     card's encoder if a test encode works, else libx264) | nvenc | x264."""
-    want = str(os.environ.get('CLIPKARO_ENCODER') or cfg.get('encoder', 'auto')).lower()
-    if want not in _ENCODER:
-        # "device": "cpu" keeps the card out of "auto"; a card encoder named outright is still tried
-        tries = CARD_ENCODERS if want == 'auto' and allowed(cfg) else (want,) if want in CARD_ENCODERS else ()
-        _ENCODER[want] = next((key for key in tries if _works(key)), 'x264')
-    enc = ENCODERS[_ENCODER[want]]
+    enc = ENCODERS[encoder_key(cfg, step) or 'x264']
     return enc[step], enc['codec']
 
 
@@ -197,22 +224,35 @@ def on_card(encoder):
 
 
 def clip_encoder(cfg, say=print, step='edit'):
-    """video_encoder's arguments for one clip: the processor's when the card has no room for it right now."""
-    enc = video_encoder(cfg, step)[0]
-    if on_card(enc) and not encoder_fits():
+    """video_encoder's arguments for one clip: the processor's when the card has no room for it right now, or when its
+    encoder failed on the last clips."""
+    if time.monotonic() < _FAILED['rest']:
+        return ENCODERS['x264'][step]
+    key = encoder_key(cfg, step)
+    if key is None or (key != 'x264' and not encoder_fits()):
         say('   (the graphics card is full: this clip is encoded on the processor)')
         return ENCODERS['x264'][step]
-    return enc
+    return ENCODERS[key][step]
 
 
 def with_encoder(encoder, encode, say=print, step='edit'):
-    """encode(encoder arguments) -> True when it worked. One that fails on the card is done again on the processor."""
+    """encode(encoder arguments) -> True when it worked. One that fails on the card is done again on the processor.
+    A card that fails on TRIES clips in a row gets no clips for ENCODER_REST_S: a failed try costs time on every one."""
     if encode(encoder):
+        if on_card(encoder):
+            _FAILED['row'] = 0
         return True
     if not on_card(encoder):
         return False
     say('   ! the graphics card could not encode this clip: again on the processor')
-    return encode(ENCODERS['x264'][step])
+    if not encode(ENCODERS['x264'][step]):
+        return False                                # not the card's fault
+    _FAILED['row'] += 1
+    if _FAILED['row'] >= TRIES:                     # still counted after the rest: one more failure and it rests again
+        _FAILED['rest'] = time.monotonic() + ENCODER_REST_S
+        say(f"   ! {_FAILED['row']} clips in a row: the clips of the next {ENCODER_REST_S // 60} minutes are encoded on the "
+            'processor, then the card is tried again')
+    return True
 
 
 def encoder_fits():
@@ -398,12 +438,14 @@ def report():
         wait = float(settings().get('card_wait_min', 15))
     except (TypeError, ValueError):
         wait = 15
-    enc = video_encoder(settings())[1] != 'libx264'
+    enc = encoder_key(settings())
+    encoder = 'no, on the processor' if enc == 'x264' else fits('encoder') + (
+        ', in the simpler way older cards take' if enc and enc.endswith('simple') else '')
     return [f'{free} of {total} MB of its memory are free now',
             f"writing down the words, Hindi and Hinglish: {fits('hinglish', 'hinglish light')}",
             f"writing down the words, other languages: "
             f"{fits('turbo batch', 'turbo batch int8', 'turbo batch int8 small')}",
             f"the fast listen of basic mode (Hindi and Hinglish): {fits('quick')}",
             f"careful listening (Hinglish gameplay and streams): {fits('second', 'second light')}",
-            f"the video encoder (cut, compilations, edit): {fits('encoder') if enc else 'no, on the processor'}",
+            f'the video encoder (cut, compilations, edit): {encoder}',
             f'a busy card: the long steps wait up to {wait:g} minutes for it ("card_wait_min"), the encoder never']

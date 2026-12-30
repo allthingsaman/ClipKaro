@@ -1654,11 +1654,17 @@ inside PostKaro, which adds the clips and returns the page link that the AI edit
   `full.json` remembers where to go on (`upto`).
 - The video encoder is one choice for `cut`, compilations and `edit` (`card.ENCODERS`: each encoder's ffmpeg
   arguments for each step, `card.video_encoder(cfg, step)`). `card.clip_encoder` looks before each clip or piece,
-  `card.with_encoder` makes a failed one again with libx264. Cut: `-cq 23` (libx264: `fast -crf 17`); compilation
+  `card.with_encoder` makes a failed one again with libx264. Two failed clips in a row, which the processor could
+  make, and the card gets none for 5 minutes (`ENCODER_REST_S`), then one try again. Cut: `-cq 21` (libx264: `fast -crf 17`); compilation
   pieces: `-cq 21` (`veryfast -crf 15`); edit: `-cq 23` (`medium -crf 18`). Measured against a lossless copy, no clip
   comes out below libx264. A compilation may mix the two when the card fails in the middle (the joined file plays:
   each piece carries its own headers). An encoder of another make is one more entry in `ENCODERS` and
   `CARD_ENCODERS`.
+- Whether the card's encoder works is tested once a run and step, with that step's own arguments on a few frames of
+  1080 x 1920 (`card._works`, about 0.6 s). ffmpeg refuses some options on older NVIDIA cards (temporal adaptive
+  quantisation, B-frames, B-frames as reference): a test without them would pass and every real clip fail. Such a
+  card gets `nvenc simple`, the same quality level without those three; only when that fails too: libx264. A card
+  without room for the test is not judged: that clip goes to the processor and the next one asks again.
 - `cut` makes one clip at a time: one encode of a clip with several pieces already needs up to 2.5 GB of memory.
 
 ---
