@@ -743,7 +743,8 @@ def edit_one(job):
         else:
             from . import decor as decorlib
             things, cues = decorlib.plan(project, picked, meta, clip_times, cfg,
-                                         _video_of(pdir, project), say, pdir.name)
+                                         _video_of(pdir, project), say, pdir.name, plan['captions'],
+                                         plan['caption_style']['y'])
             if things:
                 plan['decor'] = things
                 plan['sfx'] = plan['sfx'] + cues

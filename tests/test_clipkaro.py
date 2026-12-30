@@ -5260,6 +5260,29 @@ class Decor(unittest.TestCase):
             self.assertEqual(good, [], m)
             self.assertIn(said, notes)
 
+    def test_no_words_cross_the_large_face_in_either_order(self):
+        from clipper import decor, edit, layout
+        half = layout.CAP_H // 2
+
+        def spot(meta, **kw):
+            things, _ = decor.plan(self.GAME, {'decor': [self.mark('face', at=8.0, len=1.2)]}, meta, edit.clip_times,
+                                   {}, video='v.mp4', say=lambda *_: None, **kw)
+            return things[0]['face_y'], things[0]['face_d']
+
+        def clear(cy, d, line):
+            return cy + d / 2 <= line - half or cy - d / 2 >= line + half
+
+        self.assertEqual(spot(dict(self.meta(), caption_y=760)), (decor.FACE_Y, decor.FACE_D))      # as it was
+        for line in (1160, 1270):                       # the game on top; no webcam layout at all
+            cy, d = spot(dict(self.meta(), caption_y=line) if line != 1270 else self.meta())
+            self.assertTrue(clear(cy, d, line), (line, cy, d))
+            self.assertGreaterEqual(cy - d / 2, decor.FACE_TOP)
+            self.assertGreaterEqual(d, 900)
+        caps = [{'start': 8.2, 'end': 9.0, 'y': 500}, {'start': 15.0, 'end': 16.0, 'y': 1400}]     # moved off a face
+        self.assertEqual(spot(self.meta(), captions=caps, line=1270), (decor.FACE_Y, decor.FACE_D))
+        cy, d = spot(self.meta(), captions=caps[1:], line=1160)                # no words then: the usual line
+        self.assertTrue(clear(cy, d, 1160))
+
     def test_never_over_the_second_something_happens(self):
         for at in (2.0, 2.9):
             good, notes = self.check(self.mark(at=at, after=2.0))

@@ -28,6 +28,7 @@ import numpy as np
 
 from . import kind as kindlib
 from . import memes as memeslib
+from .layout import CAP_H
 from . import sfx as sfxlib
 from .common import ASSETS, H, W, imread
 from .facecam import TOP_H
@@ -38,7 +39,9 @@ QUIET = ('meme', 'freeze', 'joke')  # these never run over his words
 COVERS = ('meme', 'face', 'joke')   # these hide the emojis while they are up
 EVENT_HOLD = 1.0                    # the second in which something happens stays as it is
 GAP = 0.3                           # between two added things
-FACE_D, FACE_Y = 1080, 1100         # the large face: its circle's width and centre line (under it: the captions)
+FACE_D, FACE_Y = 1080, 1100         # the large face with the words above it: its circle's width and centre line
+FACE_HIGH = 800                     # words on this line or higher (face on top: 760) only meet the circle's top
+FACE_TOP, FACE_END = 100, 1760      # a circle moved off the words still stays between these lines
 SOUND_GAIN = {'own': -8.0, 'sound': -10.0}
 
 
@@ -155,8 +158,22 @@ def _cue(m, row, rows, at):
             'length': round(long, 3), 'at': round(at, 3), 'gain_db': gain, 'norm_db': r.get('norm_db', 0)}
 
 
-def plan(project, picked, meta, clip_times, cfg, video=None, say=print, name=''):
-    """(things to draw, sound cues) for one clip. Both empty without marks, or when the video may not have them."""
+def face_spot(lines):
+    """(centre line, width) of the large face, so that no words cross it. lines: the centre lines of the words
+    shown while it is up. Words high up leave it where it is (FACE_Y, FACE_D); words lower down get the larger
+    of the two circles that fit wholly above or wholly below them."""
+    if max(lines) <= FACE_HIGH:
+        return FACE_Y, FACE_D
+    bottom = min(lines) - CAP_H // 2 - 10
+    top = max(lines) + CAP_H // 2 + 10
+    above, below = min(FACE_D, bottom - FACE_TOP), min(FACE_D, FACE_END - top)
+    d = max(above, below) // 2 * 2
+    return (bottom - d // 2 if above >= below else top + d // 2), d
+
+
+def plan(project, picked, meta, clip_times, cfg, video=None, say=print, name='', captions=None, line=None):
+    """(things to draw, sound cues) for one clip. Both empty without marks, or when the video may not have them.
+    captions, line: the edit's caption groups and their usual centre line (else the clip's own)."""
     marks = [m for m in picked.get('decor') or [] if isinstance(m, dict) and not m.get('off')]
     if not marks:
         return [], []
@@ -185,6 +202,9 @@ def plan(project, picked, meta, clip_times, cfg, video=None, say=print, name='')
                 notes.append(f'decor "face" at {m["at"]}: no webcam or no video to take it from')
                 continue
             m.update(cam=cam, video=str(video), start=clip_to_source(m['t0'], meta))
+            usual = line or meta.get('caption_y') or 1270
+            shown = [g.get('y', usual) for g in captions or [] if g['start'] < m['t1'] and g['end'] > m['t0']]
+            m['face_y'], m['face_d'] = face_spot(shown or [usual])
         if m['kind'] == 'joke' and not str(m.get('text') or '').strip():
             notes.append(f'decor "joke" at {m["at"]}: no "text"')
             continue
@@ -278,8 +298,9 @@ def square_box(cam_frame):
     return int(min(max(cx - n / 2, 0), w - n)), int(min(max(cy - n / 2, 0), h - n)), n
 
 
-def face_large(cam_frame, box=None):
-    """The webcam's square (square_box) filling the picture: a large circle, under the caption line."""
+def face_large(cam_frame, box=None, cy=FACE_Y, d=FACE_D):
+    """The webcam's square (square_box) filling the picture: a large circle d wide with its centre on line cy
+    (face_spot: clear of the captions)."""
     x0, y0, n = box or square_box(cam_frame)
     cam_frame = cam_frame[y0:y0 + n, x0:x0 + n]
     inner = cam_frame[n // 25:n - n // 25, n // 25:n - n // 25]          # inside the webcam's coloured ring
@@ -288,13 +309,13 @@ def face_large(cam_frame, box=None):
     tall = inner[o:o + side, o + side * 7 // 32:o + side * 25 // 32]
     out = cv2.resize(cv2.resize(tall, (4, 7), interpolation=cv2.INTER_AREA), (W, H), interpolation=cv2.INTER_CUBIC)
     out = (out * 0.45).astype(np.uint8)
-    face = cv2.resize(inner, (FACE_D, FACE_D), interpolation=cv2.INTER_LANCZOS4)
-    mask = np.zeros((FACE_D, FACE_D), np.uint8)
-    cv2.circle(mask, (FACE_D // 2, FACE_D // 2), FACE_D // 2 - 2, 255, -1, lineType=cv2.LINE_AA)
-    y = FACE_Y - FACE_D // 2
-    x = (W - FACE_D) // 2
+    face = cv2.resize(inner, (d, d), interpolation=cv2.INTER_LANCZOS4)
+    mask = np.zeros((d, d), np.uint8)
+    cv2.circle(mask, (d // 2, d // 2), d // 2 - 2, 255, -1, lineType=cv2.LINE_AA)
+    y = cy - d // 2
+    x = (W - d) // 2
     a = (mask / 255.0)[:, :, None]
-    out[y:y + FACE_D, x:x + FACE_D] = (out[y:y + FACE_D, x:x + FACE_D] * (1 - a) + face * a).astype(np.uint8)
+    out[y:y + d, x:x + d] = (out[y:y + d, x:x + d] * (1 - a) + face * a).astype(np.uint8)
     return out
 
 
@@ -352,7 +373,7 @@ class Painter:
                   f"scale={_even(c['w'])}:{_even(c['h'])}")
             frames = _video_frames(m['video'], m['start'], length, fps, vf)
             box = square_box(frames[0]) if frames else None    # one square for the whole moment: no jumping
-            return [face_large(x, box) for x in frames]
+            return [face_large(x, box, m.get('face_y', FACE_Y), m.get('face_d', FACE_D)) for x in frames]
         if m['kind'] == 'joke':
             return [card(m['text'])]
         if m['picture'] == 'sticker':

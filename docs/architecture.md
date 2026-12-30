@@ -1476,7 +1476,9 @@ and `none` leave them out. `run.py sfx` lists the moods; `sfx add <file> <mood>`
   `clipkaro-decor-check` helper writes `check.json`; the dropped marks are removed.
 - **Edit** (python engine): `decor.plan` gives the plan `decor` entries and their sound cues; `decor.Painter` draws
   in the frame loop. The large face is cut from the source video: a square webcam whole, a wide or tall one the
-  square around the face, never stretched. Captions, length and speech are untouched; a clip without marks has the
+  square around the face, never stretched. It is placed by the clip's caption line (`decor.face_spot`): with the
+  words high (face on top, 760) a 1080 px circle centred on 1100; with them lower (game on top 1160, no webcam
+  layout 1270) a smaller circle wholly above them, so words never cross the face. Captions, length and speech are untouched; a clip without marks has the
   same plan as before. Credits (`memes.credit`) travel in plan.json; `post.build` adds "Meme clips: ..." to the
   posting texts of the edited clip.
 - **Studio**: `decor` in the clip's facts, switched off with `decor_off` (PostKaro 0.22.0's "Added things").
