@@ -395,6 +395,7 @@ the same in every mode: the framing, the captions, the edit, Hinglish, gameplay 
 | **Who reads the video** | Claude alone, once | Claude, plus helpers that read a long video in parts at the same time, so nothing in the middle is skimmed | same as Standard |
 | **A second opinion** (a blind AI critic scores every idea 3 times; weak starts and endings are repaired) | no | yes | yes |
 | **Hook first** (open on the best line said later) | short hooks only (5 s or less) | yes, the critic picks the order | yes |
+| **Listening** (a long Hindi or Hinglish video, NVIDIA card) | the fast way, to find the moments; the picked clips are heard again carefully. A moment can be missed | the careful way, the whole video | same as Standard |
 | **Caption check** (Claude fixes misheard words, like "sorry" written as "saari") | no | yes | yes |
 | **Deep clips** (two moments far apart joined into one story, checked by 3 honesty judges) | no | no | yes |
 | **Eagle Eye** (gameplay and streams: moments the picture shows, like a silent reaction on your webcam) | when you say "eagle eye" | yes | yes |
@@ -410,6 +411,8 @@ sheets), in every mode. Times, usage per video length and plan advice:
 - **Not sure? Use Standard.** Just say "clip this". It's the default for a reason.
 - **On Claude's Pro plan and clipping a lot?** Use **Quick**, and look over the captions yourself
   before posting (Quick doesn't check them).
+- **A long Hindi or Hinglish stream and you want the clips soon?** Quick also listens faster (in all
+  about a third less waiting on a 2.5 hour stream, more with fewer clips). It can miss a moment, mostly one that is only a shout.
 - **A long podcast with a great story spread across it?** Use **Deep**. For any video longer than 21
   minutes, ClipKaro asks you once whether you want deep clips too.
 - Want one of them every time? Write "always use quick mode" (or deep) under "My preferences" at the

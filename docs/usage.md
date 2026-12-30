@@ -371,6 +371,22 @@ Everything after picking is the same in all three (except the caption check, whi
 skips): captions, Hinglish spelling, game voices, break screens, cutting, the edit and the posting texts. Write "always use quick mode" under "My
 preferences" in CLAUDE.md to make quick your default.
 
+**Quick mode also listens faster.** Writing down the words is the longest wait on a long stream. In
+quick (basic) mode, a Hindi or Hinglish video on an NVIDIA card is heard by a smaller speech model, in
+about a quarter of the time. Its words only serve to find the moments. The picked clips are then heard again
+the careful way (`run.py hear-clips`, Claude runs it), so their captions are as good as in standard mode,
+and no caption is ever made from the fast words.
+- **How much sooner:** on one 2.5 hour gameplay stream (a 4 GB card), the first listen took 14 minutes and hearing
+  33 picked clips carefully took 22 more: at least a third less than the careful way (about 57 minutes,
+  worked out from a 20-minute piece of the same stream). Fewer clips save more.
+- **What you give up:** the fast model drops more words, mostly shouts, so a moment can be missed.
+- **Standard and deep are unchanged.** Asking for them later on the same video listens to the whole
+  video again, carefully.
+- **Not used** for English videos (they are fast already), without an NVIDIA card or when it has no room,
+  with captions in Hindi letters, or in live clipping.
+- **The way back:** `"basic_listening": "careful"` in settings.json.
+- The first time, it downloads its model (0.8 GB).
+
 ### The second opinion (standard and deep)
 | You write | What happens |
 |---|---|
@@ -518,6 +534,7 @@ Claude to change them.
   "emoji": true,
   "music": false,
   "hinglish_model": "auto",
+  "basic_listening": "fast",
   "game_voice_captions": false,
   "game_subtitles": true,
   "resolve_copies": "auto",
@@ -614,6 +631,7 @@ over `settings.json`, and it is never committed to GitHub, so a channel name sta
 | `twitch_delay` | `10` | live clipping: seconds your Twitch viewers are behind you (their reactions are moved this much earlier) |
 | `live_post` | `now` | live clipping: `now` posts every clip at once; `dry` is for a test stream: PostKaro only shows what it would post ("turn on test mode" / "turn off test mode") |
 | `live_vram_mb` | `2800` | live clipping: the words are written down on the graphics card only when OBS leaves at least this much of its memory free (MB); otherwise on the processor |
+| `basic_listening` | `fast` | quick (basic) mode on a long Hindi or Hinglish video with an NVIDIA card: `fast` finds the moments with a smaller speech model and hears only the picked clips carefully (a moment can be missed); `careful` hears the whole video carefully, as standard does |
 | `card_wait_min` | `15` | a busy graphics card: how many minutes one job waits for it before it uses the processor (writing down the words, careful listening). `0`: never wait. Never waits while live clipping runs |
 | `jump_cuts` | `true` | `false`: every pause kept, as in v1.1 (only as a way back; pause cutting is part of every clip) |
 | `safe_zones` | `true` | `false`: captions on one fixed line and up to 940 px wide, as in v1.1 (only as a way back: they may cover a chin or sit under TikTok's buttons) |

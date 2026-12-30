@@ -124,6 +124,12 @@ changed. Only new ones were added.
   picks like v1.1: Claude reads the video itself, with no helpers and no critic. All three keep every
   other upgrade on this page. *(2026-11-13)* Since v2.3 they can also be called by the README's names,
   "basic mode" (quick) and "advanced mode" (deep), and quick mode also skips the caption check. *(v2.3)*
+- ↔ **Quick (basic) mode listens the fast way** (CK-011). Before, it wrote down a long video exactly as standard
+  does. Now a Hindi or Hinglish video on an NVIDIA card is heard by a smaller model to find the moments, in about a quarter
+  of the time, and only the picked clips are heard again carefully (`run.py hear-clips`) before anything is
+  captioned. The fast words drop more, mostly shouts, so a moment can be missed. Standard and deep are unchanged.
+  *(not released yet)*
+  - Way back: `"basic_listening": "careful"` in settings.json; or ask for standard.
 - ⬆ ⚠ **Long videos are read in parts**, so the middle and the end get the same attention as the
   start. Several AI readers work at once. *(v2.0)*
 - ⬆ ⚠ **A second opinion (the critic).**

@@ -32,6 +32,9 @@ game voices, break screens, cut, edit). They differ only in how the moments are 
   Never choose it yourself. Then don't ask the deep-clip question; pass `--mode quick` to `parts`;
   read the transcript yourself (step 2, "Quick mode"), with no helpers, no critic, no repair round,
   no deep pass and no caption check (2c). About v1.1's Claude usage.
+  **Basic mode also listens the fast way** (a long Hindi or Hinglish video on an NVIDIA card): pass
+  `--mode quick` to `fetch` as well, and hear the picked clips carefully before anything else is made
+  from them (step 2a-0). Standard and deep never: run `fetch` without `--mode quick` for them.
 - Quick and deep both asked: deep clips need the standard read, so say so in one line and do deep.
 - **Compilations across videos** (section 9) are deep (advanced) mode only.
 
@@ -99,7 +102,14 @@ line. Then start `fetch` (below) in the background, and while it runs:
 
 ```
 python run.py fetch "<youtube url or path to a video file>"
+python run.py fetch "<...>" --mode quick      # only when the user asked for quick / basic mode (and not deep)
 ```
+- **`--mode quick`** (basic mode): a long Hindi / Hinglish video is heard the fast way, in about a quarter
+  of the time (the picked clips are heard carefully later); `fetch` prints `listened: the FAST way`. Those words only serve to find the moments: they can
+  miss words, mostly shouts, and no caption is ever made from them (step 2a-0). English videos, a computer
+  without an NVIDIA card (or a card with no room) and `"basic_listening": "careful"` in settings.json
+  listen as in every mode. When the same video is later asked for in standard or deep, run `fetch` again
+  without `--mode quick`: it says so and listens to the whole video again, carefully; say so in one line.
 - A **local file** works the same as a link: pass its full path in quotes, e.g.
   `python run.py fetch "C:\Users\me\Videos\my talk.mp4"`. Nothing is uploaded or copied; `cut`
   reads the file in place, so it must stay where it is until the clips are done.
@@ -222,6 +232,22 @@ words you noticed yourself (2e); then 2b, 3, 5 and 6 as usual. In the results ta
 score (1-10) instead of a clip score. Hook first in quick mode: only hooks of 5 s or less (played
 twice, or once with settings.json `"short_hook": "once"`); a longer hook or your own order needs the
 critic and the judges, so not in quick mode.
+
+**When `fetch` listened the fast way**, this first clips.json holds only what picking needs: `id`,
+`title`, `ranges` (and `keep_whole`) and your score, plus `"spare"`. The words are rough: don't quote
+them anywhere. Step 2a-0 comes next, and after it the rest of each clip.
+
+## 2a-0. Basic mode: the picked clips heard carefully (only when `fetch` listened the fast way)
+Right after clips.json (and after `events`, step 2a-1, when there are events):
+```
+python run.py hear-clips <project>
+```
+It hears every picked range, and 8 s around it, with the same steps as a standard run (from a few minutes
+to about 20 for 30 clips of a gameplay stream; run it in the background), puts those words in place of the quick ones, and prints each clip's words and
+any border warning. **Now** write each clip's `hook`, `caption`, `post`, `emphasis`, `emoji`, `clarify`
+and `sfx` from those words, and fix a range that starts or ends badly (`run.py find`, then
+`cut --check`). Run `hear-clips` again after any change to a range and after `more --add` (it only hears
+what is new). `romanize`, `captions`, `rehear`, `cut` and `edit` stop with a message until it has run.
 
 ## 2a. The critic: a blind second opinion (standard and deep modes)
 ```
@@ -390,6 +416,8 @@ In quick mode, read the sheets yourself with the parts, write `frames/look_close
 eventfinder's format (with Eagle Eye named in quick mode, its eagle packets too).
 
 ## 2a-2. Careful listening (noisy Hindi / Hinglish streams and gameplay; every mode, never in live clipping; after the final clips.json, before 2b)
+(In basic mode with the fast listen, `fetch` says `careful listening: the picked clips are checked after
+hear-clips`: there is no second hearing of the whole video then, and these two commands run as always.)
 When `fetch` printed `-> careful listening:` with a second hearing, three voices and game sound have
 garbled the transcript, so the words get checked properly before the caption check:
 ```
@@ -633,6 +661,9 @@ with `?` name clips without posting text: add their `caption` / `post` in clips.
 again.
 
 Report the results as a short table: clip, length, clip score (your own score in quick mode), file path.
+When `fetch` listened the fast way, always add: "Basic mode listened to the video the fast way to find
+the moments, so a moment can be missed (mostly one that is only a shout). The clips' captions come from
+the careful listen. Say 'clip it in standard' to hear the whole video carefully."
 If `post` printed "N more good ideas not cut yet", add one line: "N more good ideas are saved: say
 'more clips' to get them" (section 7). Under each clip, give
 two or three of the critic's reasons that quote the clip (from `critic.txt`). Point to
@@ -671,7 +702,8 @@ python run.py more <project> --upto 12    # "clips 9-12 too": enough for 12 clip
 python run.py more <project> --pick 2,5   # "add idea 2 and 5" (numbers from the list)
 ```
 "More clips" with no number: add the next 3 and say how many are left. The new clips are added to
-clips.json after the last one, and their words are printed. For each: write `caption`, `post` and
+clips.json after the last one, and their words are printed. (A video listened the fast way: run
+`hear-clips <project> --clips ...` first and write the texts from what it prints.) For each: write `caption`, `post` and
 `clarify` as in step 6 of 2a; if it has a `fix?` or `trim?` note, repair it as in the repair round
 (`run.py find`), without a new critic run. Then only for the new clips: `romanize` (Hindi/Hinglish),
 `cut --check --clips 12,13,14`, `cut --clips ...`, `edit --clips ...`, and `post` (it adds them to

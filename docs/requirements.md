@@ -110,6 +110,7 @@ The speech models are the "ears" of ClipKaro. They download once and are kept in
 | `medium` | 1.5 GB | optional (`--model medium`) | 2.5 GB, or 2 GB on the card |
 | `large-v3-turbo` | 1.6 GB | Hindi/Hinglish without an NVIDIA card, and every other language with one | 3 GB, or 2.3 GB on the card |
 | `large-v3` | 3.1 GB | optional: the most accurate and the slowest (`--model large-v3`) | 5 GB, or 4.5 GB on the card |
+| Fast Hinglish model (`abhayhadez/anchor-hinglish-apex-ct2`), only for quick mode | 0.8 GB | finding the moments of a long Hindi/Hinglish video in quick (basic) mode | about 1.5 GB on the card |
 | Hinglish model (`Hub84/faster-whisper-hinglish-prime`) | 1.5 GB | Hindi/Hinglish with an NVIDIA card (writes Hinglish in English letters) | about 2 GB on the card |
 | Second hearing (`nikh360pro/capsbro-hinglish-ct2`) | 1.5 GB | careful listening: Hindi/Hinglish gameplay and streams, NVIDIA only | about 2 GB on the card |
 | Third hearing (`MSpider3/whisper-hindi2hinglish-swift-ct2`) | 78 MB | careful listening: each picked clip once more | very little |

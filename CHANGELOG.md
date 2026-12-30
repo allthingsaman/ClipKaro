@@ -2,6 +2,11 @@
 
 ## Next version (not released yet)
 
+- **Quick (basic) mode gets the words of a long Hindi or Hinglish video sooner.** To find the moments it now
+  listens with a smaller, faster speech model. The clips it picks are then heard again the careful way, so their
+  captions are as good as before, and nothing is ever captioned from the fast words. The price: the fast model drops
+  more words, mostly shouts, so a moment can be missed. Standard and deep mode listen exactly as before. It needs an
+  NVIDIA card; its model (0.8 GB) downloads the first time. Way back: `"basic_listening": "careful"`.
 - **Gameplay clips show your face on top and the game below.** The apps write the title and your channel's name over
   the bottom of a Short or Reel, which covered the webcam. The captions sit on the line between the two. Want it as
   before? Say "game on top" for one video, or set `"facecam_order": "game_top"` in `settings.json`. A video you

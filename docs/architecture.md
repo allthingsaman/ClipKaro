@@ -167,6 +167,7 @@ clipper/                     the toolbox (Python)
                   words.json -> cut, edit, qa (and the landscape copy) for that clip; one step of undo
     resolve.py    "export to resolve": a clip as Final Cut Pro 7 XML (pieces on V1/A1, sound effects on A2, pause-cut
                   markers) + captions.srt; DNxHR LB + PCM edit copies on Linux (the free Resolve can't read H.264/AAC)
+    quickwords.py basic mode's fast listen, and the careful listen of the picked clips (hear-clips)
     hearing.py    noisy Hindi / Hinglish streams: two more speech models and the word check (hear, rehear, wordcheck);
                   clips over ~29 s heard in windows of under 30 s; off while live clipping runs (CLIPKARO_LIVE)
     sfx.py        scans assets/sfx/ and builds the sound-effect catalog
@@ -529,6 +530,21 @@ Hinglish, re-listening, break screens, cut, edit) is the same.
   (`wish.mode`) and tells the AI editor to read the transcript, or the part files one at a time,
   itself and pick straight into the final clips.json: no helpers, no critic, no repair round, no deep
   pass. About v1.1's Claude usage; the long-video parts mean the middle isn't skimmed as in v1.1.
+  Quick mode also listens differently (below).
+
+**The fast listen of basic mode (`quickwords.py`, CK-011).** `fetch --mode quick` saves the wish before
+listening. On a Hindi or Hinglish video, with an NVIDIA card that has room (`card.NEED_MB['quick']`) and
+captions in English letters, the speech is joined into windows of up to 28 s and heard by
+`abhayhadez/anchor-hinglish-apex-ct2` (Oriserve's Whisper-Hindi2Hinglish-Apex, Apache 2.0, 0.8 GB); a
+piece of 1.6 s or more that got no word is heard once more on its own. Its words carry `"quick": true`,
+`transcript/heard.json` records the stretches heard carefully since, and the second hearing of the whole
+video is left out. After picking, `run.py hear-clips` hears every picked range and 8 s around it through
+the standard steps (`fetch._transcribe`, then tidy), replaces the words there, makes `voices.json` and
+`hints.json` again and prints the clips' words and border warnings. `romanize`, `captions`, `rehear`,
+`cut` and `edit` stop while a range holds a quick word or reaches past what was heard carefully (the quick
+model may have written nothing at all there). `parts` refuses standard or deep on such a video, and `fetch`
+without `--mode quick` listens to it again in full. The review Studio runs `hear-clips` by itself when a
+border moves past what was heard. Anything that goes wrong in the fast listen falls back to the careful way.
 
 ### 5.4a Long videos: reading in parts, and the topic map (`parts.py`, `topics.py`)
 A 2-hour transcript can't be read well in one go: the AI's file reader stops at 256 KB (a 2-hour
