@@ -18,13 +18,14 @@ import re
 import subprocess
 import sys
 import threading
-from concurrent.futures import ThreadPoolExecutor
+import time
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 
 from . import card
 from . import facecam as fclib
 from . import hookfirst as hf
-from .common import (H, JUMP_FLASH, W, die, out_fps, ffmpeg, free_memory_gb, fmt_ts, is_sentence_end, load_json, norm_token, probe, project_dir, save_json,
+from .common import (CLIPS_NEED_GB, H, JUMP_FLASH, W, clips_at_once, die, out_fps, ffmpeg, free_memory_gb, fmt_ts, is_sentence_end, load_json, norm_token, probe, project_dir, save_json,
                      open_video, overlap_mode, overlap_problem, ROOT, settings, slugify)
 from .reframe import analyse_range, crop_width, crop_x, plan_shots, shot_filter, split_box
 
@@ -230,6 +231,67 @@ def side_by_side(work, items):
         return [work(x) for x in items]
     with ThreadPoolExecutor(max_workers=n) as pool:
         return list(pool.map(work, items))
+
+
+# Several clips at once (CK-008): the work is ffmpeg's, so threads are enough. The face finder is one for all of them:
+# one look at a time.
+_LOOK = threading.Lock()
+_STOP = threading.Event()  # a clip failed, or Ctrl+C: nothing new begins
+_ENCODES = set()           # the ffmpegs that make a clip right now
+CLIP_GB, PIECE_GB = 1.1, 0.12          # the memory one clip needs, and what each of its pieces adds (1080p; measured:
+#                                        1.0 GB for one piece, 1.4 for 4, 2.4 for 11)
+
+
+def cut_workers(cfg, clips, size, on_card, asked=None):
+    """How many of these clips are cut at once: --workers, else "render_workers" as `edit` reads it
+    (common.clips_at_once), with the memory the two biggest need. By itself two only with the card's encoder: libx264
+    already keeps every core busy with one clip. Always one while live clipping (the computer is busy with the
+    stream)."""
+    if card.is_live():
+        return 1
+    if asked:
+        return max(1, min(asked, len(clips)))
+    if not on_card and not isinstance(cfg.get('render_workers'), int):
+        return 1
+    big = max(1.0, size[0] * size[1] / (1920 * 1080))
+    two = sorted((CLIP_GB + PIECE_GB * len(c['ranges'])) * big for c in clips)[-2:]
+    return clips_at_once(cfg, len(clips), max(CLIPS_NEED_GB, sum(two) + 0.5))
+
+
+def in_order(work, jobs, n):
+    """[work(job, say)] in the jobs' order, n of them at once. One at a time: `say` prints right away. More: a job's
+    lines are printed together when it is done, in the jobs' order. A job that fails ends it as with one at a time:
+    the ones before it are finished and said, then comes its error; the ones after it are stopped."""
+    if n < 2:
+        return [work(job, print) for job in jobs]
+    _STOP.clear()
+
+    def one(job, say):
+        if not _STOP.is_set():
+            try:
+                return work(job, say)
+            except BaseException:
+                _STOP.set()                      # after the ones before it (they began first), nothing more begins
+                raise
+    out, pool = [], ThreadPoolExecutor(max_workers=n)
+    runs = [(pool.submit(one, job, said.append), said) for job, said in ((job, []) for job in jobs)]
+    try:
+        for run, said in runs:
+            while not wait([run], timeout=0.1).done:       # short waits: on Windows a long one doesn't hear Ctrl+C
+                pass
+            if said:
+                print('\n'.join(said), flush=True)
+            out.append(run.result())
+    except BaseException:
+        _STOP.set()
+        pool.shutdown(wait=False, cancel_futures=True)
+        while not all(run.done() for run, _ in runs):          # also an encode that begins this very moment
+            for p in list(_ENCODES):
+                p.kill()
+            time.sleep(0.05)
+        raise
+    pool.shutdown()
+    return out
 
 
 def picture_change(video, s, e, cam=None, src=(1920, 1080)):
@@ -848,8 +910,10 @@ def build_clip(video, info, clip, words, out_mp4, horizontal=False, fc=None, pla
             chains.append(f'[{src}]fps={fps},setsar=1,format=yuv420p[v{n}]')
             shots = [{'a': 0, 'b': dur, 'mode': 'horizontal', 'focus': [src_w / 2, src_h * 0.4]}]
         else:
-            shots = planned_for(start, dur) or plan_shots(
-                analyse_range(video, start, dur, src_w, src_h), src_w, src_h)
+            shots = planned_for(start, dur)
+            if not shots:
+                with _LOOK:
+                    shots = plan_shots(analyse_range(video, start, dur, src_w, src_h), src_w, src_h)
             shots = apply_framing(shots, auto or [], start, dur, src_w, src_h)           # the director
             shots = apply_framing(shots, framing_spans(clip), start, dur, src_w, src_h)   # hand-picked wins
             shots = merge_edge_slivers(shots)
@@ -922,12 +986,14 @@ def build_clip(video, info, clip, words, out_mp4, horizontal=False, fc=None, pla
     def encode(enc):
         r = ffmpeg(*inputs, '-filter_complex', ';'.join(chains), '-map', f'[{out_v}]', '-map', '[outa]',
                    *enc, '-pix_fmt', 'yuv420p', '-r', str(fps),
-                   '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', tmp, check=False)
+                   '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', tmp, check=False,
+                   running=_ENCODES)
         failed[:] = [r] if r.returncode else []
         return not r.returncode
     if not card.with_encoder(encoder or card.clip_encoder(settings(), say, 'cut'), encode, say, 'cut'):
         tmp.unlink(missing_ok=True)
-        die('ffmpeg could not make this clip:\n' + '\n'.join(failed[0].stderr.strip().splitlines()[-25:]))
+        # die(), but said when it is this clip's turn (several at once)
+        sys.exit('ERROR: ffmpeg could not make this clip:\n' + '\n'.join(failed[0].stderr.strip().splitlines()[-25:]))
     tmp.replace(out_mp4)
     meta = {'fps': fps, 'parts': [[round(a, 3), round(b, 3)] for a, b in parts], 'duration': round(timeline, 3),
             'shots': shots_out, 'splices': splices, 'jumps': jumps, 'words': clip_words,
@@ -978,7 +1044,7 @@ def with_cam_check(fc, pdir, project, video, info):
     return dict(fc, zoom_ok=ok)
 
 
-def cam_zoom_for(fc, clip, video, pdir, cid, words, info):
+def cam_zoom_for(fc, clip, video, pdir, cid, words, info, say=print):
     """The facecam layout for one clip, with its webcam zoomed in around the people (CK-001, CK-002, v3.2): the
     framing follows them, switching at once when they move (at a jump cut, else at a pause between words).
     settings.json "cam_zoom" ("auto", or "off" for the whole webcam as before) and the clip's own "cam_zoom" in
@@ -990,7 +1056,7 @@ def cam_zoom_for(fc, clip, video, pdir, cid, words, info):
     if isinstance(own, (list, tuple)) and len(own) == 4:
         sheet.unlink(missing_ok=True)
         z = fclib.fit_box(own, fc['cam'])
-        print(f"   webcam zoom {z['zoom']:.2f}x (your box in clips.json)")
+        say(f"   webcam zoom {z['zoom']:.2f}x (your box in clips.json)")
         return dict(fc, cam=z, zooms=[z['zoom']])
     if own is False or off or fc['cam'].get('shape') == 'circle':
         sheet.unlink(missing_ok=True)
@@ -1007,7 +1073,8 @@ def cam_zoom_for(fc, clip, video, pdir, cid, words, info):
             gaps += [t_out + (a['e'] + b['s']) / 2 - start for a, b in zip(words[i0:i1], words[i0 + 1:i1 + 1])
                      if b['s'] - a['e'] >= 0.12]
         t_out += end - start
-    found = fclib.clip_framings(video, fc['cam'], [(a, b) for _, a, b, _ in pieces], gaps, sheet)
+    with _LOOK:
+        found = fclib.clip_framings(video, fc['cam'], [(a, b) for _, a, b, _ in pieces], gaps, sheet)
     if not found:
         sheet.unlink(missing_ok=True)            # an older zoom's picture would mislead
         return fc
@@ -1019,8 +1086,8 @@ def cam_zoom_for(fc, clip, video, pdir, cid, words, info):
     at_cuts = sum(1 for t0, _, _ in found[1:] if any(abs(t0 - o) < 1e-6 for _, _, _, o in pieces))
     how = (f'{len(found)} framings, {len(found) - 1} switch(es)' + (f', {at_cuts} at a jump cut' if at_cuts else '')
            if len(found) > 1 else 'one framing')
-    print(f'   webcam zoom {min(zooms):.2f}x' + (f'-{max(zooms):.2f}x' if max(zooms) > min(zooms) else '') +
-          f' ({how}; the boxes: {sheet.relative_to(pdir)}; "cam_zoom": false on the clip turns it off)')
+    say(f'   webcam zoom {min(zooms):.2f}x' + (f'-{max(zooms):.2f}x' if max(zooms) > min(zooms) else '') +
+        f' ({how}; the boxes: {sheet.relative_to(pdir)}; "cam_zoom": false on the clip turns it off)')
     return dict(fc, cam_segments=per_piece, zooms=zooms)
 
 
@@ -1111,6 +1178,7 @@ def main():
     ap.add_argument('--order', default=None, choices=['face-top', 'game-top'],
                     help='the webcam layout: face on top or game on top, for this video (default: as the video was '
                          'cut before, else settings.json "facecam_order", face-top)')
+    ap.add_argument('--workers', type=int, default=None, help='clips cut at once (default: auto)')
     a = ap.parse_args()
 
     pdir = project_dir(a.project)
@@ -1290,36 +1358,43 @@ def main():
                        (fc['cam'] if fc else None) or project.get('facecam'))   # English gameplay (v2.8)
         game = voices.game_words(pdir, project, words)
 
-    done = []
-    for i, clip in enumerate(picks['clips'], 1):
-        cid = int(clip.get('id', i))
-        if want and cid not in want:
-            continue
+    def cut_one(job, say):
+        cid, clip = job
         name = f'{cid:02d}-{slugify(clip.get("title", "clip"), 40)}'
         out = out_dir / f'{name}.mp4'
-        print(f'-> clip {cid}: "{clip.get("title")}"  ranges={clip["ranges"]}')
+        say(f'-> clip {cid}: "{clip.get("title")}"  ranges={clip["ranges"]}')
         pc = prepared[cid]
         if pc.get('jump_edges'):
-            print(f"   jump cuts: {len(pc['ranges']) - len(clip['ranges'])}, {pc['jump_saved']} s of pauses taken out")
+            say(f"   jump cuts: {len(pc['ranges']) - len(clip['ranges'])}, {pc['jump_saved']} s of pauses taken out")
         if pc.get('action_kept'):
-            print(f"   {pc['action_kept']} pause(s) kept: something happens on screen there")
-        cfc = cam_zoom_for(fc, pc, video, pdir, cid, words, info) if fc else None
+            say(f"   {pc['action_kept']} pause(s) kept: something happens on screen there")
+        cfc = cam_zoom_for(fc, pc, video, pdir, cid, words, info, say) if fc else None
         meta = build_clip(video, info, pc, words, out, a.horizontal, cfc,
-                          plans.get(cid, (None, None))[1], auto.get(cid), game)
+                          plans.get(cid, (None, None))[1], auto.get(cid), game, say=say)
         if meta and cfc and cfc.get('zooms'):
             meta['cam_zoom'] = cfc['zooms']
         n_game = sum(1 for w in meta['words'] if w.get('game')) if meta else 0
         if n_game:
-            print(f'   {n_game} word(s) of game characters without captions (the game shows its own subtitles)')
+            say(f'   {n_game} word(s) of game characters without captions (the game shows its own subtitles)')
         if not meta:
-            print('   ! skipped (no words in its ranges)')
-            continue
+            say('   ! skipped (no words in its ranges)')
+            return None
         meta.update({'id': cid, 'name': name, 'title': clip.get('title'), 'hook': clip.get('hook'),
                      'emphasis': clip.get('emphasis', []), 'file': out.name})
         save_json(out_dir / f'{name}.json', meta)
         modes = sorted({s['mode'] for s in meta['shots']})
-        print(f'   ok {out.name}  {meta["duration"]:.1f}s, {len(meta["shots"])} shot(s), {"/".join(modes)}')
-        done.append(out)
+        say(f'   ok {out.name}  {meta["duration"]:.1f}s, {len(meta["shots"])} shot(s), {"/".join(modes)}')
+        return out
+
+    jobs = [(cid, clip) for cid, clip in ((int(c.get('id', i)), c) for i, c in enumerate(picks['clips'], 1))
+            if not want or cid in want]
+    cfg = settings()
+    on_card = card.on_card(card.video_encoder(cfg, 'cut')[0])
+    n = cut_workers(cfg, [prepared[cid] for cid, _ in jobs], (info['width'], info['height']), on_card, a.workers) \
+        if len(dict(jobs)) == len(jobs) else 1           # one id twice: one file
+    print(f"-> {len(jobs)} clip(s), {n} at a time, encoded on {'the graphics card' if on_card else 'the processor'}",
+          flush=True)
+    done = [out for out in in_order(cut_one, jobs, n) if out]
 
     print(f'\nDONE: {len(done)} clip(s) in {out_dir}')
     if not a.landscape_copy:                          # `landscape` goes on by itself

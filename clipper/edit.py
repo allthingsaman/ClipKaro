@@ -34,7 +34,7 @@ from . import plan as planlib
 from . import romanize
 from . import soundclean
 from . import stars as starlib
-from .common import ASSETS, H, ROOT, W, die, ffmpeg, has_devanagari, imread, load_json, need, project_dir, save_json, settings
+from .common import ASSETS, H, ROOT, W, clips_at_once, die, ffmpeg, has_devanagari, imread, load_json, need, project_dir, save_json, settings
 from .sfx import path_of
 
 FONTS = ASSETS / 'fonts'
@@ -744,24 +744,12 @@ def plan_file(pdir, name, out_dir):
 
 
 def workers(cfg, n_clips, engine):
-    """How many clips render at once: 2 with 4+ CPU cores and 4+ GB of free memory (each render holds
-    about 1 GB), else 1. settings.json "render_workers" can fix it."""
-    want = cfg.get('render_workers', 'auto')
-    if isinstance(want, int) and want > 0:
-        return min(want, n_clips)
-    if engine != 'python' or n_clips < 2 or (os.cpu_count() or 1) < 4:
+    """How many clips render at once: common.clips_at_once (each render holds about 1 GB). The Remotion engine: one,
+    unless settings.json "render_workers" is a number."""
+    want = cfg.get('render_workers')
+    if engine != 'python' and not (isinstance(want, int) and want > 0):
         return 1
-    free_gb = 0.0
-    try:
-        with open('/proc/meminfo') as f:
-            free_gb = next(int(l.split()[1]) for l in f if l.startswith('MemAvailable')) / 1e6
-    except (OSError, StopIteration):
-        try:
-            import psutil
-            free_gb = psutil.virtual_memory().available / 1e9
-        except Exception:
-            return 1
-    return 2 if free_gb >= 4 else 1
+    return clips_at_once(cfg, n_clips)
 
 
 def main():

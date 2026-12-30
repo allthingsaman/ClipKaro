@@ -129,7 +129,8 @@ DEFAULT_SETTINGS = {
                                    # the processor) | nvenc | x264
     'webcam_blur': 'fast',         # the blurred background behind the webcam: fast (blurred small and enlarged) |
                                    # full (blurred at full size, as before CK-008: much slower)
-    'render_workers': 'auto',      # clips edited at once: auto (2 with 4+ cores and 4+ GB free) | 1 | 2 ...
+    'render_workers': 'auto',      # clips cut or edited at once: auto (2 with 4+ cores and 4+ GB free; cut: only when
+                                   # the graphics card encodes) | 1 | 2 ...
     'high_fps': False,             # true: 50/60 fps videos give 50/60 fps clips (smoother, about 2x the edit time)
     'cam_zoom': 'auto',            # auto: a quick check per video; only a webcam with empty space gets zoomed clips
                                    # (CK-001..003) | always: every webcam clip | off
@@ -250,6 +251,21 @@ def free_memory_gb():
         return psutil.virtual_memory().available / 1e9
     except Exception:
         return None
+
+
+CLIPS_NEED_GB = 4.0        # free memory for two clips at once
+
+
+def clips_at_once(cfg, n_clips, need_gb=CLIPS_NEED_GB):
+    """How many clips `cut` and `edit` make at once: settings.json "render_workers" when it is a number, else 2 with
+    4+ processor cores and `need_gb` of free memory, else 1 (also when the free memory can't be read)."""
+    want = cfg.get('render_workers', 'auto')
+    if isinstance(want, int) and want > 0:
+        return min(want, n_clips)
+    if n_clips < 2 or (os.cpu_count() or 1) < 4:
+        return 1
+    free = free_memory_gb()
+    return 2 if free is not None and free >= need_gb else 1
 
 
 def settings():
@@ -387,10 +403,24 @@ def need(tool):
         die(f'{tool} is not installed or not on PATH. Run: python install.py')
 
 
-def run(cmd, quiet=True, check=True):
-    """Run a command; on failure print the tail of stderr."""
-    r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True,
-                       encoding='utf-8', errors='replace')
+def run(cmd, quiet=True, check=True, running=None):
+    """Run a command; on failure print the tail of stderr. `running`: a set the program is in while it runs, so that
+    another thread can end it (cut, with several clips at once)."""
+    cmd = [str(c) for c in cmd]
+    if running is None:
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
+    else:
+        with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8',
+                              errors='replace') as p:
+            running.add(p)
+            try:
+                out, err = p.communicate()
+            except BaseException:                # Ctrl+C: as subprocess.run does
+                p.kill()
+                raise
+            finally:
+                running.discard(p)
+        r = subprocess.CompletedProcess(cmd, p.returncode, out, err)
     if check and r.returncode != 0:
         tail = '\n'.join((r.stderr or r.stdout).strip().splitlines()[-25:])
         die(f'command failed: {" ".join(str(c) for c in cmd[:6])} ...\n{tail}')
@@ -399,9 +429,9 @@ def run(cmd, quiet=True, check=True):
     return r
 
 
-def ffmpeg(*args, check=True):
+def ffmpeg(*args, check=True, running=None):
     need('ffmpeg')
-    return run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', *args], check=check)
+    return run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', *args], check=check, running=running)
 
 
 def probe(path):

@@ -9,6 +9,8 @@ import io
 import json
 import os
 import tempfile
+import threading
+import time
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -4527,6 +4529,164 @@ class ReadsSideBySide(unittest.TestCase):
                 with mock.patch.object(cut, 'free_memory_gb', return_value=free):
                     self.assertEqual(cut.scans_at_once(), want)
                     self.assertEqual(cut.side_by_side(lambda x: x * 2, [1, 2, 3]), [2, 4, 6])     # in order
+
+
+class ClipsAtOnce(unittest.TestCase):
+    """CK-008 phase 2: cut makes two clips at once, with the same files and the same lines as one at a time."""
+
+    def setUp(self):
+        from clipper import card, common
+        self.card, self.common = card, common
+        for p in (mock.patch.dict(os.environ), mock.patch.object(card, 'memory', lambda: (3757, 4096)),
+                  mock.patch.dict(card._ENCODER, clear=True), mock.patch.dict(card._FAILED, row=0, rest=0.0),
+                  mock.patch.object(card, '_works', return_value=True)):
+            p.start()
+            self.addCleanup(p.stop)
+        os.environ.pop('CLIPKARO_LIVE', None)
+        os.environ.pop('CLIPKARO_ENCODER', None)
+
+    def test_one_rule_for_cut_and_edit(self):
+        from clipper import edit
+        with mock.patch.object(self.common.os, 'cpu_count', return_value=12):
+            for free, want in ((8.0, 2), (3.9, 1), (None, 1)):       # None: it can't be read
+                with mock.patch.object(self.common, 'free_memory_gb', return_value=free):
+                    self.assertEqual(self.common.clips_at_once({}, 5), want)
+                    self.assertEqual(edit.workers({}, 5, 'python'), want)
+                    self.assertEqual((edit.workers({}, 5, 'remotion'), edit.workers({}, 1, 'python')), (1, 1))
+                    self.assertEqual(edit.workers({'render_workers': 3}, 5, 'remotion'), 3)
+        with mock.patch.object(self.common.os, 'cpu_count', return_value=2), \
+                mock.patch.object(self.common, 'free_memory_gb', return_value=8.0):
+            self.assertEqual(self.common.clips_at_once({}, 5), 1)
+
+    def test_how_many_clips_cut_makes_at_once(self):
+        clip = lambda pieces: {'ranges': [[0, 1]] * pieces}          # noqa: E731
+        hd, short, long = (1920, 1080), [clip(1)] * 4, [clip(1), clip(11), clip(1), clip(10)]
+        with mock.patch.object(self.common.os, 'cpu_count', return_value=12), \
+                mock.patch.object(self.common, 'free_memory_gb', return_value=4.5):
+            self.assertEqual(cut.cut_workers({}, short, hd, True), 2)
+            self.assertEqual(cut.cut_workers({}, long, hd, True), 1)       # its two biggest need more: many pieces
+            self.assertEqual(cut.cut_workers({}, short, (3840, 2160), True), 1)
+            self.assertEqual(cut.cut_workers({}, short[:1], hd, True), 1)
+            self.assertEqual(cut.cut_workers({'render_workers': 'auto'}, short, hd, False), 1)   # libx264: hardly faster
+            self.assertEqual(cut.cut_workers({'render_workers': 2}, short, hd, False), 2)
+            self.assertEqual(cut.cut_workers({'render_workers': 1}, short, hd, True), 1)         # the way back
+            self.assertEqual(cut.cut_workers({'render_workers': 3}, long, hd, True), 3)
+            self.assertEqual(cut.cut_workers({}, long, hd, False, 2), 2)   # --workers 2
+            os.environ['CLIPKARO_LIVE'] = '1'
+            self.assertEqual(cut.cut_workers({'render_workers': 3}, short, hd, True, 2), 1)
+
+    def in_order(self, work, jobs, n):
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            try:
+                got = cut.in_order(work, jobs, n)
+            except BaseException as e:
+                got = e
+        return got, said.getvalue().split('\n')[:-1]
+
+    def test_lines_and_results_keep_the_order(self):
+        first = threading.Event()
+
+        def work(job, say):
+            say(f'-> clip {job}')
+            if job == 1:
+                self.assertTrue(first.wait(10))                      # clip 2 is done before clip 1
+            say(f'   ok {job}')
+            if job == 2:
+                first.set()
+            return job * 10
+        got = self.in_order(work, [1, 2, 3], 2)
+        self.assertEqual(got, ([10, 20, 30], ['-> clip 1', '   ok 1', '-> clip 2', '   ok 2', '-> clip 3', '   ok 3']))
+        self.assertEqual(self.in_order(lambda job, say: say(f'clip {job}'), [], 2), ([], []))
+
+    def test_a_clip_that_fails_ends_it_like_one_at_a_time(self):
+        def work(job, say):
+            begun.append(job)
+            say(f'-> clip {job}')
+            if job == 2:
+                failed.set()
+                raise SystemExit('ERROR: clip 2')
+            if job == 1 and n == 2:
+                self.assertTrue(failed.wait(10))                     # clip 2 fails while clip 1 is still being made
+            say(f'   ok {job}')
+            return job
+        answers = []
+        for n in (1, 2):
+            begun, failed = [], threading.Event()
+            got, said = self.in_order(work, [1, 2, 3, 4], n)
+            answers.append((str(got), said[:3], begun))
+        self.assertEqual(answers[0], ('ERROR: clip 2', ['-> clip 1', '   ok 1', '-> clip 2'], [1, 2]))
+        self.assertEqual(answers[1], answers[0])                     # the clip before it is whole, none begins after it
+
+    def test_ctrl_c_ends_the_encodes(self):
+        ended = threading.Event()
+        encode = mock.Mock(kill=ended.set)
+
+        def work(job, say):
+            cut._ENCODES.add(encode)
+            try:
+                self.assertTrue(ended.wait(10))                      # only a kill ends it
+            finally:
+                cut._ENCODES.discard(encode)
+        with mock.patch.object(cut, 'wait', side_effect=KeyboardInterrupt):
+            got, _ = self.in_order(work, [1, 2, 3, 4], 2)
+        self.assertIsInstance(got, KeyboardInterrupt)
+        self.assertTrue(ended.is_set())
+        self.assertFalse(cut._ENCODES)
+
+    def cut_project(self, d, workers, broken=()):
+        """`cut` on a made-up project of 4 clips with a made-up ffmpeg -> ({file: content}, lines, commands)."""
+        pdir = Path(d) / 'made-up'
+        (pdir / 'transcript').mkdir(parents=True)
+        words = [w for k in range(4) for w in sentence('so this is one more point', 10.0 + 20 * k)]
+        (pdir / 'transcript' / 'words.json').write_text(json.dumps(words), encoding='utf-8')
+        (pdir / 'v.mp4').write_bytes(b'video')
+        (pdir / 'project.json').write_text(json.dumps({'kind': 'local', 'video': str(pdir / 'v.mp4'), 'facecam': False}),
+                                           encoding='utf-8')
+        (pdir / 'clips.json').write_text(json.dumps({'clips': [
+            {'id': k + 1, 'title': f'Point {k + 1}', 'ranges': [[10.0 + 20 * k, 12.2 + 20 * k]]} for k in range(4)]}),
+            encoding='utf-8')
+        cmds = []
+
+        def ffmpeg(*args, **kw):
+            args = [str(x) for x in args]
+            cmds.append(args)
+            name = Path(args[-1]).name
+            bad = any(name.startswith(b) for b in broken)
+            if not bad:
+                time.sleep(0.05 if name.startswith('01') else 0.0)   # the first one is the slowest
+                Path(args[-1]).write_bytes(name.encode())
+            return mock.Mock(returncode=int(bad), stderr='made-up failure')
+        said, info = io.StringIO(), {'width': 1920, 'height': 1080, 'fps': 30.0, 'duration': 100.0}
+        with mock.patch.object(cut, 'ffmpeg', ffmpeg), mock.patch.object(cut, 'probe', return_value=info), \
+                mock.patch.object(cut, 'with_edge_trims', lambda clip, *a: clip), contextlib.redirect_stdout(said), \
+                mock.patch.object(cut.sys, 'argv', ['cut', str(pdir), '--horizontal', '--no-jump-cuts', '--workers', str(workers)]):
+            try:
+                cut.main()
+                end = None
+            except SystemExit as e:
+                end = str(e)
+        files = {f.name: f.read_bytes() for f in sorted((pdir / 'clips').iterdir())}
+        lines = [x for x in said.getvalue().replace(str(Path(d)), '').splitlines() if ' at a time' not in x]
+        return files, lines, sorted(cmds), end
+
+    def test_two_at_once_make_the_same_files(self):
+        with tempfile.TemporaryDirectory() as one, tempfile.TemporaryDirectory() as two:
+            a, b = self.cut_project(one, 1), self.cut_project(two, 2)
+        self.assertEqual(len(a[0]), 8)                               # 4 clips, each with its .json
+        self.assertEqual(a[:2], b[:2])
+        self.assertEqual((len(a[2]), len(b[2]), a[3], b[3]), (4, 4, None, None))
+        self.assertEqual([x for x in b[1] if x.startswith('-> clip')],
+                         [f'-> clip {k}: "Point {k}"  ranges=[[{20 * k - 10.0}, {20 * k - 7.8}]]' for k in (1, 2, 3, 4)])
+
+    def test_a_clip_ffmpeg_cannot_make(self):
+        for workers in (1, 2):
+            with tempfile.TemporaryDirectory() as d:
+                files, lines, _, end = self.cut_project(d, workers, broken=('02',))
+            self.assertIn('ERROR: ffmpeg could not make this clip:\nmade-up failure', end)
+            self.assertEqual([f for f in files if f < '03'], ['01-point-1.json', '01-point-1.mp4'])      # no half file
+            self.assertIn('   ok 01-point-1.mp4  2.6s, 1 shot(s), horizontal', lines)
+            self.assertIn('again on the processor', lines[-1])
 
 
 class WebcamBlur(unittest.TestCase):

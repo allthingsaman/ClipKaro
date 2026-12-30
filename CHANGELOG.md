@@ -3,11 +3,12 @@
 ## Next version (not released yet)
 
 - **Clips are made much faster with an NVIDIA graphics card.** `cut` now uses the card to write the video, blurs the
-  background behind your webcam a cheaper way that looks the same, and starts sooner: a webcam clip takes less than
-  half the time, and compilations use the card too. The picture is as good as before (measured against a perfect
-  copy); the files are about 1.3x bigger. A busy or full card never stops a run: that clip is made on the processor.
-  Older NVIDIA cards that can't do everything the newest can are used too, in a simpler way ClipKaro picks itself.
-  Way back: `"encoder": "x264"` and `"webcam_blur": "full"`.
+  background behind your webcam a cheaper way that looks the same, makes two clips at once when enough memory is free,
+  and starts sooner: ten webcam clips took less than half the time, and compilations use the card too. The picture is
+  as good as before (measured against a perfect copy); the files are about 1.3x bigger. A busy or full card never
+  stops a run: that clip is made on the processor. Older NVIDIA cards that can't do everything the newest can are used
+  too, in a simpler way ClipKaro picks itself. On Windows the edit now makes two clips at once too; before, it never
+  did there. Way back: `"encoder": "x264"`, `"webcam_blur": "full"` and `"render_workers": 1`.
 - **Your Hinglish is recognised, also when the game talks English.** On a story game the characters speak English
   most of the time, and ClipKaro could take the whole stream for English and write down made-up sentences. Now it
   listens in up to 16 places and counts the ones where you speak Hindi. It says in one line what it found and how to

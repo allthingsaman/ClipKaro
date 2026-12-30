@@ -356,11 +356,11 @@ changed. Only new ones were added.
 
 - ↔ ⚠ **`cut` and compilations are encoded on the NVIDIA card** *(CK-008 phase 2, 2026-12-30, not released yet)*.
   They were always made on the processor, only the edit used the card. Now one choice covers all three, each with its
-  own quality, picked so that no test clip comes out worse against a perfect copy. The price: cut clips are
-  about 1.3x bigger, compilation pieces about 1.5x. A card without room, or an encode that fails there, means the processor
-  for that clip or piece; a card that keeps failing is left alone for a while. An older NVIDIA card that refuses some
-  of the encoder's options is given a simpler set by itself (`edit` too: there every clip was tried on the card, failed
-  and was made again). Live clipping stays on the processor, as before.
+  own quality, picked so that no test clip comes out worse against a perfect copy. The price: cut clips are about
+  1.3x bigger, compilation pieces about 1.5x. A card without room, or an encode that fails there, means the
+  processor for that clip or piece; a card that keeps failing is left alone for a while. An older NVIDIA card that
+  refuses some of the encoder's options is given a simpler set by itself (`edit` too: there every clip was tried on
+  the card, failed and was made again). Live clipping stays on the processor, as before.
   - Way back: `"encoder": "x264"` in settings.json (the same ffmpeg command as before for `cut` and compilations).
 
 - ↔ **The background behind the webcam is blurred small and enlarged** *(CK-008 phase 2, 2026-12-30, not released
@@ -372,6 +372,12 @@ changed. Only new ones were added.
   of the source to see what moves in a quiet second and whether a camera cut sits at a piece's edge. These reads ran
   one after the other (about 5 seconds a clip); now up to 4 run side by side, one at a time when less than 3 GB of
   memory is free or while live clipping. The same reads, so the same answers.
+
+- ⬆ **`cut` makes two clips at once** *(CK-008 phase 2, 2026-12-30, not released yet)*. With an NVIDIA card, 4+
+  processor cores and enough free memory: about a sixth faster than one after the other. The same clips, and each
+  clip's lines stay together. On the processor alone it stays at one, which is as fast there. `edit` could already do
+  two, but on Windows it never did, because it couldn't read the free memory there; now it does.
+  - Way back: `"render_workers": 1` in settings.json.
 
 - ⬆ ⚠ **Voice cleaning and noise removal, when you ask for them** (CK-004). v1.1 always used the clip's sound as
   recorded. Now "voice cleaning" (Sidon) rebuilds the voice clean and close, for a bad mic such as the laptop's

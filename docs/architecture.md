@@ -1536,9 +1536,10 @@ The clips are prepared in parallel the same way; their messages keep the order o
 libx264 encode 13.4 s, the NVIDIA encoder 4.3 s. So `edit` encodes with `h264_nvenc` when a test encode
 works (`edit.video_encoder`; `-preset p6 -tune hq -rc vbr -cq 23`, spatial and temporal adaptive
 quantisation, 3 B-frames: SSIM 0.996 like libx264 -crf 18, files about 1.3x bigger), and edits two
-clips at once in worker processes when there are 4+ cores and 4+ GB of free memory (`edit.workers`;
-each render holds about 1-2 GB). Four clips (4 min): 160 s before, 85 s now, the sound identical.
-Zooms stay in Python (ffmpeg would save about 2 s a clip, at the risk of a different look). Settings
+clips at once in worker processes when there are 4+ cores and 4+ GB of free memory (`edit.workers`; each render
+holds about 1-2 GB). Four clips (4 min): 160 s before, 85 s now, the sound identical. On Windows it was always one
+at a time, because the free memory couldn't be read there; since CK-008 it can: four clips (1 min 46 s) in 50 s
+instead of 63, picture and sound identical. Zooms stay in Python (ffmpeg would save about 2 s a clip, at the risk of a different look). Settings
 `"encoder"` (auto | nvenc | x264) and `"render_workers"`; `edit --encoder`, `--workers`.
 
 **Voice cleaning and noise removal (CK-004, v3.3, `soundclean.py`, `edit.clean_sound`, `edit.mix_audio`).**
@@ -1655,17 +1656,25 @@ inside PostKaro, which adds the clips and returns the page link that the AI edit
 - The video encoder is one choice for `cut`, compilations and `edit` (`card.ENCODERS`: each encoder's ffmpeg
   arguments for each step, `card.video_encoder(cfg, step)`). `card.clip_encoder` looks before each clip or piece,
   `card.with_encoder` makes a failed one again with libx264. Two failed clips in a row, which the processor could
-  make, and the card gets none for 5 minutes (`ENCODER_REST_S`), then one try again. Cut: `-cq 21` (libx264: `fast -crf 17`); compilation
-  pieces: `-cq 21` (`veryfast -crf 15`); edit: `-cq 23` (`medium -crf 18`). Measured against a lossless copy, no clip
-  comes out below libx264. A compilation may mix the two when the card fails in the middle (the joined file plays:
-  each piece carries its own headers). An encoder of another make is one more entry in `ENCODERS` and
-  `CARD_ENCODERS`.
+  make, and the card gets none for 5 minutes (`ENCODER_REST_S`), then one try again. The quality levels, chosen
+  against a lossless copy: cut `-cq 21` (libx264: `fast -crf 17`) and compilation pieces `-cq 21` (`veryfast
+  -crf 15`): no clip came out below libx264; edit `-cq 23` (`medium -crf 18`): about equal. A compilation may mix the
+  two when the card fails in the middle (the joined file plays: each piece carries its own headers). An encoder of
+  another make is one more entry in `ENCODERS` and `CARD_ENCODERS`.
 - Whether the card's encoder works is tested once a run and step, with that step's own arguments on a few frames of
   1080 x 1920 (`card._works`, about 0.6 s). ffmpeg refuses some options on older NVIDIA cards (temporal adaptive
   quantisation, B-frames, B-frames as reference): a test without them would pass and every real clip fail. Such a
   card gets `nvenc simple`, the same quality level without those three; only when that fails too: libx264. A card
   without room for the test is not judged: that clip goes to the processor and the next one asks again.
-- `cut` makes one clip at a time: one encode of a clip with several pieces already needs up to 2.5 GB of memory.
+- `cut` makes two clips at once (`cut.in_order`, threads: the work is ffmpeg's), by the same rule as `edit`
+  (`common.clips_at_once`, settings.json `"render_workers"`, `cut --workers`), but by itself only with the card's
+  encoder: four webcam clips took 29 s instead of 34 with the card, and 61 s both ways with libx264, which fills
+  every core with one clip. One encode holds 1.0 GB for a clip of one piece and 2.4 GB for 11 (`CLIP_GB`,
+  `PIECE_GB`), so besides the usual 4 GB the two biggest clips must fit. The face finder is shared: one look at a time.
+  A clip's lines are kept and printed together in the order of clips.json. A clip that fails ends the run as before:
+  the ones before it are finished, the one after it is stopped. Ctrl+C ends both encodes. Never while live clipping.
+- All of phase 2 together, on a laptop with a 4 GB NVIDIA card: 10 webcam clips of about 25 s took 231 to 252 s
+  before and 104 to 113 s now (the clips alone: 20 to 21 s each before, 7.4 to 8.3 s now).
 
 ---
 
