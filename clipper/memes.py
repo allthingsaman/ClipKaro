@@ -84,6 +84,20 @@ def get(item, rows=None, cfg=None):
     return None
 
 
+def credit(row):
+    """What the posting texts must say for a library thing, or None: its licence's own credit line, else (for a
+    piece of a film or show) its name. ("licence" | "piece", text)."""
+    if not row:
+        return None
+    if row.get('credit'):
+        return ['licence', ' '.join(str(row['credit']).split())]
+    if row.get('kind') in ('full', 'clip'):
+        name = str(row.get('film') or row.get('from') or '').strip()
+        if name and '://' not in name:
+            return ['piece', name]
+    return None
+
+
 def offer(rows, feeling=None, words='', used=(), kinds=SHOWN):
     """The rows that fit, best first: what this video already used, then the most words in common."""
     said = set(re.findall(r'\w+', words.lower()))

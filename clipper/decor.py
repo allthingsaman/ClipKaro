@@ -1,6 +1,7 @@
 """Decorated gaming clips (CK-010): a meme, his face large, a frozen or grey moment, rarely a drawn joke.
 
-Only for gameplay and entertainment (kind.fun_ok). The marks are in clips.json, per clip:
+Only for gameplay and entertainment (kind.fun_ok; allowed() adds the setting, the user's word, the mode and live
+clipping). The marks are picked by `run.py decor` (decorpick.py) and are in clips.json, per clip:
 
     "decor": [{"at": 1193.9, "after": 1189.6, "kind": "face", "len": 1.2, "why": "he reacts to the fail"}]
 
@@ -14,10 +15,12 @@ Only for gameplay and entertainment (kind.fun_ok). The marks are in clips.json, 
     where   meme: "game" (over the game, the face stays) or "full"
     text    joke: the one line on the card
     sound   a mood of sounds/ ("fail", "shock" ...), "own" (the meme's), a library sound's id, or nothing
+    off     true: switched off (the review Studio); it can be switched on again
 
 No mark is the normal answer. The rules here are about place and time, never about how many. Nothing here
 changes a clip's length, its captions or its sound but for the sounds the marks name.
 """
+import re
 import subprocess
 
 import cv2
@@ -39,6 +42,35 @@ FACE_D, FACE_Y = 1080, 1100         # the large face: its circle's width and cen
 SOUND_GAIN = {'own': -8.0, 'sound': -10.0}
 
 
+LIVE_PIECE = re.compile(r'^live-.+-p\d+$')      # a live session's piece (live.py names them so)
+
+
+def allowed(project, cfg, name='', picking=False):
+    """(may this video get added things?, why not). `picking`: choosing new marks, which basic mode only does when
+    the message asked. Marks already there are drawn in any mode."""
+    p, cfg = project or {}, cfg or {}
+    wish = p.get('wish') or {}
+    said = wish.get('decorate')
+    if LIVE_PIECE.match(str(name or p.get('slug') or '')):
+        return False, 'never in live clipping: those clips are posted without anyone looking first'
+    if said is False:
+        return False, 'plain clips were asked for this video'
+    if said is None and str(cfg.get('decorate', 'auto')).lower() == 'off':
+        return False, 'settings.json "decorate" is "off"'
+    if picking and said is None and wish.get('mode') == 'quick' and not wish.get('deep'):
+        return False, 'basic mode adds nothing unless the message asks for decoration'
+    if not kindlib.fun_ok(p):
+        return False, 'only gameplay and entertainment videos get it (project.json "entertainment")'
+    return True, ''
+
+
+def clip_allowed(project, meta):
+    """A clip from a talking stretch of a game stream (Twitch's "Just Chatting") gets nothing."""
+    if (project or {}).get('entertainment') is not True and kindlib.in_talk_chapter(project, meta.get('parts')):
+        return False, 'this clip is from a talking part of the stream (not a game)'
+    return True, ''
+
+
 def clip_to_source(t, meta):
     """A second of the clip -> the second of the video playing then."""
     at = 0.0
@@ -53,7 +85,7 @@ def check(marks, meta, clip_times, events=()):
     """The marks that may be drawn, as [{t0, t1, kind, ...}] in clip seconds, and a line for every refused one.
     `clip_times`: edit.clip_times. `events`: more source seconds in which something happens (the mood sounds)."""
     out, notes = [], []
-    marks = [m for m in marks or [] if isinstance(m, dict)]
+    marks = [m for m in marks or [] if isinstance(m, dict) and not m.get('off')]
     happens = [float(m['after']) for m in marks if m.get('after') is not None] + [float(e) for e in events]
     held = [c for t in happens for c in clip_times(t, meta)]
     words = meta.get('words') or []
@@ -123,13 +155,16 @@ def _cue(m, row, rows, at):
             'length': round(long, 3), 'at': round(at, 3), 'gain_db': gain, 'norm_db': r.get('norm_db', 0)}
 
 
-def plan(project, picked, meta, clip_times, cfg, video=None, say=print):
+def plan(project, picked, meta, clip_times, cfg, video=None, say=print, name=''):
     """(things to draw, sound cues) for one clip. Both empty without marks, or when the video may not have them."""
-    marks = picked.get('decor') or []
+    marks = [m for m in picked.get('decor') or [] if isinstance(m, dict) and not m.get('off')]
     if not marks:
         return [], []
-    if not kindlib.fun_ok(project):
-        say('   ! decor refused: only gameplay and entertainment videos get it (project.json "entertainment")')
+    ok, why = allowed(project, cfg, name)
+    if ok:
+        ok, why = clip_allowed(project, meta)
+    if not ok:
+        say(f'   ! decor refused: {why}')
         return [], []
     events = [s[0] for s in picked.get('sfx') or [] if isinstance(s, (list, tuple)) and s]
     good, notes = check(marks, meta, clip_times, events)
@@ -154,6 +189,10 @@ def plan(project, picked, meta, clip_times, cfg, video=None, say=print):
             notes.append(f'decor "joke" at {m["at"]}: no "text"')
             continue
         cue = _cue(m, row, rows, m['t0'])
+        heard = next((x for x in rows if x['id'] == m.get('sound') and x.get('kind') == 'sound'), None) if cue else None
+        creds = [c for c in (memeslib.credit(row), memeslib.credit(heard)) if c]
+        if creds:
+            m['credits'] = creds                     # post.py adds them to the posting texts
         if cue:
             cues.append(cue)
         elif str(m.get('sound') or 'none') != 'none':
@@ -223,9 +262,26 @@ def _sticker_frames(path, length, fps, width):
     return out
 
 
-def face_large(cam_frame):
-    """The webcam (its own square, as in the video) filling the picture: a large circle, under the caption line."""
-    n = cam_frame.shape[0]
+def square_box(cam_frame):
+    """(x, y, side) of the square of a webcam picture that the large face is made from: a square webcam whole; of a
+    wide or tall one the square around the person's face (else the middle), so nothing is ever stretched."""
+    h, w = cam_frame.shape[:2]
+    n = min(h, w)
+    if abs(w - h) <= 2:
+        return 0, 0, n
+    from .reframe import _faces
+    faces = _faces(cam_frame)
+    cx, cy = w / 2, h * (0.45 if h > w else 0.5)
+    if faces:
+        x, y, fw, fh = max(faces, key=lambda r: r[2] * r[3])
+        cx, cy = x + fw / 2, y + fh / 2
+    return int(min(max(cx - n / 2, 0), w - n)), int(min(max(cy - n / 2, 0), h - n)), n
+
+
+def face_large(cam_frame, box=None):
+    """The webcam's square (square_box) filling the picture: a large circle, under the caption line."""
+    x0, y0, n = box or square_box(cam_frame)
+    cam_frame = cam_frame[y0:y0 + n, x0:x0 + n]
     inner = cam_frame[n // 25:n - n // 25, n // 25:n - n // 25]          # inside the webcam's coloured ring
     side = int(inner.shape[0] * 0.66)
     o = (inner.shape[0] - side) // 2
@@ -293,8 +349,10 @@ class Painter:
         if m['kind'] == 'face':
             c = m['cam']
             vf = (f"crop={_even(c['w'])}:{_even(c['h'])}:{int(c['x'])}:{int(c['y'])},"
-                  f"scale={_even(c['w'])}:{_even(c['w'])}")
-            return [face_large(x) for x in _video_frames(m['video'], m['start'], length, fps, vf)]
+                  f"scale={_even(c['w'])}:{_even(c['h'])}")
+            frames = _video_frames(m['video'], m['start'], length, fps, vf)
+            box = square_box(frames[0]) if frames else None    # one square for the whole moment: no jumping
+            return [face_large(x, box) for x in frames]
         if m['kind'] == 'joke':
             return [card(m['text'])]
         if m['picture'] == 'sticker':

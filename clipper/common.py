@@ -110,6 +110,9 @@ DEFAULT_SETTINGS = {
                                    # corners: a square avatar, a photo) is made round, a wide one a pill (v2.17);
                                    # a logo with a shape of its own (see-through corners) stays as it is;
                                    # square: every logo as it is, as before
+    'decorate': 'auto',            # decorated clips (CK-010): 'auto': gameplay and entertainment videos get a meme, the
+                                   # face large, a frozen or grey moment where one needs it (standard and deep mode;
+                                   # basic only when asked; never live clipping); 'off': plain clips
     'meme_library': '',            # decorated gaming clips (CK-010): the folder of EditKaro's meme library, read only;
                                    # '': EditKaro's own place when it is there. Your own: memes/<feeling>/
     'live_brand': None,            # live clipping: the brand (a folder in brand/) whose logo, outro and credit go

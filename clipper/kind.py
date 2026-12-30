@@ -350,17 +350,64 @@ RULES = ('build clips around the players\' own talk and reactions: the streamer 
 
 # ---------------------------------------------------------------- the step
 
+# Twitch's categories that are not a game (CK-010): talk, podcasts, art, gambling ... A Twitch VOD carries the
+# category of each stretch as a chapter; a chapter with any other name is the game's own name.
+TWITCH_NOT_GAMES = frozenset((
+    'just chatting', 'talk shows & podcasts', 'podcasts', 'irl', 'music', 'djs', 'art', 'asmr', 'sports',
+    'travel & outdoors', 'food & drink', 'pools, hot tubs, and beaches', 'special events', 'politics', 'news',
+    'software and game development', 'science & technology', 'makers & crafting', 'education', 'fitness & health',
+    'beauty & body art', 'animals, aquariums, and zoos', 'co-working & studying', 'writing & reading',
+    'financial & crypto', 'slots', 'virtual casino', "i'm only sleeping", 'watch parties', 'twitchcon', 'always on'))
+
+
+def _twitch_chapters(project):
+    """[(start, end, is it a game)] of a Twitch stream, from its category chapters; [] for anything else."""
+    p = project or {}
+    if 'twitch.tv/' not in str(p.get('source') or ''):
+        return []                              # YouTube's chapters are titles somebody typed: they say nothing here
+    out = []
+    for c in p.get('chapters') or []:
+        name = str(c.get('title') or '').strip().lower()
+        if name:
+            start = float(c.get('start') or 0)
+            out.append((start, float(c.get('end') or p.get('duration') or start), name not in TWITCH_NOT_GAMES))
+    return out
+
+
+def twitch_gameplay(project):
+    """A Twitch stream that was mostly a game (by its categories): at least half of its chapters' time."""
+    ch = _twitch_chapters(project)
+    total = sum(max(0.0, b - a) for a, b, _ in ch)
+    if not ch:
+        return False
+    if total <= 0:                             # one category and no times: the whole stream
+        return all(game for _, _, game in ch)
+    return sum(max(0.0, b - a) for a, b, game in ch if game) >= total / 2
+
+
+def in_talk_chapter(project, ranges):
+    """Does a clip lie in a stretch of a Twitch stream that was not a game ("Just Chatting")? By its longest piece."""
+    ch = _twitch_chapters(project)
+    if not ch or not ranges:
+        return False
+    a, b = max(ranges, key=lambda r: r[1] - r[0])
+    mid = (a + b) / 2
+    return any(x <= mid < y and not game for x, y, game in ch)
+
+
 def fun_ok(project):
     """May this video's clips be decorated (CK-010)? Only gameplay and entertainment; in doubt it is no. Gameplay:
-    YouTube's category Gaming on a live stream or a video with a webcam. Anything else (a stream with no category, a
-    reaction stream) only when project.json says "entertainment": true with "entertainment_why"; "entertainment":
+    YouTube's category Gaming on a live stream or a video with a webcam, or a Twitch stream whose own categories are
+    mostly a game. Anything else (your own recording, a reaction stream) only when project.json says "entertainment": true with "entertainment_why"; "entertainment":
     false is always no. A webcam or a live stream alone is never enough: a live podcast has both."""
     p = project or {}
     said = p.get('entertainment')
     if said is not None:
         return said is True and bool(str(p.get('entertainment_why') or '').strip())
     vk = p.get('video_kind') or {}
-    return 'Gaming' in (p.get('categories') or []) and bool(vk.get('live') or vk.get('facecam'))
+    if 'Gaming' in (p.get('categories') or []) and bool(vk.get('live') or vk.get('facecam')):
+        return True
+    return bool(p.get('was_live') or vk.get('live')) and twitch_gameplay(p)
 
 
 def run(pdir, project, redo=False, keep=(), quiet=False):

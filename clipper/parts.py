@@ -155,6 +155,8 @@ def update_wish(project, a):
         wish['deep'] = a.deep == 'yes'
     if a.mode:
         wish['mode'] = a.mode
+    if getattr(a, 'decorate', None):
+        wish['decorate'] = a.decorate == 'yes'
     if getattr(a, 'eagle_eye', None):
         wish['eagle_eye'] = a.eagle_eye == 'yes'
     if wish.get('at_least') and wish.get('at_most') and wish['at_least'] > wish['at_most']:
@@ -326,6 +328,8 @@ def main():
     ap.add_argument('--deep', choices=['yes', 'no'], default=None, help="the user's answer about deep clips")
     ap.add_argument('--mode', choices=['standard', 'quick'], default=None,
                     help='standard (default) or quick (only when the user asks: one read by Claude, no critic)')
+    ap.add_argument('--decorate', choices=['yes', 'no'], default=None,
+                    help='"no": the message said "no decoration" or "plain clips"; "yes": it asked for decoration')
     ap.add_argument('--eagle-eye', choices=['yes', 'no'], default=None,
                     help='the message said "eagle eye" (yes: any video, any mode) or "no eagle eye" (no)')
     a = ap.parse_args()

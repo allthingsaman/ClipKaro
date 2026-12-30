@@ -31,6 +31,7 @@
   "credit_corner": "bottom-left",
   "logo_background": "remove",
   "logo_shape": "circle",
+  "decorate": "auto",
   "meme_library": "",
   "live_brand": null,
   "live_folder": "<your OBS recording folder>",
