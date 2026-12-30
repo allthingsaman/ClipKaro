@@ -69,7 +69,7 @@ processor makes them, as always. Nothing to set up; only its normal driver must 
 
 | Your card or chip | Tried on a real computer? |
 |---|---|
-| **NVIDIA** (Windows, Linux) | ✅ Yes, on a laptop with an RTX 3050 (on Linux only the edit): `cut` makes ten clips in 1 min 48 s, the processor needs 3 minutes. The files are about 1.3x as big. |
+| **NVIDIA** (Windows, Linux) | ✅ Yes, on a laptop with an RTX 3050 (the times are from Windows): `cut` makes ten clips in 1 min 48 s, the processor needs 3 minutes. The files are about 1.3x as big. |
 | **AMD on Windows** | ✅ Yes, on the small chip inside a Ryzen 5 5600H: the same 1 min 48 s instead of 3 minutes, the picture as good as the processor's, the files about 1.5x as big. An AMD card of its own: not tried on a real computer yet. |
 | **Intel** (Windows, Linux) | ❌ Not tried on a real computer yet. |
 | **AMD on Linux** | ❌ Not tried on a real computer yet. Fedora leaves this part out of AMD's driver: it comes from RPM Fusion (`mesa-va-drivers-freeworld`). |
