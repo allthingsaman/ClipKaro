@@ -18,6 +18,7 @@ left out of the transcript). --no-video skips that; `cut` downloads the video la
 """
 import argparse
 import hashlib
+import math
 import os
 import re
 import shutil
@@ -202,7 +203,7 @@ def video_extras(meta):
 def page_facts(meta):
     """Whether it was a live stream, and YouTube's category: what `run.py kind` goes by."""
     return {'live_status': meta.get('live_status'), 'was_live': bool(meta.get('was_live')),
-            'categories': meta.get('categories') or []}
+            'categories': meta.get('categories') or [], 'page_language': meta.get('language')}
 
 
 def length_line(project):
@@ -447,46 +448,134 @@ def mic_track(path, duration):
 
 
 # ---------------- language ----------------
+# Which language is spoken, before the words are written down (CK-012). An average over the whole video can't see
+# a streamer under a story game: the characters talk English all the time, so a 2.5-hour Hinglish stream came out
+# "English 51 %, Hindi 15 %" and was written down as made-up English. So the guesses are counted too: ClipKaro
+# listens in many places, and enough places that are clearly Hindi make it Hinglish.
+
+LANG_PLACES = 16           # a video longer than this many minutes: that many places spread over it, else every minute
+LANG_PLACE_S = 60.0        # each place is this long, and only the speech in it is heard, up to LANG_HEARD_S
+LANG_HEARD_S = 30.0
+LANG_MIN_SPEECH_S = 5.0    # less speech than this says nothing about a language
+HINDI_PIECE = 0.5          # a place counts as Hindi: Hindi (with Urdu) at least this sure, and above English
+HINDI_PIECES = 2           # Hinglish when this many places are Hindi ...
+HINDI_SHARE = 0.10         # ... and at least this share of all the places. Measured (30 Dec 2026): nine English
+#                            videos had no such place at all, four Hinglish gameplay videos 20 to 33 % of them
+# words in Roman letters that say "Hindi" in a title and are no English words
+HINGLISH_WORDS = frozenset(
+    'hai hain nahi nahin kya kyun kyu kyon kaise kaisa toh mein mera meri mere tera teri tere apna apni apne yaar bhai '
+    'karna karo karke kiya liya diya gaya gayi gaye wala wale wali aur lekin bahut bohot zyada accha achha dekho chalo '
+    'aaj ka ki ke ko se ne bhi hua hoga raha rahi rahe'.split())
+
+# what fetch knows about the video besides its sound, and the answer: basic mode asks twice for one video, and
+# listening once is enough. Filled and emptied by main().
+asked = {}
+
 
 def detect_language(audio):
-    """Whisper's language guess averaged over up to 4 windows spread through the speech
-    (a single window can't tell Hinglish from English). Returns [(lang, prob), ...] best first."""
+    """Whisper's language guess in many places of the video. -> (ranked, pieces): [(lang, mean prob), ...] best
+    first, and [hindi, english] for every place that had speech."""
     import numpy as np
     from faster_whisper import WhisperModel
     from faster_whisper.audio import pad_or_trim
     from faster_whisper.vad import collect_chunks, get_speech_timestamps
     model = WhisperModel(model_path('base'), device='cpu', compute_type='int8')
-    if len(audio) > LONG_S * SR:        # long audio: listen to 4 stretches of 2.5 min, not to all of it
-        step, n = len(audio) // 4, 150 * SR
-        audio = np.concatenate([audio[i * step + (step - n) // 2:][:n] for i in range(4)])
-    try:
-        chunks, _ = collect_chunks(audio, get_speech_timestamps(audio))
-        speech = np.concatenate(chunks) if chunks else audio
-    except Exception:
-        speech = audio
-    n = 16000 * 30
-    starts = [0] if len(speech) <= n * 1.5 else [int(i * (len(speech) - n) / 3) for i in range(4)]
+
+    def guess(x):
+        enc = model.encode(pad_or_trim(model.feature_extractor(x)))
+        return {token[2:-2]: p for token, p in model.model.detect_language(enc)[0]}
+    n, size = len(audio), int(LANG_PLACE_S * SR)
+    k = max(1, min(LANG_PLACES, -(-n // size)))
+    if n <= k * size:                   # short: the whole video, in k parts
+        places = [(i * n // k, (i + 1) * n // k) for i in range(k)]
+    else:
+        places = [(s, s + size) for s in (int((i + 0.5) * (n - size) / k) for i in range(k))]
+    heard = []
+    for a, b in places:
+        x = audio[a:b]
+        try:
+            chunks, _ = collect_chunks(x, get_speech_timestamps(x))
+            speech = np.concatenate(chunks) if chunks else x[:0]
+        except Exception:
+            speech = x
+        if len(speech) >= LANG_MIN_SPEECH_S * SR:
+            heard.append(guess(speech[:int(LANG_HEARD_S * SR)]))
+    all_probs = heard or [guess(audio[:int(LANG_HEARD_S * SR)])]     # hardly any speech anywhere
     probs = {}
-    for s in starts:
-        enc = model.encode(pad_or_trim(model.feature_extractor(speech[s:s + n])))
-        for token, p in model.model.detect_language(enc)[0]:
-            lang = token[2:-2]
-            probs[lang] = probs.get(lang, 0.0) + p / len(starts)
-    return sorted(probs.items(), key=lambda x: -x[1])
+    for got in all_probs:
+        for lang, p in got.items():
+            probs[lang] = probs.get(lang, 0.0) + p / len(all_probs)
+    pieces = [[round(sum(got.get(x, 0.0) for x in HINDI_LIKE), 2), round(got.get('en', 0.0), 2)] for got in heard]
+    return sorted(probs.items(), key=lambda x: -x[1]), pieces
 
 
-def resolve_language(requested, audio):
-    """-> (language, detection ranking or None). 'hinglish' means: decode as Hindi, keep English in Roman."""
-    lang = LANG_ALIASES.get(requested.lower(), requested.lower())
-    if lang != 'auto':
-        return lang, None
-    ranked = detect_language(audio)
+def hindi_places(pieces):
+    return sum(1 for hindi, english in pieces if hindi >= HINDI_PIECE and hindi > english)
+
+
+def hinglish_hint(title, page_language=None):
+    """True when the title or the video's page say Hindi: it tips a close case, and never decides alone."""
+    if (page_language or '').lower().split('-')[0] in HINDI_LIKE:
+        return True
+    title = title or ''
+    words = set(re.findall(r'[a-z]+', title.lower()))
+    return has_devanagari(title) or bool(words & {'hindi', 'hinglish'}) or len(words & HINGLISH_WORDS) >= 2
+
+
+def judge_language(ranked, pieces, title=None, page_language=None, earlier=()):
+    """-> what the check found: {'language', 'why', 'hindi_pieces', 'of', 'close', 'average', 'pieces'}.
+    earlier: the checks of the pieces before this one of a live stream. The stream's places are counted together,
+    and a stream that was Hinglish stays Hinglish, so the language doesn't flip from piece to piece."""
     probs = dict(ranked)
     top = ranked[0][0]
     hindi = sum(probs.get(k, 0.0) for k in HINDI_LIKE)
+    counted = [p for c in earlier for p in c.get('pieces') or []] + list(pieces)
+    found, total = hindi_places(counted), len(counted)
+    need = max(HINDI_PIECES, math.ceil(HINDI_SHARE * total - 1e-9))
+    lang, why, close = top, 'average', False
     if top in HINDI_LIKE or (top == 'en' and hindi >= 0.25):
-        return HINGLISH, ranked
-    return top, ranked
+        lang, close = HINGLISH, top == 'en' and found < need
+    elif top == 'en':
+        if any(c.get('language') == HINGLISH for c in earlier):
+            lang, why = HINGLISH, 'earlier in this live stream'
+        elif found >= need:
+            lang, why, close = HINGLISH, 'count', found == need
+        elif found and hinglish_hint(title, page_language):
+            lang, why, close = HINGLISH, 'title', True
+        else:           # a Hindi title over sound where no Hindi was heard: perhaps the streamer hardly spoke
+            close = bool(found) or hinglish_hint(title, page_language)
+    return {'language': lang, 'why': why, 'hindi_pieces': found, 'of': total, 'close': close,
+            'average': {'hi': round(hindi, 2), 'en': round(probs.get('en', 0.0), 2)}, 'pieces': list(pieces)}
+
+
+def check_line(check):
+    """The check in one plain line, with how to change its answer."""
+    lang = check['language']
+    other = 'en' if lang == HINGLISH else 'hinglish'
+    line = (f"language check: Hindi in {check['hindi_pieces']} of {check['of']} places listened to. ")
+    if check.get('close'):
+        line += (f'A close one: if the first lines make no sense, it is the other one: rerun with --lang {other} '
+                 '--retranscribe')
+    else:
+        line += f'Not right? rerun with --lang {other} --retranscribe'
+    return line
+
+
+def resolve_language(requested, audio):
+    """-> (language, detection ranking or None). 'hinglish' means: decode as Hindi, keep English in Roman.
+    What the message or settings.json say wins; only "auto" is checked."""
+    lang = LANG_ALIASES.get(requested.lower(), requested.lower())
+    if lang != 'auto':
+        return lang, None
+    if asked.get('check'):
+        return asked['check']['language'], asked['ranked']
+    ranked, pieces = detect_language(audio)
+    check = judge_language(ranked, pieces, asked.get('title'), asked.get('page_language'), asked.get('earlier') or ())
+    if 'title' in asked:
+        asked.update(check=check, ranked=ranked)
+    top = ', '.join(f'{k} {p:.0%}' for k, p in ranked[:3])
+    print(f"-> detected language: {check['language']}  ({top})\n   {check_line(check)}", flush=True)
+    return check['language'], ranked
 
 
 def is_hindi(lang):
@@ -1161,16 +1250,11 @@ def transcribe(wav, model_req, lang_req, device_req, beam=None):
         if is_network_error(e):
             die(network_help('base', e))
         raise
-    if ranked:
-        top = ', '.join(f'{k} {p:.0%}' for k, p in ranked[:3])
-        print(f'-> detected language: {lang}  ({top})')
-        if lang == HINGLISH:
-            if writes_roman(pick_model(model_req, lang, gpu.pick_device(device_req))):
-                print('   Hindi/Hinglish: written down in English letters by the Hinglish speech model. '
-                      'Not right? rerun with --lang en --retranscribe')
-            else:
-                print('   Hindi/Hinglish: Hindi is written in Devanagari, English words in Roman. '
-                      'Not right? rerun with --lang en --retranscribe')
+    if ranked and lang == HINGLISH:
+        if writes_roman(pick_model(model_req, lang, gpu.pick_device(device_req))):
+            print('   Hindi/Hinglish: written down in English letters by the Hinglish speech model')
+        else:
+            print('   Hindi/Hinglish: Hindi is written in Devanagari, English words in Roman')
     model = card.Speech(speech_modes(model_req, lang, gpu.pick_device(device_req)), announce=_announce(lang),
                         alone=speech_alone(model_req, lang))
     try:
@@ -1262,6 +1346,12 @@ def forget_word_based(pdir):
         (pdir / 'transcript' / name).unlink(missing_ok=True)
 
 
+def earlier_checks(projects):
+    """The language checks saved by these projects (a live stream's earlier pieces)."""
+    found = (load_json(OUTPUT / name / 'project.json', {}) or {} for name in projects)
+    return [p['language_check'] for p in found if p.get('language_check')]
+
+
 def main():
     cfg = settings()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -1277,6 +1367,8 @@ def main():
                     help='a cookies file with your YouTube login (if YouTube blocks; cookies.txt in the ClipKaro '
                          'folder is found by itself, and used only when YouTube asks)')
     ap.add_argument('--retranscribe', action='store_true')
+    ap.add_argument('--heard-before', action='append', default=[], metavar='PROJECT',
+                    help=argparse.SUPPRESS)          # live clipping: the pieces of this stream before this one
     ap.add_argument('--mode', choices=['standard', 'quick'], default=None,
                     help='quick (basic mode, only when the user asked): a long Hindi / Hinglish video is heard the '
                          'fast way; standard: the careful way (the default)')
@@ -1316,6 +1408,8 @@ def main():
         print('-> this video was listened the fast way (basic mode). This run needs the careful way: listening to '
               'it again, in full')
         a.retranscribe, a.mode = True, a.mode or 'standard'
+        if a.lang == 'auto' and project.get('language'):
+            a.lang = project['language']          # the same video: its language is not asked about again
     if a.mode and wish.get('mode') != a.mode:        # the mode is known before listening (and `parts` keeps it)
         project['wish'] = wish = {**wish, 'mode': a.mode}
         save_json(pdir / 'project.json', project)
@@ -1335,6 +1429,9 @@ def main():
             print(f"-> only part of the video: {fmt_ts(rng[0]).split('.')[0]} to "
                   f"{fmt_ts(rng[1]).split('.')[0] if rng[1] is not None else 'the end'}")
         t0 = time.time()
+        asked.clear()
+        asked.update(title=project.get('title'), page_language=project.get('page_language'),
+                     earlier=earlier_checks(a.heard_before))
         fast = quickwords.listen(use, a.model, a.lang, a.device) \
             if quickwords.wanted(a.mode, wish, cfg, a.device) else None
         words, lang, model_name, device = fast or transcribe(use, a.model, a.lang, a.device, a.beam)
@@ -1349,6 +1446,12 @@ def main():
         else:
             project.pop('range', None)
         project.update({'language': lang, 'asr_model': model_name, 'asr_device': device})
+        check = asked.get('check')
+        if check:
+            project['language_check'] = check
+        elif a.lang != project.get('language_check', {}).get('language'):
+            project.pop('language_check', None)          # the language was said: the check's answer no longer counts
+        asked.clear()
         save_json(pdir / 'project.json', project)
         quickwords.forget(pdir, bool(fast), a.model)
         tx, n = write_transcript(pdir, words, project)
@@ -1431,6 +1534,9 @@ def main():
     print('\nDONE')
     print(f'project:    {pdir.name}')
     print(f"language:   {project.get('language')}")
+    now = project.get('language_check') or {}
+    if now.get('close') and now.get('language') == project.get('language'):
+        print(f'   {check_line(now)}')
     print(f'transcript: {tx}')
     if quickwords.is_fast(pdir):
         print('listened:   the FAST way (basic mode): these words are only for finding the moments, and a moment can '

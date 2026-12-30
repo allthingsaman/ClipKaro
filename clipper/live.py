@@ -149,6 +149,11 @@ def add_twitch_notes(name, piece):
 
 # ---------- the watcher ----------
 
+def language_so_far(pieces):
+    """fetch's arguments that give the next piece what was heard before it, so the language of one stream
+    doesn't flip from piece to piece (CK-012)."""
+    return [x for p in pieces for x in ('--heard-before', p['project'])]
+
 def live_brand(cfg):
     """The brand of live clips: settings "live_brand" (a folder in brand/, v2.16), checked before the stream is
     watched: a brand that isn't there, or has no logo, stops `live start` with the reason, not a clip an hour
@@ -226,11 +231,11 @@ def start(name, folder, twitch=None, from_start=False, sound=None):
                 print(f'-> piece {n}: {f.name} ({piece["duration"] / 60:.1f} min) -> {piece["project"]}, '
                       f'words on the {"graphics card" if device == "cuda" else "processor"}'
                       + (f' ({free} MB free)' if free is not None else ''), flush=True)
-                code = run_step(['fetch', str(f), '--name', piece['project'], '--device', device], log)
+                listen = ['fetch', str(f), '--name', piece['project'], *language_so_far(st['pieces'][:-1])]
+                code = run_step(listen + ['--device', device], log)
                 if code != 0 and device == 'cuda':          # the card ran out of memory after all: processor
                     print(f'   piece {n}: the graphics card failed, again on the processor', flush=True)
-                    code = run_step(['fetch', str(f), '--name', piece['project'], '--device', 'cpu', '--retranscribe'],
-                                    log)
+                    code = run_step(listen + ['--device', 'cpu', '--retranscribe'], log)
                 if code == 0:
                     keep = {k: v for k, v in (('brand', brand), ('sound', sound)) if v}
                     if keep:                    # the piece's clips get the live brand and cleaner at edit (kit.json)

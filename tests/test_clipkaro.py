@@ -5017,6 +5017,20 @@ class FastListening(unittest.TestCase):
             fetch.main()
         return pdir, calls, bool(tried)
 
+    def test_fetch_saves_the_language_check_and_a_given_language_drops_it(self):
+        from clipper import fetch
+        check = {'language': 'hinglish', 'why': 'count', 'hindi_pieces': 3, 'of': 5, 'close': True, 'pieces': []}
+        for argv, kept in (([], True), (['--lang', 'en'], False)):
+            with tempfile.TemporaryDirectory() as d:
+                with mock.patch.object(fetch, 'asked') as asked:     # transcribe is pretended, so is its check
+                    box = {}
+                    asked.get.side_effect = box.get
+                    asked.clear.side_effect = box.clear
+                    asked.update.side_effect = lambda **kw: box.update(kw, **({} if argv else {'check': check}))
+                    pdir = self.fetch_run(d, argv)[0]
+                saved = json.loads((pdir / 'project.json').read_text())
+                self.assertEqual(saved.get('language_check'), check if kept else None, argv)
+
     def test_standard_and_deep_take_the_same_steps_as_before(self):
         for argv, wish in (([], None), (['--mode', 'standard'], None), (['--mode', 'quick'], {'deep': True}),
                            ([], {'mode': 'quick'})):
@@ -5578,6 +5592,120 @@ class DecorPicking(unittest.TestCase):
                 self.assertEqual((state['stage'], state['added']), ('done', {}))
                 self.assertEqual(json.loads((pdir / 'clips.json').read_text())['clips'][0]['decor'], [])
                 self.assertIsNone(decorpick.make_packet(pdir, project, cfg, edit.clip_times))   # looked at once
+
+
+class LanguageCheck(unittest.TestCase):
+    """CK-012: your Hinglish is recognised, also when the game talks English."""
+    GAME, ME = [0.02, 0.97], [0.95, 0.03]                 # one place: [Hindi, English]
+
+    def judge(self, pieces, **kw):
+        from clipper import fetch
+        hindi = sum(p[0] for p in pieces) / len(pieces)
+        english = sum(p[1] for p in pieces) / len(pieces)
+        ranked = sorted([('hi', hindi), ('en', english)], key=lambda x: -x[1])
+        return fetch.judge_language(ranked, pieces, **kw)
+
+    def test_a_streamer_under_english_game_voices(self):
+        check = self.judge([self.GAME] * 12 + [self.ME] * 3)
+        self.assertEqual((check['language'], check['why'], check['hindi_pieces'], check['of'], check['close']),
+                         ('hinglish', 'count', 3, 15, False))
+        self.assertLess(check['average']['hi'], 0.25)         # the average alone said English
+
+    def test_a_talk_video_and_today_s_rule(self):
+        self.assertEqual(self.judge([self.ME] * 6)['language'], 'hinglish')
+        self.assertEqual(self.judge([[0.6, 0.35]] * 2)['language'], 'hinglish')      # short: the average alone
+        self.assertEqual(self.judge([[0.3, 0.65]] * 6)['language'], 'hinglish')      # English first, Hindi 25 %
+
+    def test_english_with_an_odd_piece_stays_english(self):
+        check = self.judge([self.GAME] * 15 + [self.ME], title='Alone in the dark, part 1')
+        self.assertEqual((check['language'], check['close']), ('en', True))
+        self.assertEqual(self.judge([self.GAME] * 16)['close'], False)
+        self.assertEqual(self.judge([self.GAME] * 16, title='Hindi gameplay')['close'], True)  # hardly any talk?
+        self.assertEqual(self.judge([self.GAME] * 30 + [self.ME] * 3)['language'], 'en')    # under the share
+        two = self.judge([self.GAME] * 14 + [self.ME] * 2)
+        self.assertEqual((two['language'], two['close']), ('hinglish', True))                 # just enough
+
+    def test_no_speech_says_english_only_when_heard(self):
+        from clipper import fetch
+        check = fetch.judge_language([('en', 0.9), ('hi', 0.05)], [])
+        self.assertEqual((check['language'], check['of'], check['close']), ('en', 0, False))
+        self.assertEqual(fetch.judge_language([('ta', 0.6), ('en', 0.3)], [self.ME] * 4)['language'], 'ta')
+
+    def test_the_title_tips_a_close_case_and_never_decides_alone(self):
+        one = [self.GAME] * 15 + [self.ME]
+        for hint in (dict(title='Lucia ne toh had kar di'), dict(title='GTA 6 (Hindi)'), dict(page_language='hi')):
+            check = self.judge(one, **hint)
+            self.assertEqual((check['language'], check['why'], check['close']), ('hinglish', 'title', True), hint)
+            self.assertEqual(self.judge([self.GAME] * 16, **hint)['language'], 'en', hint)
+        for title in ('To me, the man is a hero', 'Kill the boss', None):
+            self.assertEqual(self.judge(one, title=title, page_language='en-IN')['language'], 'en', title)
+
+    def test_a_live_stream_is_judged_over_its_pieces(self):
+        first = self.judge([self.GAME] * 9 + [self.ME])
+        self.assertEqual(first['language'], 'en')
+        second = self.judge([self.GAME] * 9 + [self.ME], earlier=[first])
+        self.assertEqual((second['language'], second['hindi_pieces'], second['of']), ('hinglish', 2, 20))
+        third = self.judge([self.GAME] * 10, earlier=[first, second])
+        self.assertEqual((third['language'], third['why']), ('hinglish', 'earlier in this live stream'))
+        self.assertEqual(len(third['pieces']), 10)            # only its own places are saved
+        from clipper import live
+        self.assertEqual(live.language_so_far([{'project': 'live-a-p01'}, {'project': 'live-a-p02'}]),
+                         ['--heard-before', 'live-a-p01', '--heard-before', 'live-a-p02'])
+
+    def test_the_message_and_the_setting_win_without_listening(self):
+        from clipper import fetch
+        with mock.patch.object(fetch, 'detect_language', side_effect=AssertionError('not asked')):
+            self.assertEqual(fetch.resolve_language('en', None), ('en', None))
+            self.assertEqual(fetch.resolve_language('Hinglish', None), ('hinglish', None))
+
+    def test_one_video_is_listened_to_once_and_told_how_to_change_it(self):
+        from clipper import fetch
+        heard = mock.Mock(return_value=([('en', 0.8), ('hi', 0.1)], [self.GAME] * 12 + [self.ME] * 3))
+        out = io.StringIO()
+        with mock.patch.object(fetch, 'detect_language', heard), mock.patch.dict(fetch.asked, {'title': 'x'}), \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(fetch.resolve_language('auto', None)[0], 'hinglish')
+            self.assertEqual(fetch.resolve_language('auto', None)[0], 'hinglish')       # basic mode asks twice
+        self.assertEqual(heard.call_count, 1)
+        self.assertIn('Hindi in 3 of 15 places', out.getvalue())
+        self.assertIn('--lang en --retranscribe', out.getvalue())
+        self.assertIn('--lang hinglish --retranscribe', fetch.check_line(
+            {'language': 'en', 'hindi_pieces': 1, 'of': 16, 'close': True}))
+
+    def test_many_places_and_only_their_speech(self):
+        import numpy as np
+        from clipper import fetch
+        sr = fetch.SR
+        for minutes, places in ((0.4, 1), (6, 6), (16, 16), (150, 16)):
+            seen = []
+
+            def speech(x, *a, **kw):
+                seen.append(len(x))
+                return [{'start': 0, 'end': min(len(x), 40 * sr)}]
+            model = mock.Mock()
+            model.model.detect_language.return_value = [[('<|hi|>', 0.7), ('<|ur|>', 0.1), ('<|en|>', 0.2)]]
+            with mock.patch('faster_whisper.WhisperModel', return_value=model), \
+                    mock.patch.object(fetch, 'model_path', return_value='base'), \
+                    mock.patch('faster_whisper.audio.pad_or_trim', side_effect=lambda x: x), \
+                    mock.patch('faster_whisper.vad.get_speech_timestamps', side_effect=speech):
+                ranked, pieces = fetch.detect_language(np.zeros(int(minutes * 60 * sr), np.float32))
+            self.assertEqual(len(seen), places, minutes)
+            self.assertEqual(pieces, [[0.8, 0.2]] * places)
+            self.assertEqual(ranked[0][0], 'hi')
+            heard = model.feature_extractor.call_args[0][0]
+            self.assertLessEqual(len(heard), 30 * sr)
+
+    def test_a_video_with_almost_no_speech(self):
+        import numpy as np
+        from clipper import fetch
+        model = mock.Mock()
+        model.model.detect_language.return_value = [[('<|en|>', 0.9), ('<|hi|>', 0.05)]]
+        with mock.patch('faster_whisper.WhisperModel', return_value=model), \
+                mock.patch.object(fetch, 'model_path', return_value='base'), \
+                mock.patch('faster_whisper.audio.pad_or_trim', side_effect=lambda x: x), \
+                mock.patch('faster_whisper.vad.get_speech_timestamps', return_value=[]):
+            ranked, pieces = fetch.detect_language(np.zeros(600 * fetch.SR, np.float32))
+        self.assertEqual((ranked[0][0], pieces), ('en', []))
 
 
 if __name__ == '__main__':
