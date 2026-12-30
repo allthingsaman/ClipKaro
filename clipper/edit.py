@@ -501,6 +501,10 @@ def _render_python(clip_mp4, plan, audio, out_mp4, workdir, encoder):
     bgen, bpiece = None, None
     prev = None
     f = 0
+    painter = None
+    if plan.get('decor'):                            # CK-010: a meme, a large face, a freeze, grey, a joke card
+        from . import decor as decorlib
+        painter = decorlib.Painter(plan['decor'], plan['fps'])
     # frames where the camera cuts (and their neighbours): never blend two different shots
     cuts = {k['f'] + d for k in plan.get('camera_keys', []) if k.get('ease') == 'cut' and k['f'] > 0 for d in (-1, 0, 1)}
     while True:
@@ -531,8 +535,11 @@ def _render_python(clip_mp4, plan, audio, out_mp4, workdir, encoder):
             bf = next(bgen, None)
             if bf is not None:
                 out = bf
-        if emojis:
+        thing = painter.at(f) if painter else None
+        if emojis and not (thing and thing['kind'] in decorlib.COVERS):
             out = draw_emojis(out, emojis, f / plan['fps'])
+        if painter:
+            out = painter.draw(out, f)
         try:
             enc.stdin.write(out.tobytes())
         except OSError:                          # the encoder stopped in the middle
@@ -668,6 +675,12 @@ def clean_sound(jobs, work):
     soundclean.prepare(jobs, work)
 
 
+def _video_of(pdir, project):
+    """The source video if it is on disk (a large face is cut from it), else None."""
+    from .kind import _video_file
+    return _video_file(pdir, project)
+
+
 def edit_one(job):
     """Edit one clip (run in a worker process when two clips render at once). -> (out file, messages)."""
     a, opts, cfg, brand = job['a'], job['opts'], job['cfg'], job['brand']
@@ -724,6 +737,16 @@ def edit_one(job):
         say('   (the Remotion engine draws the classic caption look and no emojis: use the python engine for those)')
     if any(has_devanagari(w['text']) for g in plan['captions'] for w in g['words']):
         say(f"   captions include Devanagari -> font {plan['caption_style']['font']}")
+    if picked.get('decor') and getattr(a, 'decor', True):      # CK-010: gameplay and entertainment only
+        if a.engine != 'python':
+            say('   ! decor left out: it needs the python engine (not --engine remotion)')
+        else:
+            from . import decor as decorlib
+            things, cues = decorlib.plan(project, picked, meta, clip_times, cfg,
+                                         _video_of(pdir, project), say)
+            if things:
+                plan['decor'] = things
+                plan['sfx'] = plan['sfx'] + cues
     kit = job.get('kit') or {}
     plan.update(credit=kit.get('credit'), logo=kit.get('logo'), outro=kit.get('outro'))
     save_json(work / f"{meta['name']}.plan.json", {k: v for k, v in plan.items() if k != 'cam'})
@@ -788,6 +811,8 @@ def main():
     ap.add_argument('--look', default=None, choices=sorted(planlib.LOOKS),
                     help='caption look (default: settings.json "caption_look", classic)')
     ap.add_argument('--out', default=None, help='output folder (default <project>/edited)')
+    ap.add_argument('--no-decor', dest='decor', action='store_false',
+                    help='leave out what clips.json "decor" adds (gaming and entertainment clips): plain clips')
     ap.add_argument('--emoji', action=argparse.BooleanOptionalAction, default=None,
                     help='emojis on the words clips.json names (default: settings.json "emoji", on)')
     ap.add_argument('--stars', action=argparse.BooleanOptionalAction, default=None,

@@ -350,6 +350,19 @@ RULES = ('build clips around the players\' own talk and reactions: the streamer 
 
 # ---------------------------------------------------------------- the step
 
+def fun_ok(project):
+    """May this video's clips be decorated (CK-010)? Only gameplay and entertainment; in doubt it is no. Gameplay:
+    YouTube's category Gaming on a live stream or a video with a webcam. Anything else (a stream with no category, a
+    reaction stream) only when project.json says "entertainment": true with "entertainment_why"; "entertainment":
+    false is always no. A webcam or a live stream alone is never enough: a live podcast has both."""
+    p = project or {}
+    said = p.get('entertainment')
+    if said is not None:
+        return said is True and bool(str(p.get('entertainment_why') or '').strip())
+    vk = p.get('video_kind') or {}
+    return 'Gaming' in (p.get('categories') or []) and bool(vk.get('live') or vk.get('facecam'))
+
+
 def run(pdir, project, redo=False, keep=(), quiet=False):
     """Work out the kind of video and its breaks, save them in project.json, mark transcript.txt."""
     refresh_metadata(project)

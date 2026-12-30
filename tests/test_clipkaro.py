@@ -5214,5 +5214,134 @@ class Memes(unittest.TestCase):
             self.assertIsNone(memes.get('nothing', got))
 
 
+class Decor(unittest.TestCase):
+    """Decorated gaming clips (CK-010): only gameplay and entertainment, only where the rules allow."""
+
+    GAME = {'categories': ['Gaming'], 'video_kind': {'live': True, 'gaming': True, 'facecam': True},
+            'facecam': {'x': 1580, 'y': 380, 'w': 324, 'h': 324, 'shape': 'circle'}}
+    PODCAST = {'title': 'My podcast', 'video_kind': {}}
+    LIVE_PODCAST = {'title': 'Live podcast', 'video_kind': {'live': True, 'gaming': True, 'facecam': True}}
+    TUTORIAL = {'title': 'How to', 'categories': ['Education'], 'video_kind': {'gaming': True, 'facecam': True}}
+
+    def meta(self):
+        words = sentence('is baar taiyaari hai.', 0.2) + sentence('are bhai itna bekaar kaise.', 8.0)
+        return meta_for(words, duration=20.0)
+
+    def mark(self, kind_='grey', at=4.0, after=2.0, **kw):
+        return dict(at=at, after=after, kind=kind_, why='he fails', **kw)
+
+    def check(self, *marks, events=()):
+        from clipper import decor, edit
+        good, notes = decor.check(list(marks), self.meta(), edit.clip_times, events)
+        return good, ' / '.join(notes)
+
+    def test_only_gameplay_and_entertainment(self):
+        self.assertTrue(kind.fun_ok(self.GAME))
+        for project in (self.PODCAST, self.LIVE_PODCAST, self.TUTORIAL, {'categories': ['Gaming'], 'video_kind': {}},
+                        dict(self.GAME, entertainment=False), dict(self.PODCAST, entertainment=True)):
+            self.assertFalse(kind.fun_ok(project), project)
+        self.assertTrue(kind.fun_ok(dict(self.PODCAST, entertainment=True, entertainment_why='he reacts to reels')))
+
+    def test_marks_are_refused_on_other_videos(self):
+        from clipper import decor, edit
+        said = []
+        for project in (self.PODCAST, self.LIVE_PODCAST, self.TUTORIAL):
+            got = decor.plan(project, {'decor': [self.mark()]}, self.meta(), edit.clip_times, {}, say=said.append)
+            self.assertEqual(got, ([], []))
+        self.assertIn('refused', said[0])
+        things, _ = decor.plan(self.GAME, {'decor': [self.mark()]}, self.meta(), edit.clip_times, {}, say=said.append)
+        self.assertEqual([(m['kind'], m['t0'], m['t1']) for m in things], [('grey', 4.0, 6.0)])
+
+    def test_a_why_and_what_it_answers_are_needed(self):
+        for m, said in ((dict(at=4, after=2, kind='grey'), 'why'), (dict(at=4, kind='grey', why='x'), 'after'),
+                        (self.mark('spin'), 'not a kind'), (self.mark(at=40), 'not in the clip'),
+                        (self.mark(at=19.5), 'past the end'), (self.mark(at=4, after=5), 'before what it answers')):
+            good, notes = self.check(m)
+            self.assertEqual(good, [], m)
+            self.assertIn(said, notes)
+
+    def test_never_over_the_second_something_happens(self):
+        for at in (2.0, 2.9):
+            good, notes = self.check(self.mark(at=at, after=2.0))
+            self.assertEqual(good, [])
+            self.assertIn('happens', notes)
+        self.assertEqual(len(self.check(self.mark(at=3.0, after=2.0))[0]), 1)
+        self.assertEqual(self.check(self.mark(at=4.0), events=[5.0])[0], [])        # a mood sound's moment
+
+    def test_never_two_at_once(self):
+        good, notes = self.check(self.mark(at=4.0), self.mark('face', at=5.0))
+        self.assertEqual([m['kind'] for m in good], ['grey'])
+        self.assertIn('at once', notes)
+
+    def test_memes_freezes_and_jokes_keep_off_his_words(self):
+        for k in ('meme', 'freeze', 'joke'):
+            good, notes = self.check(self.mark(k, at=7.5, len=1.0))
+            self.assertEqual(good, [], k)
+            self.assertIn('words', notes)
+        for k in ('face', 'grey'):                      # these leave his voice and face as they are
+            self.assertEqual(len(self.check(self.mark(k, at=7.5))[0]), 1, k)
+
+    def test_a_meme_waits_for_the_end_of_the_sentence(self):
+        from clipper import decor, edit
+        meta = meta_for([W('ek', 4.0, 4.2), W('minute', 4.3, 4.6), W('ruko.', 9.0, 9.3)], duration=20.0)
+        good, notes = decor.check([self.mark('meme', at=4.9, len=0.5)], meta, edit.clip_times)
+        self.assertEqual(good, [])
+        self.assertIn('middle of a sentence', notes[0])
+
+    def test_lengths_stay_in_their_limits(self):
+        good, _ = self.check(self.mark('meme', at=4.0, len=9))
+        self.assertEqual(good[0]['t1'] - good[0]['t0'], 2.5)
+
+    def edit_plan(self, project, picked):
+        """plan.json and the sound cues of one clip, as edit writes them (no video is rendered)."""
+        import argparse
+        from clipper import edit
+        from clipper.common import settings
+        with tempfile.TemporaryDirectory() as d:
+            pdir = Path(d)
+            (pdir / 'project.json').write_text(json.dumps(project))
+            (pdir / 'clips.json').write_text(json.dumps({'clips': [dict(picked, id=1)]}))
+            meta = dict(self.meta(), id=1, title='t', name='01-t', file='01-t.mp4', layout='facecam',
+                        facecam_order='face_top')
+            (pdir / 'clip.json').write_text(json.dumps(meta))
+            a = argparse.Namespace(engine='python', stars=None, caption_y=None, safe_zones=False, hook_title=None,
+                                   emoji=None, music=None, decor=True)
+            opts = {'zoom': False, 'captions': True, 'sfx': 'auto', 'uppercase': True, 'caption_y': None,
+                    'size': None, 'look': 'classic', 'jump_label': False, 'sound_onset': 'moment'}
+            job = {'a': a, 'opts': opts, 'cfg': settings(), 'brand': {'accent': '#FFD60A'}, 'pdir': pdir,
+                   'out_dir': pdir, 'work': pdir, 'clips_dir': pdir, 'meta': pdir / 'clip.json', 'id': 1}
+            cues = []
+            with mock.patch.object(edit, 'encode_audio', lambda clip, sfx, *a, **k: cues.extend(sfx)), \
+                    mock.patch.object(edit, 'render_python', lambda *a: None), \
+                    mock.patch.object(edit, 'write_srt', lambda *a: None), \
+                    mock.patch.object(edit, 'clip_encoder', lambda *a: []):
+                edit.edit_one(job)
+            return (pdir / '01-t.plan.json').read_bytes(), cues
+
+    def test_a_clip_without_marks_is_planned_as_before(self):
+        plain = self.edit_plan(self.GAME, {})
+        self.assertNotIn(b'"decor"', plain[0])
+        self.assertEqual(self.edit_plan(self.GAME, {'decor': []}), plain)
+        self.assertEqual(self.edit_plan(self.GAME, {'decor': [dict(at=4, after=2, kind='grey')]}), plain)   # no why
+        refused = self.edit_plan(self.PODCAST, {'decor': [self.mark(sound='fail')]})
+        self.assertEqual(refused, self.edit_plan(self.PODCAST, {}))
+
+    def test_a_freeze_keeps_the_length_and_the_caption_times(self):
+        plain = json.loads(self.edit_plan(self.GAME, {})[0])
+        froze = json.loads(self.edit_plan(self.GAME, {'decor': [self.mark('freeze', at=4.0)]})[0])
+        self.assertEqual([m['kind'] for m in froze.pop('decor')], ['freeze'])
+        self.assertEqual(froze, plain)
+
+    def test_the_painter(self):
+        import numpy as np
+        from clipper import decor
+        p = decor.Painter([{'kind': 'freeze', 't0': 0.1, 't1': 0.3}, {'kind': 'grey', 't0': 0.5, 't1': 0.6}], 10)
+        frames = [np.full((8, 8, 3), (f * 20, 100, 200), np.uint8) for f in range(8)]
+        out = [p.draw(x, f) for f, x in enumerate(frames)]
+        self.assertEqual([int(x[0, 0, 0]) for x in out[:5]], [0, 20, 20, 60, 80])     # held, then the time ran on
+        self.assertEqual(len(set(out[5][0, 0].tolist())), 1)                          # grey
+        self.assertTrue((out[6] == frames[6]).all())
+
+
 if __name__ == '__main__':
     unittest.main()
