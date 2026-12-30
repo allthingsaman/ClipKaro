@@ -587,7 +587,8 @@ already installed (a `PostKaro` folder next to ClipKaro). The answer decides ste
 4. From inside the ClipKaro folder run `python install.py`. It detects an NVIDIA GPU by itself and
    then installs the GPU libraries and the speech models too. Run it again until every line is
    `[ok]` (interrupted downloads resume). Without an NVIDIA GPU, tell the user that clipping works
-   but is slow on the CPU.
+   but writing down the words is slow on the CPU; the videos can be made on a card of another make
+   (it prints where they are made).
 5. NVIDIA only: `python run.py gpu large-v3-turbo` must print `[ok] GPU ...`.
 6. Report what was installed, then tell the user to **start Claude Code inside the ClipKaro folder**
    and type `clip this video: <link or file>`. A session started in another folder doesn't load
@@ -666,8 +667,11 @@ Details: [docs/languages.md](docs/languages.md). Add a language: [docs/adding-a-
 ClipKaro's own folder (you only need a recent NVIDIA driver, nothing else) and runs a quick test. You
 can test it again any time with `python run.py gpu large-v3-turbo`. ClipKaro uses the card
 automatically; if it ever fails, it tells you why and carries on without it (slower).
-Without an NVIDIA card (including all Macs), everything runs on the processor (CPU): it works, but
-it's slow and not recommended for long videos.
+Without an NVIDIA card (including all Macs), the words are written down on the processor (CPU): it works, but
+it's slow and not recommended for long videos. **Making the videos** can use a card of almost any make (AMD, Intel, a
+Mac's own chip): ClipKaro finds it and tests it by itself. Only NVIDIA and AMD on Windows were tried on a real computer so
+far; the list, and how you can help:
+[docs/requirements.md](docs/requirements.md#making-the-videos-a-card-of-any-make).
 
 ## Settings
 Your defaults are in `settings.json`: the language (`auto`), the speech model (`auto`), whether to

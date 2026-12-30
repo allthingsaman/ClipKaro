@@ -10,14 +10,15 @@ work, so how fast it goes depends a lot on your computer.
   the words then runs on the processor (CPU), and one video can take **a couple of hours** (users
   have reported about 2 hours for one video). Hindi/Hinglish is the slowest, because it uses a
   bigger, more accurate model.
-- Cutting and editing run on the processor on every computer, and are fine either way.
+- **Making the videos** (cutting and editing) can use a graphics card of almost **any** make, also the small chip inside
+  many processors. ClipKaro looks for it by itself; without one the processor does it, which is fine too.
 
 ## Minimum and recommended
 
 | | Minimum (works, but slow) | Recommended |
 |---|---|---|
 | **System** | Windows 10 (64-bit), macOS 13, or 64-bit Linux with Python 3.10+ (Ubuntu 22.04+, Debian 12+, Fedora 38+) | Windows 11, macOS 14 or newer, a current Linux |
-| **Graphics card** | none (everything runs on the processor: slow) | **NVIDIA with 4 GB+ of video memory** (GTX 16-series, RTX 20-series or newer), with an up-to-date driver |
+| **Graphics card** | none (the words are written down on the processor: slow) | **NVIDIA with 4 GB+ of video memory** (GTX 16-series, RTX 20-series or newer), with an up-to-date driver |
 | **Processor (CPU)** | 64-bit, 4 cores | 8 cores or more |
 | **Memory (RAM)** | 8 GB | 16 GB |
 | **Free disk space** | 8 GB | 20 GB or more (videos take space) |
@@ -39,13 +40,15 @@ ready-made full ffmpeg for them (it builds it, which takes a long time).
 
 ## Graphics cards
 
+### Writing down the words: NVIDIA only
+
 | Your graphics card | What happens |
 |---|---|
 | **NVIDIA, 4 GB or more** | ✅ Fast. `install.py` finds it and sets it up by itself. Hindi and Hinglish use up to **3.4 GB** of the card's memory, or 2.4 GB in a lighter way ClipKaro picks by itself when less is free; other languages 1.5 to 3 GB. |
 | **NVIDIA, 2-3 GB** | Other languages work in a lighter way (1.5 GB free is enough). Hindi and Hinglish need 2.4 GB free, else the processor is used (slow). |
 | **NVIDIA, older than GTX 10-series** | Too old: the processor is used (slow). |
-| **AMD or Intel graphics** | Not used for this: the processor is used (slow). |
-| **Mac (any)** | The processor is used (slow). Apple Silicon is quicker than older Macs, but still much slower than an NVIDIA card. |
+| **AMD or Intel graphics** | Not used for this: the processor is used (slow). It can make your videos, see below. |
+| **Mac (any)** | The processor is used for the words (slow). Apple Silicon is quicker than older Macs, but still much slower than an NVIDIA card. |
 
 **Card busy with something else** (a game, a video editor)? ClipKaro looks first, uses what is free, and waits up to
 15 minutes when it is too little (`"card_wait_min"` in settings.json). It never stops because of the card.
@@ -54,6 +57,40 @@ ready-made full ffmpeg for them (it builds it, which takes a long time).
 You need an NVIDIA **driver** recent enough for CUDA 12 (version 525 or newer on Linux, 528 or
 newer on Windows): simply install the latest one. You don't need to install anything else from
 NVIDIA: `install.py` puts the extra NVIDIA files inside ClipKaro's own folder.
+
+**Will other cards write down the words one day?** The speech engine ClipKaro uses has begun to run on Apple Silicon
+(still experimental) and on newer AMD cards (RX 6000 and 7000, with extra files from AMD). So it looks possible, but nobody
+has tested it with ClipKaro's models yet, and on Intel cards it doesn't run. Until somebody has, the processor does it there.
+
+### Making the videos: a card of any make
+
+ClipKaro tries your card for a moment. When it works and isn't very slow, every video is made on it; else the
+processor makes them, as always. Nothing to set up; only its normal driver must be there.
+
+| Your card or chip | Tried on a real computer? |
+|---|---|
+| **NVIDIA** (Windows, Linux) | ✅ Yes, on a laptop with an RTX 3050 (on Linux only the edit): `cut` makes ten clips in 1 min 48 s, the processor needs 3 minutes. The files are about 1.3x as big. |
+| **AMD on Windows** | ✅ Yes, on the small chip inside a Ryzen 5 5600H: the same 1 min 48 s instead of 3 minutes, the picture as good as the processor's, the files about 1.5x as big. An AMD card of its own: not tried on a real computer yet. |
+| **Intel** (Windows, Linux) | ❌ Not tried on a real computer yet. |
+| **AMD on Linux** | ❌ Not tried on a real computer yet. Fedora leaves this part out of AMD's driver: it comes from RPM Fusion (`mesa-va-drivers-freeworld`). |
+| **Mac** (Apple Silicon, or Intel in a simpler way) | ❌ Not tried on a real computer yet. |
+
+"Not tried" means: the settings are careful ones (rather a better picture and a bigger file), and when your card can't do
+it, the processor makes the clip and nothing stops. Don't like the result? `"encoder": "x264"` in settings.json: always the
+processor.
+
+**You have one of these?** Then you can help. Type `python run.py gpu` in the ClipKaro folder and
+[send us what it prints](https://github.com/allthingsaman/ClipKaro/issues): it names your chips, which one makes your
+videos and how fast it is. There are no names or folders of yours in it. Something like this:
+
+```
+[i] no NVIDIA graphics card (or no driver for it) found: the words are written down on the processor (slower)
+     graphics chips in this computer: AMD Radeon(TM) Graphics
+     writing down the words, careful listening: on the processor (only an NVIDIA card can do that here)
+     making the videos (cut, compilations, edit): on the graphics card (AMD) ("encoder": "auto")
+     every video encoder, tried now: NVIDIA no, AMD works (2 s of video in 0.5 s), Intel no
+     Windows-10-10.0.26300-SP0, ffmpeg 9.0.2-full_build-www.gyan.dev
+```
 
 ## How long it takes
 
@@ -222,7 +259,8 @@ idea), every picked clip gets its posting texts, and in gameplay its word check.
 ## Check your computer
 
 The simplest way: run `python install.py` (`python3` on Mac/Linux). It checks everything and tells
-you what's missing, including whether an NVIDIA card was found.
+you what's missing, including whether an NVIDIA card was found. Later, `python run.py gpu` names every graphics chip and
+says what runs on it.
 
 Or check by hand:
 ```bash

@@ -18,6 +18,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from . import card
 from .common import die, load_json, probe, project_dir, settings
 
 FW, FH = 1920, 1080
@@ -90,13 +91,13 @@ def render(cut_mp4, land, audio_from, out_mp4, ass, encoder):
     err = ['']
 
     def encode(enc):
-        r = subprocess.run(['ffmpeg', '-v', 'error', '-y', *inputs, '-filter_complex', ';'.join(chains), '-map', '[out]',
-                            '-map', '1:a', *enc, '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart',
-                            str(Path(out_mp4).resolve())], capture_output=True, text=True, cwd=work)
+        r = subprocess.run(card.line(['ffmpeg', '-v', 'error', '-y', *inputs, '-filter_complex', ';'.join(chains),
+                                      '-map', '[out]', '-map', '1:a', *enc, '-c:a', 'aac', '-b:a', '192k', '-shortest',
+                                      '-movflags', '+faststart', str(Path(out_mp4).resolve())]),
+                           capture_output=True, text=True, cwd=work)
         err[0] = r.stderr or ''
         return r.returncode == 0
-    from .edit import with_encoder
-    if not with_encoder(encoder, encode):
+    if not card.with_encoder(encoder, encode):
         die('landscape render failed: ' + err[0][-600:])
 
 

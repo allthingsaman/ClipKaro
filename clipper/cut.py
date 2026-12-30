@@ -242,16 +242,16 @@ CLIP_GB, PIECE_GB = 1.1, 0.12          # the memory one clip needs, and what eac
 #                                        1.0 GB for one piece, 1.4 for 4, 2.4 for 11)
 
 
-def cut_workers(cfg, clips, size, on_card, asked=None):
+def cut_workers(cfg, clips, size, two_help, asked=None):
     """How many of these clips are cut at once: --workers, else "render_workers" as `edit` reads it
-    (common.clips_at_once), with the memory the two biggest need. By itself two only with the card's encoder: libx264
-    already keeps every core busy with one clip. Always one while live clipping (the computer is busy with the
+    (common.clips_at_once), with the memory the two biggest need. By itself two only where they help (card.two_help):
+    libx264 already keeps every core busy with one clip. Always one while live clipping (the computer is busy with the
     stream)."""
     if card.is_live():
         return 1
     if asked:
         return max(1, min(asked, len(clips)))
-    if not on_card and not isinstance(cfg.get('render_workers'), int):
+    if not two_help and not isinstance(cfg.get('render_workers'), int):
         return 1
     big = max(1.0, size[0] * size[1] / (1920 * 1080))
     two = sorted((CLIP_GB + PIECE_GB * len(c['ranges'])) * big for c in clips)[-2:]
@@ -984,10 +984,10 @@ def build_clip(video, info, clip, words, out_mp4, horizontal=False, fc=None, pla
     failed = []
 
     def encode(enc):
-        r = ffmpeg(*inputs, '-filter_complex', ';'.join(chains), '-map', f'[{out_v}]', '-map', '[outa]',
-                   *enc, '-pix_fmt', 'yuv420p', '-r', str(fps),
-                   '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', tmp, check=False,
-                   running=_ENCODES)
+        r = ffmpeg(*card.line([*inputs, '-filter_complex', ';'.join(chains), '-map', f'[{out_v}]', '-map', '[outa]',
+                               *enc, '-pix_fmt', 'yuv420p', '-r', str(fps),
+                               '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', tmp]),
+                   check=False, running=_ENCODES)
         failed[:] = [r] if r.returncode else []
         return not r.returncode
     if not card.with_encoder(encoder or card.clip_encoder(settings(), say, 'cut'), encode, say, 'cut'):
@@ -1389,11 +1389,10 @@ def main():
     jobs = [(cid, clip) for cid, clip in ((int(c.get('id', i)), c) for i, c in enumerate(picks['clips'], 1))
             if not want or cid in want]
     cfg = settings()
-    on_card = card.on_card(card.video_encoder(cfg, 'cut')[0])
-    n = cut_workers(cfg, [prepared[cid] for cid, _ in jobs], (info['width'], info['height']), on_card, a.workers) \
-        if len(dict(jobs)) == len(jobs) else 1           # one id twice: one file
-    print(f"-> {len(jobs)} clip(s), {n} at a time, encoded on {'the graphics card' if on_card else 'the processor'}",
-          flush=True)
+    encoder = card.video_encoder(cfg, 'cut')[0]
+    n = cut_workers(cfg, [prepared[cid] for cid, _ in jobs], (info['width'], info['height']), card.two_help(encoder),
+                    a.workers) if len(dict(jobs)) == len(jobs) else 1           # one id twice: one file
+    print(f'-> {len(jobs)} clip(s), {n} at a time, encoded on {card.told(encoder)}', flush=True)
     done = [out for out in in_order(cut_one, jobs, n) if out]
 
     print(f'\nDONE: {len(done)} clip(s) in {out_dir}')

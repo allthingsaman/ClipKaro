@@ -97,7 +97,9 @@ later); settings.json `"decorate": "off"`. After `cut`: `run.py decor <project>`
   After changing the code, run `python run.py test` (fast) and add a test for what you changed.
 - **The graphics card** (CK-008): every heavy step asks `clipper/card.py` before it uses the card (how much is free,
   wait, lighter, or the processor), and a card that fails never stops a run. A new step that uses the card gets its
-  measured need in `card.NEED_MB`.
+  measured need in `card.NEED_MB`. A step that makes video takes its encoder from `card.clip_encoder`, runs it with
+  `card.with_encoder` and sends the whole ffmpeg command through `card.line` (cards of every make). Never write that a make
+  works that nobody tried on a real computer: the table in `docs/requirements.md` says which ones were.
 - User documentation is in `docs/` (start at `docs/README.md`; for people new to all this:
   `docs/user-guide.md`; how the code works: `docs/architecture.md`). Keep it in sync when behaviour
   or options change, and write it in simple, everyday words.

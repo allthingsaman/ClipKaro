@@ -448,11 +448,11 @@ def _render_python(clip_mp4, plan, audio, out_mp4, workdir, encoder):
                             '-r', str(plan['fps']), '-s', f'{W}x{H}', '-'], stdout=subprocess.PIPE)
     tmp = out_mp4.with_suffix('.part.mp4')
     extra, video = finish_args(plan, vf)
-    enc = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{W}x{H}',
-                            '-r', str(plan['fps']), '-i', '-', '-i', str(audio), *extra, *video,
-                            '-map', '1:a', *encoder,
-                            '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-shortest',
-                            '-movflags', '+faststart', str(tmp.resolve())],
+    enc = subprocess.Popen(card.line(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24',
+                                      '-s', f'{W}x{H}', '-r', str(plan['fps']), '-i', '-', '-i', str(audio), *extra, *video,
+                                      '-map', '1:a', *encoder,
+                                      '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-shortest',
+                                      '-movflags', '+faststart', str(tmp.resolve())]),
                            stdin=subprocess.PIPE, cwd=workdir)
     cam = plan['cam']
     size = W * H * 3
@@ -558,10 +558,10 @@ def render_remotion(clip_mp4, plan, audio, out_mp4, workdir):
         extra, video = finish_args(plan, vf)
 
         def encode(enc):
-            return subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(silent.resolve()), '-i',
-                                   str(Path(audio).resolve()), *extra, *video, '-map', '1:a', *enc, '-pix_fmt', 'yuv420p',
-                                   '-c:a', 'copy', '-shortest', '-movflags', '+faststart',
-                                   str(Path(out_mp4).resolve())], cwd=workdir).returncode == 0
+            return subprocess.run(card.line(['ffmpeg', '-v', 'error', '-y', '-i', str(silent.resolve()), '-i',
+                                             str(Path(audio).resolve()), *extra, *video, '-map', '1:a', *enc,
+                                             '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-shortest', '-movflags', '+faststart',
+                                             str(Path(out_mp4).resolve())]), cwd=workdir).returncode == 0
         if not with_encoder(plan.get('encoder') or video_encoder(settings())[0], encode):
             die('remotion engine: adding the credit / logo / outro failed')
     else:
@@ -774,8 +774,9 @@ def main():
     ap.add_argument('--stars', action=argparse.BooleanOptionalAction, default=None,
                     help='abusive and taboo words written with stars in the captions, "F******" (default: '
                          'settings.json "star_words", on; the sound is never bleeped). --no-stars: every word in full')
-    ap.add_argument('--encoder', default=None, choices=['auto', 'nvenc', 'x264'],
-                    help='video encoder (default: settings.json "encoder", auto: the NVIDIA one if it works)')
+    ap.add_argument('--encoder', default=None, choices=card.NAMES,
+                    help='video encoder (default: settings.json "encoder", auto: the graphics card\'s, of any make, if it '
+                         'works; x264: the processor)')
     ap.add_argument('--workers', type=int, default=None, help='clips edited at once (default: auto)')
     ap.add_argument('--music', action=argparse.BooleanOptionalAction, default=None,
                     help='background music where clips.json names a mood (default: settings.json "music", off: on hold)')
@@ -867,8 +868,7 @@ def main():
         die(f'{e}. Nothing was rendered.')
     clean_sound(jobs, work)               # one clip at a time, before the renders (Sidon needs the memory)
     n = min(a.workers, len(jobs)) if a.workers else workers(cfg, len(jobs), a.engine)
-    enc = 'the NVIDIA encoder' if video_encoder(cfg)[1] == 'h264_nvenc' else 'the processor (libx264)'
-    print(f"-> {len(jobs)} clip(s), {n} at a time, encoded on {enc}")
+    print(f"-> {len(jobs)} clip(s), {n} at a time, encoded on {card.told(video_encoder(cfg)[0])}")
     done = []
     if n > 1:
         from concurrent.futures import ProcessPoolExecutor

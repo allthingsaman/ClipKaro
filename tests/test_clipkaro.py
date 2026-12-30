@@ -4287,7 +4287,7 @@ class CardManager(unittest.TestCase):
         for p in (mock.patch.object(card, 'memory', lambda: self.read()),
                   mock.patch.object(card.time, 'sleep', self.slept.append),
                   mock.patch.object(card, 'load_model', self.load),
-                  mock.patch.dict(card._FAILED, row=0, rest=0.0),
+                  mock.patch.dict(card._FAILED, clear=True),
                   mock.patch.dict(os.environ)):
             p.start()
             self.addCleanup(p.stop)
@@ -4538,7 +4538,7 @@ class ClipsAtOnce(unittest.TestCase):
         from clipper import card, common
         self.card, self.common = card, common
         for p in (mock.patch.dict(os.environ), mock.patch.object(card, 'memory', lambda: (3757, 4096)),
-                  mock.patch.dict(card._ENCODER, clear=True), mock.patch.dict(card._FAILED, row=0, rest=0.0),
+                  mock.patch.dict(card._ENCODER, clear=True), mock.patch.dict(card._FAILED, clear=True),
                   mock.patch.object(card, '_works', return_value=True)):
             p.start()
             self.addCleanup(p.stop)
@@ -4716,7 +4716,8 @@ class CardVideo(unittest.TestCase):
         from clipper import card
         self.card, self.said, self.cmds, self.free, self.broken = card, [], [], [3757], False
         for p in (mock.patch.object(card, 'memory', lambda: (self.free[0], 4096)),
-                  mock.patch.dict(card._ENCODER, clear=True), mock.patch.dict(card._FAILED, row=0, rest=0.0),
+                  mock.patch.object(card, 'CHIPS_OF_LINUX', Path('no-such-folder')), mock.patch.object(card.sys, 'platform', 'win32'),
+                  mock.patch.dict(card._ENCODER, clear=True), mock.patch.dict(card._FAILED, clear=True),
                   mock.patch.dict(os.environ)):
             p.start()
             self.addCleanup(p.stop)
@@ -4737,11 +4738,12 @@ class CardVideo(unittest.TestCase):
 
     def test_no_card_encoder_means_the_processor(self):
         with mock.patch.object(self.card.subprocess, 'run', return_value=mock.Mock(returncode=1)) as run:
-            for want in ('auto', 'nvenc'):
-                for step in ('cut', 'compile', 'edit'):
+            for want, tries in (('nvenc', 2), ('auto', 5)):          # full, then simple; auto: every make
+                run.reset_mock()
+                for step in ('cut', 'compile', 'edit') * 2:          # once a run and step
                     self.assertEqual(self.card.video_encoder({'encoder': want}, step),
                                      (self.card.ENCODERS['x264'][step], 'libx264'))
-            self.assertEqual(run.call_count, 2 * 3 * 2)              # once for each wish and step: full, then simple
+                self.assertEqual(run.call_count, 3 * tries)
 
     def test_every_step_has_its_own_quality(self):
         value = lambda args, key: args[args.index(key) + 1]          # noqa: E731
@@ -4856,6 +4858,223 @@ class CardVideo(unittest.TestCase):
             self.cmds, self.free[:] = [], [100]
             piece({})
             self.assertEqual([self.codec(c) for c in self.cmds], ['libx264'])
+
+
+class OtherMakes(unittest.TestCase):
+    """CK-008 phase 3: the videos on a graphics card of any make. Made-up cards: no real one needed, no video made."""
+
+    STEPS = ('cut', 'compile', 'edit')
+
+    def setUp(self):
+        from clipper import card
+        self.card, self.said, self.tested, self.works = card, [], [], ()
+        self.free, self.asked, self.took, self.clock = 3757, 0, {}, [0.0]
+        for p in (mock.patch.object(card, 'memory', self.memory), mock.patch.object(card.subprocess, 'run', self.ffmpeg),
+                  mock.patch.object(card.time, 'monotonic', lambda: self.clock[0]),
+                  mock.patch.object(card, 'CHIPS_OF_LINUX', Path('no-such-folder')), mock.patch.object(card.sys, 'platform', 'win32'),
+                  mock.patch.dict(card.ENCODERS), mock.patch.dict(card._ENCODER, clear=True),
+                  mock.patch.dict(card._FAILED, clear=True), mock.patch.dict(os.environ)):
+            p.start()
+            self.addCleanup(p.stop)
+        for name in ('CLIPKARO_LIVE', 'CLIPKARO_ENCODER', 'CLIPKARO_ENCODER_TOLD'):
+            os.environ.pop(name, None)
+
+    def memory(self):
+        self.asked += 1
+        return self.free, 4096
+
+    def ffmpeg(self, cmd, **kw):
+        """A made-up ffmpeg: only the encoders in self.works work, and self.took[encoder] says how many seconds each of
+        its tests takes."""
+        codec = self.card.codec_of(cmd)
+        self.tested.append(cmd)
+        times = self.took.get(codec) or [0.5]
+        self.clock[0] += times.pop(0) if len(times) > 1 else times[0]
+        return mock.Mock(returncode=int(codec not in self.works))
+
+    def codecs(self):
+        return [self.card.codec_of(c) for c in self.tested]
+
+    def test_the_first_make_that_works_is_used(self):
+        c = self.card
+        self.works = ('h264_amf',)
+        for step in self.STEPS:
+            self.assertEqual(c.video_encoder({}, step), (c.ENCODERS['amf'][step], 'h264_amf'))
+        self.assertEqual(self.codecs(), ['h264_nvenc', 'h264_nvenc', 'h264_amf'] * 3)
+        c._ENCODER.clear()
+        self.tested, self.works = [], ('h264_nvenc', 'h264_amf', 'h264_qsv')
+        self.assertEqual(c.video_encoder({}, 'cut')[1], 'h264_nvenc')            # NVIDIA stays first, nothing else is tried
+        self.assertEqual(self.codecs(), ['h264_nvenc'])
+        for name in ('amf', 'qsv', 'videotoolbox', 'nvenc', 'x264'):             # named in settings.json: that one, or none
+            got = c.video_encoder({'encoder': name}, 'cut')[1]
+            self.assertEqual(got, {'videotoolbox': 'libx264', 'x264': 'libx264'}.get(name, f'h264_{name}'))
+        self.assertEqual(self.codecs()[1:], ['h264_amf', 'h264_qsv', 'h264_nvenc'])
+        c._ENCODER.clear()
+        self.tested, self.works = [], ('h264_videotoolbox',)
+        with mock.patch.object(c.sys, 'platform', 'darwin'):                     # a Mac: Apple's, and nothing else is tried
+            self.assertEqual(c.video_encoder({}, 'cut'), (c.ENCODERS['videotoolbox']['cut'], 'h264_videotoolbox'))
+            self.assertEqual(c.video_encoder({'encoder': 'amf'}, 'cut')[1], 'libx264')
+        self.assertEqual(self.codecs(), ['h264_videotoolbox'])
+
+    def test_nvidia_is_asked_letter_for_letter_as_before(self):
+        self.works = ('h264_nvenc',)
+        for step, cq in (('cut', '21'), ('compile', '21'), ('edit', '23')):
+            want = ['-c:v', 'h264_nvenc', '-preset', 'p6', '-tune', 'hq', '-rc', 'vbr', '-cq', cq, '-b:v', '0',
+                    '-spatial-aq', '1', '-temporal-aq', '1', '-bf', '3', '-b_ref_mode', 'middle']
+            self.assertEqual(self.card.video_encoder({}, step)[0], want)
+            self.assertEqual(self.tested[-1], ['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=1080x1920:r=30:d=0.3',
+                                               *want, '-pix_fmt', 'yuv420p', '-f', 'null', '-'])
+
+    def test_a_simpler_way_for_chips_that_refuse_the_first(self):
+        c, real = self.card, self.ffmpeg
+        for name, refused, system in (('qsv', '-global_quality', 'win32'), ('videotoolbox', '-q:v', 'darwin')):     # an Intel Mac
+            self.works = (f'h264_{name}',)
+            with mock.patch.object(c.sys, 'platform', system), mock.patch.object(
+                    c.subprocess, 'run', lambda cmd, **kw: mock.Mock(returncode=1) if refused in cmd else real(cmd)):
+                for step in self.STEPS:
+                    self.assertEqual(c.video_encoder({'encoder': name}, step)[0], c.ENCODERS[f'{name} simple'][step])
+
+    def test_only_nvidias_encoder_is_judged_by_nvidias_memory(self):
+        c, x264 = self.card, self.card.ENCODERS['x264']['cut']
+        self.works, self.free = ('h264_nvenc', 'h264_amf'), 100
+        self.assertIs(c.clip_encoder({}, self.said.append, 'cut'), x264)         # full: the processor, not the next card
+        self.assertEqual((self.said, self.codecs()), (['   (the graphics card is full: this clip is encoded on the processor)'], []))
+        self.asked = 0
+        self.assertIs(c.clip_encoder({'encoder': 'amf'}, self.said.append, 'cut'), c.ENCODERS['amf']['cut'])
+        self.assertEqual((self.asked, len(self.said)), (0, 1))                   # nobody looked at the NVIDIA card
+
+    def test_only_the_encoder_that_failed_rests(self):
+        c, x264, now = self.card, self.card.ENCODERS['x264']['cut'], self.clock
+        self.works = ('h264_nvenc', 'h264_amf')
+
+        def clip(cfg, card_works):
+            tried = []
+            self.assertTrue(c.with_encoder(c.clip_encoder(cfg, self.said.append, 'cut'),
+                                           lambda e: tried.append(c.codec_of(e)) or card_works or e is x264, self.said.append, 'cut'))
+            return tried
+        clip({}, False)
+        clip({}, False)
+        self.assertEqual(clip({}, False), ['libx264'])                           # it rests: the processor, no other card
+        self.assertEqual(clip({'encoder': 'amf'}, False), ['h264_amf', 'libx264'])
+        self.assertEqual(clip({'encoder': 'amf'}, True), ['h264_amf'])           # ... which says nothing about NVIDIA's
+        self.assertEqual(clip({}, True), ['libx264'])
+        now[0] += c.ENCODER_REST_S + 1
+        self.assertEqual(clip({}, True), ['h264_nvenc'])
+
+    def test_no_card_at_all_when_the_card_is_switched_off(self):
+        self.works = ('h264_nvenc', 'h264_amf', 'h264_qsv', 'h264_videotoolbox', 'h264_vaapi')
+        for step in self.STEPS:
+            self.assertEqual(self.card.video_encoder({'device': 'cpu'}, step)[1], 'libx264')
+        self.assertEqual((self.tested, self.asked), ([], 0))
+        self.assertEqual(self.card.video_encoder({'device': 'cpu', 'encoder': 'amf'})[1], 'h264_amf')      # named outright
+
+    def test_a_name_nobody_knows_is_said_once_and_means_auto(self):
+        self.works = ('h264_amf',)
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            for step in self.STEPS * 2:
+                self.assertEqual(self.card.video_encoder({'encoder': 'Radeon'}, step)[1], 'h264_amf')
+            self.assertEqual(self.card.video_encoder({'encoder': None})[1], 'h264_amf')
+            self.assertEqual(self.card.video_encoder({'encoder': ' AMF '})[1], 'h264_amf')
+        self.assertEqual(len(said.getvalue().splitlines()), 1)
+        self.assertIn('"radeon" is not a name ClipKaro knows (auto, x264, nvenc, amf, videotoolbox, qsv, vaapi)', said.getvalue())
+
+    def test_a_chip_slower_than_the_processor_is_left_out_of_auto(self):
+        c = self.card
+        self.works, self.took = ('h264_amf',), {'h264_amf': [4.0]}
+        self.assertEqual(c.video_encoder({}, 'cut')[1], 'libx264')
+        self.assertEqual(c.video_encoder({'encoder': 'amf'}, 'cut')[1], 'h264_amf')          # named: it is used all the same
+        c._ENCODER.clear()
+        self.took = {'h264_amf': [4.0, 0.6]}                                     # it slept: only its start was slow
+        self.assertEqual(c.video_encoder({}, 'cut')[1], 'h264_amf')
+        c._ENCODER.clear()
+        self.works, self.took = ('h264_nvenc',), {'h264_nvenc': [4.0]}           # NVIDIA: as before, never timed
+        self.assertEqual(c.video_encoder({}, 'cut')[1], 'h264_nvenc')
+
+    def test_linux_tries_every_chip_and_sends_the_pictures_to_it(self):
+        c, real = self.card, self.ffmpeg
+        self.works = ('h264_vaapi',)
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(c, 'CHIPS_OF_LINUX', Path(d)):
+            for name in ('renderD129', 'renderD128', 'card1'):
+                (Path(d) / name).write_text('')
+            with mock.patch.object(c.subprocess, 'run',
+                                   lambda cmd, **kw: mock.Mock(returncode=1) if 'renderD128' in ' '.join(cmd) else real(cmd)):
+                got, name = c.video_encoder({}, 'cut')
+        self.assertEqual((name, got[0], got[1].endswith('/renderD129')), ('h264_vaapi', '-vaapi_device', True))
+        test = self.tested[-1]
+        self.assertEqual(test[test.index('-vf') + 1], 'format=nv12,hwupload')
+        self.assertNotIn('-pix_fmt', test)
+        self.assertEqual(c.told(got), 'the graphics card (AMD or Intel)')
+
+    def test_the_finished_command_for_linux(self):
+        c = self.card
+        enc = c._vaapi(17, '/dev/dri/renderD128')
+        got = c.line(['ffmpeg', '-i', 'a.mp4', '-filter_complex', '[0:v]null[v];[0:a]anull[a]', '-map', '[v]', '-map', '[a]',
+                      *enc, '-pix_fmt', 'yuv420p', '-r', '30', Path('b.mp4')])
+        self.assertEqual(got, ['ffmpeg', '-i', 'a.mp4', '-filter_complex',
+                               '[0:v]null[v];[0:a]anull[a];[v]format=nv12,hwupload[chip]', '-map', '[chip]', '-map', '[a]',
+                               *enc, '-r', '30', 'b.mp4'])
+        got = c.line(['ffmpeg', '-pix_fmt', 'bgr24', '-i', '-', '-vf', 'ass=x.ass', '-map', '0:v', *enc, '-pix_fmt', 'yuv420p', 'b.mp4'])
+        self.assertEqual(got, ['ffmpeg', '-pix_fmt', 'bgr24', '-i', '-', '-vf', 'ass=x.ass,format=nv12,hwupload', '-map', '0:v',
+                               *enc, 'b.mp4'])
+        for key in ('x264', 'nvenc', 'nvenc simple', 'amf', 'qsv', 'videotoolbox'):          # every other: untouched
+            cmd = ['ffmpeg', '-i', 'a.mp4', '-vf', 'null', *c.ENCODERS[key]['cut'], '-pix_fmt', 'yuv420p', 'b.mp4']
+            self.assertIs(c.line(cmd), cmd)
+
+    def test_every_step_that_makes_video_uses_it(self):
+        """cut, compile, edit and the wide copies: no ffmpeg line with an encoder goes past card.line."""
+        folder = Path(self.card.__file__).parent
+        for name, encodes in (('cut', 1), ('compile', 1), ('edit', 2), ('landscape', 1)):
+            self.assertEqual((folder / f'{name}.py').read_text(encoding='utf-8').count('card.line(['), encodes, name)
+
+    def test_two_at_once_only_where_it_was_measured(self):
+        c = self.card
+        self.assertEqual({k: c.two_help(v['cut']) for k, v in c.ENCODERS.items()},
+                         {k: k in ('nvenc', 'nvenc simple', 'amf') for k in c.ENCODERS})
+
+    def test_the_names_of_the_chips(self):
+        c, answers = self.card, {
+            'win': 'AMD Radeon(TM) Graphics\r\nNVIDIA Made-up 1\r\n',
+            'mac': 'Graphics/Displays:\n\n    Apple M9:\n\n      Chipset Model: Apple M9\n      Type: GPU\n',
+            'linux': '00:00.0 Host bridge: Some Bridge\n01:00.0 VGA compatible controller: NVIDIA Made-up 1 (rev a1)\n'
+                     '05:00.0 Display controller: AMD Made-up 2\n05:00.1 Audio device: AMD sound\n'}
+        want = {'win': ['AMD Radeon(TM) Graphics', 'NVIDIA Made-up 1'], 'mac': ['Apple M9'],
+                'linux': ['NVIDIA Made-up 1 (rev a1)', 'AMD Made-up 2']}
+        for system, text in answers.items():
+            with mock.patch.object(c.os, 'name', 'nt' if system == 'win' else 'posix'), \
+                    mock.patch.object(c.sys, 'platform', 'darwin' if system == 'mac' else 'linux'), \
+                    mock.patch.object(c.subprocess, 'run', return_value=mock.Mock(stdout=text.replace('\r', ''))):
+                self.assertEqual(c.chips(), want[system])
+        with mock.patch.object(c.subprocess, 'run', side_effect=OSError('no such program')):
+            self.assertEqual(c.chips(), [])
+
+    def test_the_text_a_user_can_send(self):
+        c = self.card
+        self.works, self.free = ('h264_amf',), None
+        cfg = {'encoder': 'auto'}
+
+        def run(cmd, **kw):
+            return mock.Mock(stdout='ffmpeg version 9.9-made-up Copyright') if '-version' in cmd else self.ffmpeg(cmd)
+        with mock.patch.object(c.subprocess, 'run', run), mock.patch.object(c, 'settings', lambda: cfg), \
+                mock.patch.object(c, 'chips', return_value=['AMD Made-up 2']):
+            text = '\n'.join(c.report(words=False))
+            self.assertEqual(c.video_line(), 'your videos are made on the graphics card (AMD)')
+            for part in ('graphics chips in this computer: AMD Made-up 2', 'the words, careful listening: on the processor',
+                         'making the videos (cut, compilations, edit): on the graphics card (AMD) ("encoder": "auto")',
+                         'NVIDIA no, AMD works (2 s of video in 0.5 s), Intel no', 'ffmpeg 9.9-made-up'):
+                self.assertIn(part, text)
+            self.assertNotIn(str(Path.home()), text)
+            self.works, cfg['encoder'] = (), 'x264'
+            with mock.patch.object(c, 'chips', return_value=[]):
+                text = '\n'.join(c.report(words=False))
+            self.assertIn('their names could not be read', text)
+            self.assertIn('on the processor ("encoder": "x264")', text)
+            self.assertIn('no card here has a video encoder', c.video_line())
+            cfg.update(encoder='auto', device='cpu')
+            self.assertIn('switched off in settings.json', '\n'.join(c.report(words=True)))
+        with mock.patch.object(c.subprocess, 'run', side_effect=OSError('no ffmpeg')):       # nothing is found, nothing breaks
+            c._ENCODER.clear()
+            self.assertEqual(c.video_encoder({})[1], 'libx264')
 
 
 class EagleEye(unittest.TestCase):

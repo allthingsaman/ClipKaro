@@ -363,6 +363,15 @@ changed. Only new ones were added.
   the card, failed and was made again). Live clipping stays on the processor, as before.
   - Way back: `"encoder": "x264"` in settings.json (the same ffmpeg command as before for `cut` and compilations).
 
+- ↔ ⚠ **The videos are made on a graphics card of any make** *(CK-008 phase 3, 2026-12-31, not released yet)*. Without
+  an NVIDIA card `cut`, compilations and `edit` always used the processor. Now an AMD, Intel or Apple chip is found by
+  itself, tested, and used when it works and isn't very slow. On the small AMD chip of a laptop (Windows) `cut` made ten
+  clips in 108 s instead of 180, `edit` four in 36 s instead of 70, and none of the clips measured came out worse against
+  a perfect copy. The price: files 1.4x to 1.8x as big. Intel, Mac and AMD on Linux are built from ffmpeg's
+  documentation and not tried on a real computer yet. A computer with an NVIDIA card makes the same files as before, letter for letter the same command.
+  Live clipping stays on the processor.
+  - Way back: `"encoder": "x264"` in settings.json (or `"device": "cpu"`: nothing uses any card).
+
 - ↔ **The background behind the webcam is blurred small and enlarged** *(CK-008 phase 2, 2026-12-30, not released
   yet)*. It was blurred at full size, the slowest thing in `cut`. The new way looks the same (compared frame by
   frame on a 2.5-hour GTA 6 stream) and costs about a quarter of the work.
@@ -375,7 +384,8 @@ changed. Only new ones were added.
   60 fps stream took 30 seconds instead of 36.
 
 - ⬆ **`cut` makes two clips at once** *(CK-008 phase 2, 2026-12-30, not released yet)*. With an NVIDIA card, 4+
-  processor cores and enough free memory: about a sixth faster than one after the other. The same clips, and each
+  processor cores and enough free memory: about a sixth faster than one after the other (with an AMD chip on Windows,
+  since phase 3, about a tenth). The same clips, and each
   clip's lines stay together. On the processor alone it stays at one, which is as fast there. `edit` could already do
   two, but on Windows it never did, because it couldn't read the free memory there; now it does.
   - Way back: `"render_workers": 1` in settings.json.

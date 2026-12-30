@@ -21,9 +21,10 @@ On Mac and Linux, type `python3` wherever this page says `python`.
 | `ImportError: libGL.so.1` (Linux) | `sudo apt install libgl1` (Ubuntu/Debian) or `sudo dnf install mesa-libGL` (Fedora). |
 | `ConnectError`, `connection reset` or `WinError 10054` while downloading a model | The connection to the download site dropped. Run the same command again: it continues where it stopped. Still failing? Try another network (or a VPN) for this one download. |
 
-## NVIDIA graphics card
+## Graphics card
 
-Test it any time: `python run.py gpu large-v3-turbo`.
+Test an NVIDIA card any time: `python run.py gpu large-v3-turbo`. With any other card: `python run.py gpu` says whether
+your videos are made on it.
 
 | Problem | What to do |
 |---|---|
@@ -36,7 +37,10 @@ Test it any time: `python run.py gpu large-v3-turbo`.
 | Linux: `nvidia-smi` stops working after a system update | The driver is being rebuilt for the new system: wait a few minutes and restart. With Secure Boot on, the driver must be signed (see [installation.md](installation.md#fedora)). |
 | It says `on CPU` although you have an NVIDIA card | Run `python run.py gpu`: it says why the card can't be used. Check that `"device"` in `settings.json` isn't `"cpu"`. Note: finding out the language always takes a few seconds on the processor; only the "transcribing" line matters. |
 | It's very slow | Without a working NVIDIA card, ClipKaro listens on the processor, which is slow (a couple of hours for a long video is normal then). See [requirements.md](requirements.md). |
-| Mac | Macs always use the processor. That's expected (and slow). |
+| Mac | Writing down the words always runs on the processor there. That's expected (and slow). For making the videos ClipKaro tries the Mac's own chip (not tested on a real Mac yet). |
+| My AMD, Intel or Apple chip isn't used for the videos | `python run.py gpu` says `making the videos ...: on the processor`. The chip didn't pass the test, or it was too slow or busy just then. Update its driver; on Fedora with an AMD chip install `mesa-va-drivers-freeworld` from RPM Fusion. To use it whatever its speed, name it in `settings.json`: `"encoder": "amf"` (AMD on Windows), `"qsv"` (Intel), `"videotoolbox"` (Mac), `"vaapi"` (AMD and Intel on Linux). |
+| A clip looks worse, or doesn't play, since your card makes the videos | `"encoder": "x264"` in `settings.json`: the processor makes them, as before. Please tell us too, with what `python run.py gpu` prints. |
+| `"encoder": "..." is not a name ClipKaro knows` | A typing mistake in `settings.json`: it can be `auto`, `x264`, `nvenc`, `amf`, `qsv`, `videotoolbox` or `vaapi`. Until then `auto` is used. |
 
 ## Downloading videos
 
@@ -134,7 +138,8 @@ After setup, yes, for video files on your computer. Links need the internet to d
 
 **Do I need an NVIDIA graphics card?**
 It's strongly recommended. Without one, everything still works, but writing down the words is slow:
-a long video can take a couple of hours. See [requirements.md](requirements.md).
+a long video can take a couple of hours. Making the videos can use cards of other makes too. See
+[requirements.md](requirements.md#graphics-cards).
 
 **Which languages work?**
 English and Hindi/Hinglish fully, and most other languages at a basic level. See

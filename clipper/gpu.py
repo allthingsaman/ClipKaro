@@ -7,6 +7,9 @@ can't be used, `fetch` says why and carries on with the CPU.
 
     python run.py gpu                    # GPU self-test with the tiny model (install.py runs it)
     python run.py gpu large-v3-turbo     # ... with the real transcription model (needs ~2 GB of VRAM)
+
+It also names every graphics chip in the computer and says where the videos are made: that works on other makes too
+(card.py), and is what the owner of a card nobody tried yet can send.
 """
 import glob
 import os
@@ -117,7 +120,7 @@ def selftest(model_name='tiny'):
     import numpy as np
     n = cuda_device_count()
     if n == 0:
-        return False, 'no NVIDIA GPU (or no NVIDIA driver) found'
+        return False, 'no NVIDIA graphics card (or no driver for it) found: the words are written down on the processor (slower)'
     enable_nvidia_libs()
     try:
         from faster_whisper import WhisperModel
@@ -133,9 +136,9 @@ def selftest(model_name='tiny'):
 
 
 if __name__ == '__main__':
+    from .card import report
     ok, msg = selftest(sys.argv[1] if len(sys.argv) > 1 else 'tiny')
-    print(('[ok] GPU: ' if ok else '[!] GPU not usable: ') + msg)
-    if ok:
-        from .card import report
-        print('\n'.join('     ' + line for line in report()))
+    print(('[ok] GPU: ' if ok else '[!] GPU not usable: ' if cuda_device_count() else '[i] ')
+          + msg.replace(str(Path.home()), '~'), flush=True)
+    print('\n'.join('     ' + line for line in report(ok)))
     sys.exit(0 if ok else 1)

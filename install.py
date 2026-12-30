@@ -237,6 +237,9 @@ def main():
     gpu_found = False
     if PY.exists() and '--cpu' not in sys.argv:
         gpu_found = setup_gpu(asked='--gpu' in sys.argv)
+        if not gpu_found:                # the videos can be made on a card of any make, the words only on NVIDIA's
+            subprocess.run([str(PY), '-c', 'from clipper.card import video_line; print("[ok] " + video_line())'],
+                           cwd=ROOT, check=False)
     if (gpu_found or '--models' in sys.argv) and PY.exists():
         print('-> downloading the speech models ahead of time: large-v3-turbo (~1.6 GB) and base (~150 MB).')
         print('   First time only; if the connection drops it retries and resumes.')

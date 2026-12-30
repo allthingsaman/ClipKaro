@@ -189,7 +189,8 @@ clipper/                     the toolbox (Python)
                   the orders the critic compares, which judges it needs, and when a jump gets the flash
     post.py       hands the finished clips to PostKaro: post.json, and PostKaro's link when installed
     gpu.py        NVIDIA GPU detection, CUDA libraries, GPU self-test
-    card.py       the card manager: free memory, waiting for a busy card, a speech model that survives a full one
+    card.py       the card manager: free memory, waiting for a busy card, a speech model that survives a full one,
+                  the video encoder of any make of card
     models.py     Whisper model downloads from Hugging Face (with retry/resume)
     common.py     shared helpers: paths, settings, JSON, text, ffmpeg/ffprobe wrappers
 remotion/                    optional second render engine (React + Remotion)
@@ -1541,7 +1542,8 @@ clips at once in worker processes when there are 4+ cores and 4+ GB of free memo
 holds about 1-2 GB). Four clips (4 min): 160 s before, 85 s now, the sound identical. On Windows it was always one
 at a time, because the free memory couldn't be read there; since CK-008 it can: four clips (1 min 46 s) in 50 s
 instead of 63, picture and sound identical. Zooms stay in Python (ffmpeg would save about 2 s a clip, at the risk of a different look). Settings
-`"encoder"` (auto | nvenc | x264) and `"render_workers"`; `edit --encoder`, `--workers`.
+`"encoder"` (auto | x264 | one make's name, see the card manager in section 6) and `"render_workers"`; `edit --encoder`,
+`--workers`.
 
 **Voice cleaning and noise removal (CK-004, v3.3, `soundclean.py`, `edit.clean_sound`, `edit.mix_audio`).**
 Off unless asked (settings.json `"sound_cleanup": "off"`). `edit --voice-cleaning`, `--noise-removal` or
@@ -1660,17 +1662,48 @@ inside PostKaro, which adds the clips and returns the page link that the AI edit
   make, and the card gets none for 5 minutes (`ENCODER_REST_S`), then one try again. The quality levels, chosen
   against a lossless copy: cut `-cq 21` (libx264: `fast -crf 17`) and compilation pieces `-cq 21` (`veryfast
   -crf 15`): no clip came out below libx264; edit `-cq 23` (`medium -crf 18`): about equal. A compilation may mix the
-  two when the card fails in the middle (the joined file plays: each piece carries its own headers). An encoder of
-  another make is one more entry in `ENCODERS` and `CARD_ENCODERS`.
+  two when the card fails in the middle (the joined file plays: each piece carries its own headers).
 - Whether the card's encoder works is tested once a run and step, with that step's own arguments on a few frames of
   1080 x 1920 (`card._works`, about 0.6 s). ffmpeg refuses some options on older NVIDIA cards (temporal adaptive
   quantisation, B-frames, B-frames as reference): a test without them would pass and every real clip fail. Such a
   card gets `nvenc simple`, the same quality level without those three; only when that fails too: libx264. A card
   without room for the test is not judged: that clip goes to the processor and the next one asks again.
+- **Cards of other makes** (phase 3). `"auto"` tries `CARD_ENCODERS` in this order: NVIDIA (`h264_nvenc`), AMD on Windows
+  (`h264_amf`), then Apple (`h264_videotoolbox`, only on a Mac, and there nothing else), Intel (`h264_qsv`), and VAAPI on
+  Linux (`h264_vaapi`, every `/dev/dri/renderD*` in turn). The first one that passes its test encode is used. AMD
+  stands before Intel because its levels are measured. A name in settings.json: that one or the processor. Another word:
+  one line, then `"auto"`.
+  - **A slow chip:** for another make than NVIDIA the test in `"auto"` is two seconds of video and must be done in 1.5 s
+    (`SLOW_S`; the second try counts too, because a chip that slept starts slowly). The processor of this laptop makes
+    about 50 pictures a second with the filters, so a slower chip would only slow `cut` down. It is a fixed limit, no race
+    against the computer's own processor: with a much faster processor a chip just inside it can still be the slower way
+    (`"encoder": "x264"`). A chip that is busy with a game may fail it too. The small AMD chip here needs 0.3 to 0.5 s.
+  - **AMD's levels** (`-quality balanced -rc cqp`, no B-frames), measured on the chip inside a Ryzen 5 5600H with ffmpeg
+    9.0 against a lossless copy, SSIM (libx264 in brackets): cut 16/17: 0.9943 (0.9936), 5 clips; compilation pieces 16/17:
+    0.9945 (0.9934), 3 pieces; edit 17/19: 0.9935 (0.9932), 4 clips. No clip below libx264; files 1.5x, 1.8x and 1.4x.
+    The webcam part alone is up to 0.0007 lower on one clip of the edit, as with the NVIDIA level.
+    `-quality quality` needs twice the encoding time for the same picture.
+  - **Speed:** cut's own ffmpeg lines for four webcam clips (110 s of video): libx264 65 s, AMD 35 to 36 s, two at once
+    32 s. The whole `cut` of ten clips (258 s): 185 and 175 s with libx264, 111 and 105 s with the AMD chip (the clips alone:
+    155 and 148 s against 76 and 77 s), as fast as the NVIDIA card of the same laptop. `edit`, four clips: 70 s against
+    36 s. A compilation piece of 20 s: 7.2 s against 4.4 to 4.9 s.
+  - **Not tried on a real computer:** Intel, Apple, VAAPI. Their numbers come from ffmpeg's documentation and AMD's results,
+    on the careful side. Two makes have a second, simpler way: Intel chips without the "intelligent" quality mode, and Intel
+    Macs, where ffmpeg takes a bitrate only.
+  - **VAAPI takes only pictures that already lie on the chip.** `card.line(command)` adds `format=nv12,hwupload` as the
+    last filter (to the graph, to `-vf`, or alone) and takes `-pix_fmt` out; every other encoder's command goes through
+    untouched. So **every ffmpeg command with an encoder from card.py goes through `card.line`**. Its forms were run for
+    real with a stand-in: the same command with Windows' own chip memory and AMD's encoder.
+  - **Memory:** only NVIDIA's encoder is judged by the free memory `nvidia-smi` shows. Other makes are simply tried: a chip
+    inside the processor uses the computer's memory, and the small number it calls its own (512 MB here) says nothing.
+  - The rest after two failures belongs to the encoder that failed. No room or a rest: that clip goes to the processor,
+    never to a second card.
+  - `run.py gpu` names the chips (Windows' device list, `lspci`, `system_profiler`), tries every make and prints it.
 - `cut` makes two clips at once (`cut.in_order`, threads: the work is ffmpeg's), by the same rule as `edit`
-  (`common.clips_at_once`, settings.json `"render_workers"`, `cut --workers`), but by itself only with the card's
-  encoder: four webcam clips took 29 s instead of 34 with the card, and 61 s both ways with libx264, which fills
-  every core with one clip. One encode holds 1.0 GB for a clip of one piece and 2.4 GB for 11 (`CLIP_GB`,
+  (`common.clips_at_once`, settings.json `"render_workers"`, `cut --workers`), but by itself only with the encoders where
+  it was measured to help (`card.TWO_AT_ONCE`): four webcam clips took 29 s instead of 34 with the NVIDIA card, 32
+  instead of 36 with the AMD chip, and 61 s both ways with libx264, which fills every core with one clip.
+  One encode holds 1.0 GB for a clip of one piece and 2.4 GB for 11 (`CLIP_GB`,
   `PIECE_GB`), so besides the usual 4 GB the two biggest clips must fit. The face finder is shared: one look at a time.
   A clip's lines are kept and printed together in the order of clips.json. A clip that fails ends the run as before:
   the ones before it are finished, the one after it is stopped. Ctrl+C ends both encodes. Never while live clipping.

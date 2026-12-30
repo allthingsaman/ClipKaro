@@ -9,6 +9,16 @@
   stops a run: that clip is made on the processor. Older NVIDIA cards that can't do everything the newest can are used
   too, in a simpler way ClipKaro picks itself. On Windows the edit now makes two clips at once too; before, it never
   did there. Way back: `"encoder": "x264"`, `"webcam_blur": "full"` and `"render_workers": 1`.
+- **No NVIDIA card? Your videos can be made faster too.** ClipKaro now looks for a graphics card of any make: AMD,
+  Intel, and the chip in a Mac, also the small one that sits inside many processors. Measured on such a small AMD chip
+  (Windows): ten webcam clips in 1 min 48 s instead of 3 minutes, an edit in half the time, and the picture is as good
+  as before (measured against a perfect copy); the files are about 1.5x as big. A very slow chip is left out by itself,
+  and a clip the chip can't make is made on the processor. **Intel cards, Macs, and AMD on Linux nobody has tried on a
+  real computer yet**: ClipKaro tests the chip before it uses it, and takes careful settings (rather a better picture
+  and a bigger file). Have one? `python run.py gpu` names every chip and says what works; send
+  us what it prints. Writing down the words still needs an NVIDIA card. With an NVIDIA card nothing changes. New names
+  for `"encoder"`: `amf` (AMD), `qsv` (Intel), `videotoolbox` (Mac), `vaapi` (AMD and Intel on Linux). Way back:
+  `"encoder": "x264"`.
 - **Your Hinglish is recognised, also when the game talks English.** On a story game the characters speak English
   most of the time, and ClipKaro could take the whole stream for English and write down made-up sentences. Now it
   listens in up to 16 places and counts the ones where you speak Hindi. It says in one line what it found and how to

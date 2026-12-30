@@ -131,8 +131,8 @@ Two Mac details (as of November 2026):
   `ffmpeg-full` has everything. Homebrew doesn't put it on the PATH; ClipKaro and PostKaro find it by
   themselves.
 
-Macs don't have NVIDIA graphics cards, so ClipKaro writes down the words on the processor. It works,
-but it's slow, especially for Hindi/Hinglish (1-4 times the video's length). Apple Silicon (M1 or
+Macs don't have NVIDIA graphics cards, so ClipKaro writes down the words on the processor. That works,
+but it's slow (for making the videos it tries the Mac's own chip; nobody has tested that on a real Mac yet), especially for Hindi/Hinglish (1-4 times the video's length). Apple Silicon (M1 or
 newer) is the Mac to use: Homebrew has no ready-made `ffmpeg-full` for Intel Macs (it builds it, which
 takes a long time), and on Intel Macs the speech engine stops at Python 3.13. On a Mac, type `python3`
 wherever these docs say `python`.
@@ -235,7 +235,8 @@ python install.py --no-sounds # skip the free starter sound effects (2.5 MB from
    those lines simply keep their captions.
 3. **Looks for an NVIDIA graphics card.** If it finds one (with a working driver), it installs
    NVIDIA's helper files into `.venv` (about 1.5-2.5 GB), runs a quick test, and downloads the speech
-   models (about 1.7 GB). If it finds none, it says so: ClipKaro then works on the processor, slowly.
+   models (about 1.7 GB). If it finds none, it says so: the words are then written down on the processor, slowly. A card
+   of another make needs nothing installed: it says whether your videos are made on it.
 4. Without an NVIDIA card, the first video you clip downloads the speech model it needs (about
    490 MB for English, 1.6 GB for Hindi/Hinglish).
 
@@ -260,10 +261,12 @@ Setup complete. Open this folder in Claude Code (or another AI coding agent, see
     clip this video: https://youtu.be/...
 ```
 
-Without an NVIDIA card, instead of the two GPU lines you see:
+Without an NVIDIA card, instead of the two GPU lines you see this (the last line names another make of card when you have
+one that works, see [requirements.md](requirements.md#making-the-videos-a-card-of-any-make)):
 
 ```
 [!] no NVIDIA graphics card found (or its driver is not installed). Videos will be transcribed on the CPU: that works, but it is slow (not recommended).
+[ok] your videos are made on the graphics card (AMD)
 ```
 
 ## Check that it works

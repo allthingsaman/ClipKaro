@@ -304,7 +304,7 @@ def encode_piece(cmd, tail, cfg, say=print):
     failed = []
 
     def encode(enc):
-        r = subprocess.run([str(c) for c in (*cmd, *enc, *tail)], capture_output=True, text=True)
+        r = subprocess.run(card.line([str(c) for c in (*cmd, *enc, *tail)]), capture_output=True, text=True)
         failed[:] = [r] if r.returncode else []
         return not r.returncode
     if not card.with_encoder(card.clip_encoder(cfg, say, 'compile'), encode, say, 'compile'):
