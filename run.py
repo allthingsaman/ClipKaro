@@ -8,6 +8,7 @@
     python run.py cut <project>                          cut the picked clips to 9:16
     python run.py edit <project> [--engine python|remotion] [--clips 1,3]
     python run.py brands [name]                          your brands (folders in brand/): what each has; check one
+    python run.py decor <project>                        decorated gaming clips: pick what to add (gameplay only)
     python run.py memes --feeling fail                   memes for decorated gaming clips: what fits (read only)
     python run.py parts <project>                        split a long transcript into parts for careful reading
     python run.py topics <project>                       join the parts' answers: topic map + clip candidates
@@ -56,6 +57,7 @@ COMMANDS = {
     'brand': 'clipper.brand',
     'brands': 'clipper.brandkit',
     'memes': 'clipper.memes',
+    'decor': 'clipper.decorpick',
     'edit': 'clipper.edit',
     'landscape': 'clipper.landscape',
     'subtitles': 'clipper.subtitles',
