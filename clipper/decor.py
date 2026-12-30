@@ -230,7 +230,7 @@ def face_large(cam_frame):
     side = int(inner.shape[0] * 0.66)
     o = (inner.shape[0] - side) // 2
     tall = inner[o:o + side, o + side * 7 // 32:o + side * 25 // 32]
-    out = cv2.resize(cv2.GaussianBlur(cv2.resize(tall, (54, 96)), (0, 0), 3), (W, H))
+    out = cv2.resize(cv2.resize(tall, (4, 7), interpolation=cv2.INTER_AREA), (W, H), interpolation=cv2.INTER_CUBIC)
     out = (out * 0.45).astype(np.uint8)
     face = cv2.resize(inner, (FACE_D, FACE_D), interpolation=cv2.INTER_LANCZOS4)
     mask = np.zeros((FACE_D, FACE_D), np.uint8)
