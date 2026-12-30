@@ -289,10 +289,11 @@ def frames(piece, fps, size):
     n = int(round((piece['t1'] - piece['t0']) * fps))
     pre = f"crop={piece['crop']}," if piece.get('crop') else ''
     if piece.get('fit'):
-        down = FIT_TOP_LOW if piece.get('low') else int(H * FIT_TOP)
+        # high in the frame; with the webcam on top, down over the game (but never past the bottom edge)
+        down = f'min(H-h\\,{FIT_TOP_LOW})' if piece.get('low') else f'min((H-h)/2\\,{int(H * FIT_TOP)})'
         look = (f"split[a][b];[a]scale={W // 4}:{H // 4}:force_original_aspect_ratio=increase,crop={W // 4}:{H // 4},"
                 f"boxblur=12:2,eq=brightness=-0.12,scale={W}:{H}[bg];[b]scale={W}:{H}:force_original_aspect_ratio="
-                f"decrease[fg];[bg][fg]overlay=(W-w)/2:min((H-h)/2\\,{down})")
+                f"decrease[fg];[bg][fg]overlay=(W-w)/2:{down}")
     else:
         look = f'scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}'
     if piece['type'] == 'image' and not piece.get('fit'):

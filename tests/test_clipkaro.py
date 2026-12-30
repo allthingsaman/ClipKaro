@@ -4885,3 +4885,20 @@ class FaceOnTop(unittest.TestCase):
             self.assertTrue(broll.pieces(clip, dict(meta, facecam_order='face_top'), found)[0]['low'])
             self.assertNotIn('low', broll.pieces(clip, meta, found)[0])
         self.assertGreater(broll.FIT_TOP_LOW, 770)
+
+    def test_fit_broll_picture_really_lands_over_the_game(self):
+        import shutil
+        import subprocess
+        import numpy as np
+        from clipper import broll
+        if not shutil.which('ffmpeg'):
+            self.skipTest('no ffmpeg')
+        with tempfile.TemporaryDirectory() as d:
+            png = str(Path(d) / 'w.png')                        # a wide white picture
+            subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=white:s=640x360', '-frames:v', '1', png],
+                           check=True)
+            for low, top in ((True, broll.FIT_TOP_LOW // 4), (False, int(1920 * broll.FIT_TOP) // 4)):
+                piece = {'t0': 0, 't1': 0.1, 'type': 'image', 'file': png, 'fit': True, **({'low': True} if low else {})}
+                frame = np.array(list(broll.frames(piece, 10, (1080, 1920)))[0])
+                first = int(np.argmax(frame[:, 540, 1] > 240))         # the first white row
+                self.assertAlmostEqual(first / 4, top, delta=1)
