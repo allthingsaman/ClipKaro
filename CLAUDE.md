@@ -67,8 +67,9 @@ clipping. When `parts` says so, start `run.py eagle <project>` in the background
   add any respellings, then `romanize <project> --checked`.)
 - Local video files are passed straight to `fetch` as a quoted path, e.g.
   `python run.py fetch "C:\Users\you\Videos\my video.mp4"` or `python3 run.py fetch "/home/you/Videos/my video.mp4"`.
-- Gameplay videos with a webcam overlay get the facecam layout automatically at `cut` (gameplay on
-  top, cam below, captions between); `cut` prints it. Use `--layout crop` to turn it off, and set
+- Gameplay videos with a webcam overlay get the facecam layout automatically at `cut` (cam on
+  top, gameplay below, captions between; "game on top" -> `cut --order game-top`, settings.json
+  `"facecam_order"`); `cut` prints it. Use `--layout crop` to turn it off, and set
   `"facecam"` in settings.json if the cam is found in the wrong place. In gameplay videos the
   transcript also holds the game's own dialogue: build clips around the players' commentary and
   reactions (friends on voice chat count like the streamer), not the game characters' lines.

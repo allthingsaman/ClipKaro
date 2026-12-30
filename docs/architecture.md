@@ -368,7 +368,7 @@ Clip-relative timings: `fps`, `duration`, `parts` (source ranges), `shots` (each
 `mode` = `crop | fit | split | vertical | facecam | horizontal`, the `focus` point, usually the face,
 and `f0`, the exact frame where the shot begins), `splices` and `splice_frames` (where spliced
 ranges join), `words` (times relative to the clip), `director` (the two-person framing chosen, in
-source seconds), plus `id`, `title`, `hook`, `emphasis`, and `layout`/`caption_y` for the facecam
+source seconds), plus `id`, `title`, `hook`, `emphasis`, and `layout`/`caption_y`/`facecam_order` for the facecam
 layout.
 
 ### .work/NN-title.plan.json (written by edit)
@@ -1277,11 +1277,17 @@ taller than 4:3 (`TALL_CAM`) is cut where a 16:9 or 4:3 picture ends (`camera_sh
 beyond every face, because the border search can take a fixed line of the game for the cam's edge; a box
 that still looks too tall makes `cut` warn and save `frames/facecam-box.jpg`.
 
-The layout: the middle of the gameplay on top (1080 x 1150, cropped to fill the width), the cam below
-over a blurred copy of the game, and the captions on the seam. The cam grows evenly (never stretched)
+The layout: the cam on top over a blurred copy of the game, the middle of the gameplay below (1080 x 1150,
+cropped to fill the width), and the captions on the seam, 10 px inside the cam's panel (y = 760). That is the
+order `face_top` (CK-009); `game_top` turns the two around (captions at y = 1160), with the filter text of
+before. The order, strongest first (`cut.facecam_order`): `cut --order`, project.json `"facecam_order"` (else
+the clips already made: one without the key counts as `game_top`), settings.json `"facecam_order"`; `cut`
+saves it in project.json and in each clip's meta. With the face on top, emojis go below the captions first,
+the hook title and the "LATER" label go over the game, and a "fit" b-roll picture sits over the game. The cam grows evenly (never stretched)
 until one side reaches the free space kept around it in its 1080 x 770 panel (`CAM_MARGINS`: 50 px
-left, right and top, 30 px at the bottom; settings.json `"facecam_margins"`), and sits in the middle of
-that room: a 16:9 cam fills the width (980 x 550), a round or 4:3 one the height (690). Zooms are
+left, right and top, 30 px at the bottom; settings.json `"facecam_margins"`; with the face on top, "top" is
+the side towards the seam and "bottom" the outer edge). In `game_top` it sits in the middle of that room, in
+`face_top` against its seam side, away from the apps' buttons at the top: a 16:9 cam fills the width (980 x 550), a round or 4:3 one the height (690). Zooms are
 switched off in this layout. A fixed box in `settings.json` (`"facecam"`) overrides the detection;
 `--layout crop` turns the layout off.
 

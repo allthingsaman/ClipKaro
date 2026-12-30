@@ -147,7 +147,7 @@ every clipping run ends with a reminder: there is no "Post them" link yet, becau
   PostKaro with the clips you just made.
 
 ### v3.2: the webcam zooms in on you (by itself)
-**What it is.** In gameplay clips the whole webcam goes below the game. Once per video, ClipKaro takes a quick look
+**What it is.** In gameplay clips the whole webcam has its own part of the clip. Once per video, ClipKaro takes a quick look
 at the webcam (about 4 seconds, no Claude). If you sit to one side and the rest is empty room, every clip zooms into
 the webcam around you, and the framing follows you: when you move, it switches at once to a new crop (at a jump cut
 where it can) and holds each framing at least 4 seconds. If you already fill the webcam, nothing changes. `cut`
@@ -283,10 +283,10 @@ shout, a reaction word ("ye kya", "bhaag"), "arre", "oye", or a much louder voic
   a plain camera turn with nobody reacting is cut. If too much action is cut, write it down.
 
 ### Bigger webcam (v2.8, by itself)
-**What it is.** In the gameplay-on-top, webcam-below layout, the webcam is a little bigger (50 px from the sides,
-50 px below the captions, 30 px above the bottom). And when your faces sit low in the webcam, ClipKaro no longer
+**What it is.** In the gameplay layout with a webcam, the webcam is a little bigger (50 px from the sides,
+50 px towards the captions, 30 px at the outer edge). And when your faces sit low in the webcam, ClipKaro no longer
 takes a strip of the game for part of the webcam.
-- [ ] 👀 *Claude's test: checked on one GTA 6 stream when it was built.* The webcam fills the space below the captions; the webcam box holds only the webcam, no line of the game.
+- [ ] 👀 *Claude's test: checked on one GTA 6 stream when it was built.* The webcam fills its part of the clip; the webcam box holds only the webcam, no line of the game.
 - [ ] 👀 If `cut` says "the webcam box is taller than a webcam picture", look at `frames/facecam-box.jpg`.
 
 ### Captions only for the streamer, also in English (v2.8, by itself)

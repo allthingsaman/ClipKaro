@@ -162,7 +162,7 @@ on it**, then goes back and plays the setup and the rest, so viewers stay to fin
 ### 🎮 Gameplay with friends, done by itself
 
 <p align="center">
-  <img src="docs/media/gameplay-friends.gif" alt="Left: the owner's 4-hour GTA 6 stream with two friends on the webcam; at 2:46:56 he says he is a technical gamer and falls off his bicycle. Right: the vertical clip ClipKaro made, the game on top, the webcam below, starting on the boast and showing the fall; the mumbled words after it have no captions." width="800">
+  <img src="docs/media/gameplay-friends.gif" alt="Left: the owner's 4-hour GTA 6 stream with two friends on the webcam; at 2:46:56 he says he is a technical gamer and falls off his bicycle. Right: the vertical clip ClipKaro made, with the game on top and the webcam below ("game on top"), starting on the boast and showing the fall; the mumbled words after it have no captions." width="800">
 </p>
 <p align="center"><sub>Real output from the owner's own GTA 6 stream with friends on voice chat (Twitch). ClipKaro saw the
 fall in the picture; the mumbled words after it get no caption rather than a wrong one.</sub></p>
@@ -224,15 +224,18 @@ you react on your webcam without a sound. ClipKaro used to find clips through th
   game-over screens (WASTED, FAILED, BUSTED) and makes these clips by itself when they're funny (like the
   boast and the fall in the GIF above), or when you ask: "make a boast-then-fail clip of the Phoenix mission".
 
-### 🕹️ Gameplay with a webcam: the game on top, you below
+### 🕹️ Gameplay with a webcam: you on top, the game below
 
 <p align="center">
-  <img src="docs/media/gameplay.gif" alt="Left: a Black Myth Wukong stream with a round webcam in the corner. Right: the vertical clip with the game on top, the webcam enlarged below and Hinglish captions between them." width="800">
+  <img src="docs/media/gameplay.gif" alt="Left: the owner's GTA 6 stream with a round webcam in the corner. Right: the vertical clip with the webcam enlarged on top, the game below and Hinglish captions between them." width="800">
 </p>
-<p align="center"><sub>Real output from the owner's own Black Myth: Wukong stream.</sub></p>
+<p align="center"><sub>Real output from the owner's own GTA 6 stream.</sub></p>
 
-It notices a webcam overlay by itself: **the game on top, you below** (bigger since 3.0), the captions in
-between. It sees that a video was a live stream, leaves out "Starting soon", "Be right back" and the
+It notices a webcam overlay by itself: **you on top, the game below** (bigger since 3.0), the captions in
+between. The apps write the title and your channel's name over the bottom of a Short or Reel, so your face is
+clear on top. Want the game on top and you below? Say "game on top" for one video, or set
+`"facecam_order": "game_top"` in `settings.json` for good. (The other gameplay pictures on this page show that
+order.) It sees that a video was a live stream, leaves out "Starting soon", "Be right back" and the
 ending screen, and builds clips around **your** commentary and reactions, not the game characters'
 lines. Game characters' lines get **no captions** (the game shows its own subtitles, so they'd appear
 twice); their sound stays, and a great game scene can still be in a clip.
@@ -421,8 +424,8 @@ sheets), in every mode. Times, usage per video length and plan advice:
 3. **Judge**: a blind AI critic scores every idea three times and repairs the weak ones; joined clips go
    to the honesty judges.
 4. **Captions**: for Hindi/Hinglish, it writes every Hindi word in English letters, and checks the words.
-5. **Cut**: each moment is cut to a standing video, framed on the speaker's face (the game on top and the
-   webcam below in gameplay).
+5. **Cut**: each moment is cut to a standing video, framed on the speaker's face (your webcam on top and the
+   game below in gameplay).
 6. **Edit**: zooms, captions, emojis and sound effects are added, your logo and outro, and the volume is
    evened out.
 
@@ -589,7 +592,7 @@ Add your wishes to the same message, in normal words (English, Hindi or Hinglish
 - "voice cleaning" (a clean, close voice from a bad mic) · "noise removal" (noise and game sound down, your voice as it is)
 - "eagle eye" (also find the moments the picture shows, on any video or in quick mode) · "no eagle eye"
 - "use #00E5FF as the caption colour" · "Hindi captions in Hindi letters"
-- "it's a gameplay video" · "keep it wide (16:9)" · "landscape copy" (a wide copy next to the standing clip) · "export to resolve" (finish a clip in DaVinci Resolve) · "the video is in English"
+- "it's a gameplay video" · "game on top" (your webcam below) · "keep it wide (16:9)" · "landscape copy" (a wide copy next to the standing clip) · "export to resolve" (finish a clip in DaVinci Resolve) · "the video is in English"
 - After you see the clips: "clip 2 starts too early" · "make clip 1 shorter" · "use yellow captions"
 - Podcasts: "in clip 4, show both of them when he laughs" · "show the whole picture when he holds up the box"
 - Gameplay: "make a boast-then-fail clip of the mission" · advanced mode: "a compilation of every glitch from my last 4 streams"

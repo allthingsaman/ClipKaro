@@ -317,6 +317,15 @@ changed. Only new ones were added.
   - Tested on that stream: 15 new moments; a fresh helper called 4 of them clips, 3 in the hospital shootout and 1
     a garage fight that had been added by hand. It looked at the kayak chase (44:27) and said no.
 
+- ↔ **Gameplay with a webcam: face on top, game below** *(CK-009, 2026-12-30, not released yet)*. It was the game
+  on top and the webcam below; the apps write the title and the channel name over the bottom of a clip, right over
+  the face. With the face on top, emojis go below the captions first, and the hook title and the "LATER" label go
+  over the game.
+  - Way back: "game on top" in the message (`cut --order game-top`), or `"facecam_order": "game_top"` in
+    settings.json. A video clipped before stays with the game on top by itself.
+  - `game_top` makes the same picture as before: the ffmpeg filter is the same letter for letter, and a clip of
+    the owner's GTA 6 stream cut again came out identical, frame for frame.
+
 - ⬆ **A busy graphics card never stops a run** *(CK-008 phase 1, 2026-12-23)*. v1.1 tried the card, and when its
   memory ran out wrote the whole video down again, lighter or on the processor. Now every long step looks at the free
   memory first (`card.py`), waits up to 15 minutes for a busy card, repeats only the stretch it was hearing when the

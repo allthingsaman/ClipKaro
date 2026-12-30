@@ -167,7 +167,8 @@ captions". To have one every time, add it to your preferences.
 | "add b-roll" / "b-roll on clip 3" | pictures and trailer pieces over the speaker where something concrete is named (see "Extras you switch on by name"). In PostKaro's Studio each piece can be switched off again (B-roll) |
 | "export to resolve" / "open clip 3 in Resolve" | each clip as a timeline for DaVinci Resolve (free), to finish by hand: `resolve/NN-title/` with the timeline (`.xml`: the clip in its pieces, its sound, the sound effects), `captions.srt` and the steps (`HOW-TO.txt`). The zooms, caption style, emojis, logo and credit stay in ClipKaro's finished clip. On Linux it makes edit copies the free Resolve can read (about 6 MB a second of clip) |
 | "landscape copy" / "16:9 copy too" / "YouTube video version bhi" | the finished clips stay standing, and a wide 1920x1080 copy is made next to each (`edited/NN-title-landscape.mp4`): the same moment, captions, credit, logo, emojis and sound, placed for a wide frame; no zooms, no outro. Compilations longer than 1:30 always get one |
-| "use the facecam layout" / "don't use the facecam layout" | gameplay on top and your webcam below, or not |
+| "use the facecam layout" / "don't use the facecam layout" | your webcam on top and the gameplay below, or not |
+| "game on top" / "me below" (or "face on top") | the two the other way round for this video (or back again). It is kept with the video, so a clip made again stays the same. For good: `"facecam_order"` in `settings.json` |
 | "the webcam is in the bottom-left corner" | Claude saves the webcam's position in `settings.json` |
 | (nothing: it's automatic) | in podcasts with two people on screen, the person talking is shown; around laughs and when they talk over each other, both are shown stacked (split screen) |
 | "show both of them when the host laughs at 2:10" / "show the guest there, not the host" | Claude changes the framing of that moment only |
@@ -564,6 +565,7 @@ over `settings.json`, and it is never committed to GitHub, so a channel name sta
 | `device` | `auto` | `auto` (the NVIDIA card if it works, otherwise the processor), `cuda` (the NVIDIA card), `cpu` (the processor) |
 | `hinglish_captions` | `roman` | `roman` (English letters: "aaj hum baat karenge"), `devanagari` (Hindi letters: "आज हम बात करेंगे") |
 | `layout` | `auto` | `auto` (facecam layout when a webcam is found in a gameplay video), `facecam`, `crop` |
+| `facecam_order` | `"face_top"` | gameplay with a webcam. `"face_top"`: your webcam on top and the game below, the captions on the line between. `"game_top"`: the game on top and your webcam below. A video keeps the order its clips were first made with (videos clipped before this setting existed stay `game_top`); `cut --order` or your message changes it for that video |
 | `deep_clips` | `ask` | `ask` (for a video longer than 21 minutes, Claude asks once whether you want deep clips too), `always`, `never` |
 | `max_clips` | `20` | the most clips a long video gets when you don't ask for a number (a number you ask for, or "no limit", always wins) |
 | `careful_listening` | `true` | Hindi/Hinglish gameplay and live streams on an NVIDIA card: a second speech model hears the whole video for Claude's readers, two more hear every picked clip, and helpers check every caption word (about 6 minutes of graphics card per hour of video, plus some Claude usage). It waits while live clipping runs, and stays off with `"device": "cpu"`; `false`: off |
@@ -622,7 +624,7 @@ over `settings.json`, and it is never committed to GitHub, so a channel name sta
 | `eagle_eye_marks` | `true` | with Eagle Eye on: the helpers also look at the gunfire, explosions and crashes heard in the sound (at most a third more moments), so long fights are found. `false`: only the moments of version 3.4 |
 | `sound_cleanup` | `"off"` | the clips' sound, cleaned (see "Clean the sound" above). `"off"`: as recorded. `"voice_cleaning"`: every clip's voice rebuilt clean (Sidon; about as long as the clip). `"noise_removal"`: noise and game sound down, the voice as it was (DPDFNet; about 20 seconds a clip). Usually you just say it in the chat, for one video |
 | `sound_cleanup_keep_db` | `12` | with a cleaner: the clip's own sound (the game, laughs) stays under the cleaned voice, this many dB quieter; `6` keeps it louder, `null` leaves only the cleaned voice |
-| `facecam_margins` | `{"left": 50, "right": 50, "top": 50, "bottom": 30}` | gameplay with a webcam: the free space (in pixels of the 1080x1920 clip) kept around the webcam below the game. The webcam grows until one side reaches it: a 16:9 webcam fills the width, a round one the height. The top space keeps the captions off the webcam. `{"left": 60, "right": 60, "top": 90, "bottom": 30}` is the smaller webcam of before |
+| `facecam_margins` | `{"left": 50, "right": 50, "top": 50, "bottom": 30}` | gameplay with a webcam: the free space (in pixels of the 1080x1920 clip) kept around the webcam in its part of the clip. The webcam grows until one side reaches it: a 16:9 webcam fills the width, a round one the height. `top` is the side towards the game and the captions, `bottom` the outer edge of the clip (with the face on top they are turned around: `top` is under the webcam). `{"left": 60, "right": 60, "top": 90, "bottom": 30}` is the smaller webcam of before |
 
 ## 6. Doing the steps by hand (optional)
 
@@ -645,7 +647,7 @@ python run.py edit <project>                    # 5. the edit → output/<projec
 |---|---|
 | `run.py fetch <link or file>` | `--lang auto\|hinglish\|en\|hi\|<code>`, `--model auto\|large-v3-turbo\|large-v3\|medium\|small\|small.en`, `--device auto\|cuda\|cpu`, `--beam N`, `--cookies-from-browser chrome\|firefox\|edge`, `--cookies <file>`, `--retranscribe` |
 | `run.py romanize <project>` | `--clips 1,3` |
-| `run.py cut <project>` | `--check`, `--clips 1,3`, `--horizontal`, `--layout auto\|facecam\|crop` |
+| `run.py cut <project>` | `--check`, `--clips 1,3`, `--horizontal`, `--layout auto\|facecam\|crop`, `--order face-top\|game-top` |
 | `run.py brand <project>` | `--accent "#RRGGBB"`, `--text "#RRGGBB"`, `--outline "#RRGGBB"`, `--note "why"`, `--reset` |
 | `run.py edit <project>` | `--clips 2`, `--jump-label` / `--no-jump-label`, `--engine python\|remotion`, `--sfx auto\|light\|none`, `--no-zoom`, `--no-captions`, `--no-upper`, `--caption-y 1270` (bigger number = lower), `--size 96`, `--out <folder>`, `--no-credit`, `--no-logo`, `--no-outro` (`--credit`, `--logo`, `--outro` bring them back), `--brand <name>` (`none`: no brand), `--logo-corner`, `--credit-corner`, `--voice-cleaning` / `--noise-removal` / `--no-sound-cleanup` (the video remembers it), `--keep-db 12\|off` |
 | `run.py brands [name]` | no name: every brand and what it has; a name: check that brand (exit code 1 when it can't be used); `--no-logo`: a brand without a logo passes |

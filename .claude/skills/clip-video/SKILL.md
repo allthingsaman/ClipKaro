@@ -473,9 +473,14 @@ Shots with no detectable face (slides, b-roll) get a blurred-background "fit" la
 Inside each piece, pauses of 0.55 s+ are shortened and "um" / "uh" cut out (always; never across a
 laugh, in gameplay only pauses up to 2 s and never one where the picture moves a lot, like a takedown
 or a crash; it prints `jump cuts: N` and `N pause(s) kept: something happens on screen there`).
-**Gameplay with a webcam overlay** is detected automatically and stacked instead: gameplay on top,
-the cam enlarged below, captions on the seam (`-> layout: facecam` in the output). `--layout crop`
-turns it off; a wrong cam position is fixed with `"facecam"` in settings.json (see README). If `cut` warns
+**Gameplay with a webcam overlay** is detected automatically and stacked instead: the cam enlarged on
+top, the gameplay below, captions on the seam (`-> layout: facecam` in the output, which also names the
+order). When the message asks for an order, pass it to `cut`: "game on top", "face below", "me below",
+"webcam at the bottom" -> `--order game-top`; "face on top", "me on top", "webcam above" -> `--order face-top`.
+Without such words pass nothing: the video keeps the order it was cut with, else settings.json
+`"facecam_order"` (face on top). "From now on" / "always": write `"facecam_order": "game_top"` (or
+`"face_top"`) into settings.json. `--layout crop`
+turns the layout off; a wrong cam position is fixed with `"facecam"` in settings.json (see README). If `cut` warns
 `! the webcam box is taller than a camera picture`, look at `frames/facecam-box.jpg` before editing: when
 the red box holds game picture too, write the webcam's real box in the project's `project.json` as
 `"facecam": {"x", "y", "w", "h"}` (pixels, `"shape": "rect"`) and cut again (the owner wants the webcam
@@ -697,6 +702,7 @@ once (the owner chose auto-posting for live streams). Setup and what the user do
    `python run.py live start <name> --folder "<OBS recording folder>" --twitch <channel>`
    (or `"live_folder"` / `"twitch_channel"` from settings.json). Add `--voice-cleaning` or `--noise-removal`
    only when the user named it ("live clip my stream with voice cleaning"): every piece's clips then get it.
+   "Game on top" for a live stream: tell each `clipkaro-live` helper to cut with `--order game-top`.
 3. **Start the loop:** invoke the `loop` skill with `10m live clip <name>`. If you can't, ask the user to
    type `/loop 10m live clip <name>`.
 4. **Each "live clip <name>" run:** `python run.py live next <name>`. While it names a piece, start ONE

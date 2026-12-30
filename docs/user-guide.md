@@ -266,7 +266,8 @@ on by itself for gameplay and live streams in standard and deep mode. In quick m
 any other video, say "eagle eye" to use it; say "no eagle eye" to skip it. It uses about 7 to 9 percent
 more of your Claude plan on a long stream.
 
-**Your webcam, framed.** In gameplay clips the game sits on top and your webcam below. When you sit to one
+**Your webcam, framed.** In gameplay clips your webcam sits on top and the game below, so the apps' title text
+at the bottom of a Short never covers your face. Say "game on top" if you want it the other way round. When you sit to one
 side of your camera and the rest is empty room, the webcam zooms in on you by itself and follows you when
 you move (a quick look once per video decides; no Claude).
 

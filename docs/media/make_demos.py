@@ -12,8 +12,12 @@ edit --look; that scratch project was deleted after the picture was made).
 eagle-eye is from the owner's laptop-mic GTA 6 stream of 20 December 2026 (clip 11 of that project: the
 ambulance chase, at his wish a fight in place of the garage laugh of clip 42).
 
-Kept as they are, made from videos no longer on the laptop: live-clipping (live_demo made it), the two
-gameplay GIFs, and three from public podcasts on YouTube shown as demos (deep-clip, two-people and
+gameplay is from the owner's laptop-mic GTA 6 stream too, with the face on top (CK-009): clip 1 of a copy of
+that project in output/zz-face-on-top (the project's small files and links to its source/, then
+`cut --clips 1` and `edit --clips 1 --no-sound-cleanup`, so the project's own clips stay as they are).
+
+Kept as they are, made from videos no longer on the laptop: live-clipping (live_demo made it),
+gameplay-friends (it shows the webcam below the game, the order before CK-009), and three from public podcasts on YouTube shown as demos (deep-clip, two-people and
 captions-clear; the owner's pick for the 3.0 README, with the podcast's names painted out of the GIFs).
 """
 import glob
@@ -270,6 +274,11 @@ def demos():
     zeke = project('zz-hf-zeke')
     looks = ROOT / 'output' / 'zz-looks'
     return {
+        # the webcam layout: face on top, game below, captions on the line between
+        'gameplay': lambda: make(
+            'gameplay', project('zz-face-on-top'), 1, 0.0, 10.0, 'Gameplay: your face on top, the game below',
+            OWN + 'GTA 6 stream', labels=[(0, 5.0, 'The webcam from the corner, big on top'),
+                                          (5.0, 10.0, 'The game below, captions between')], colors=72, fps=7),
         # hook first: the clip opens on its best line, said later, jumps back with a flash, and ends on it again
         'hook-first': lambda: make(
             'hook-first', zeke, 1, 0, 0, 'Hook first: open on the best line',

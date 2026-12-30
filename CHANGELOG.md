@@ -2,6 +2,10 @@
 
 ## Next version (not released yet)
 
+- **Gameplay clips show your face on top and the game below.** The apps write the title and your channel's name over
+  the bottom of a Short or Reel, which covered the webcam. The captions sit on the line between the two. Want it as
+  before? Say "game on top" for one video, or set `"facecam_order": "game_top"` in `settings.json`. A video you
+  already clipped stays with the game on top when you make one of its clips again, unless you ask.
 - **A busy graphics card no longer stops or restarts anything.** ClipKaro now looks at how much of the card's memory
   is free before it writes down the words or listens carefully, and works with that. When the card is busy it waits,
   up to 15 minutes, because an hour on the card beats four on the processor. When another program takes the card's
