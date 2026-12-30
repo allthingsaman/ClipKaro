@@ -1507,6 +1507,12 @@ the opening zoom and beat spacing; cuts on whole words), and each upgrade (no el
 hook lines, text off faces, tidy, the re-listen picker, fixword, jump cuts, break markers, still
 screens, "more clips", the honesty note).
 
+**Cut's reads of the source run side by side (CK-008, `cut.side_by_side`).** `picture_change` (what moves in a quiet
+second) and `scene_scores` (camera cuts at a piece's edges) are short ffmpeg reads that don't depend on each other,
+and most of the time `cut` spent before encoding. Up to `SCANS` (4 with 8+ cores, 2 with 4+) run at once, held by one
+semaphore, each about 250 MB; with less than 3 GB free (`scans_at_once`) or in live clipping, one after the other.
+The clips are prepared in parallel the same way; their messages keep the order of clips.json.
+
 ### 5.12 Rendering and encoding (`edit.render_python`, `edit.render_remotion`)
 - **python engine** (default): ffmpeg decodes the cut clip, OpenCV applies the camera (scale around
   the focus point) frame by frame, and ffmpeg burns in the captions with libass and encodes.

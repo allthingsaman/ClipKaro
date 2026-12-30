@@ -13,14 +13,18 @@ clips/NN-title.mp4 plus clips/NN-title.json (timing, words, focus point) used by
 """
 import argparse
 import math
+import os
 import re
 import subprocess
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from . import card
 from . import facecam as fclib
 from . import hookfirst as hf
-from .common import (H, JUMP_FLASH, W, die, out_fps, ffmpeg, fmt_ts, is_sentence_end, load_json, norm_token, probe, project_dir, save_json,
+from .common import (H, JUMP_FLASH, W, die, out_fps, ffmpeg, free_memory_gb, fmt_ts, is_sentence_end, load_json, norm_token, probe, project_dir, save_json,
                      open_video, overlap_mode, overlap_problem, ROOT, settings, slugify)
 from .reframe import analyse_range, crop_width, crop_x, plan_shots, shot_filter, split_box
 
@@ -203,14 +207,40 @@ MOTION_MIN = 8.0           # grey levels (0-255): a near-still scene never count
 MOTION_LASTS = 2           # readings (1/MOTION_FPS s each): a single flicker is not action
 
 
+# The two looks at the picture before cutting (what moves in a quiet second, camera cuts at a piece's edges) are
+# many short ffmpeg reads of the source, about 5 s a clip one after the other. They don't depend on each other, so a
+# few run side by side (CK-008): the same reads, the same answers. Each read holds about 250 MB.
+SCANS = 4 if (os.cpu_count() or 1) >= 8 else 2 if (os.cpu_count() or 1) >= 4 else 1      # at most this many reads at once
+SCANS_NEED_GB = 3.0                                     # with less memory free than this: one after the other
+_SCANNING = threading.BoundedSemaphore(SCANS)
+
+
+def scans_at_once():
+    """How many reads may run side by side now: one when memory is short (or can't be read), and in live clipping
+    (the computer is busy with the stream)."""
+    free = free_memory_gb()
+    return 1 if card.is_live() or free is None or free < SCANS_NEED_GB else SCANS
+
+
+def side_by_side(work, items):
+    """[work(item)] in the items' order, a few of them at once when the computer has room."""
+    items = list(items)
+    n = min(scans_at_once(), len(items))
+    if n < 2:
+        return [work(x) for x in items]
+    with ThreadPoolExecutor(max_workers=n) as pool:
+        return list(pool.map(work, items))
+
+
 def picture_change(video, s, e, cam=None, src=(1920, 1080)):
     """[(t0, t1, change)] for [s, e] in source seconds: the mean grey-level change between frames
     1/MOTION_FPS s apart, the webcam box (source pixels {'x','y','w','h'}) left out."""
     import numpy as np
     w, h = MOTION_SIZE
-    r = subprocess.run(['ffmpeg', '-v', 'error', '-ss', f'{s:.3f}', '-t', f'{e - s:.3f}', '-i', str(video),
-                        '-vf', f'fps={MOTION_FPS},scale={w}:{h},format=gray', '-an', '-f', 'rawvideo', '-'],
-                       capture_output=True)
+    with _SCANNING:
+        r = subprocess.run(['ffmpeg', '-v', 'error', '-ss', f'{s:.3f}', '-t', f'{e - s:.3f}', '-i', str(video),
+                            '-vf', f'fps={MOTION_FPS},scale={w}:{h},format=gray', '-an', '-f', 'rawvideo', '-'],
+                           capture_output=True)
     f = np.frombuffer(r.stdout, np.uint8)
     if f.size < 2 * w * h:
         return []
@@ -228,7 +258,8 @@ def picture_change(video, s, e, cam=None, src=(1920, 1080)):
 def action_check(clip, video, cam=None, src=(1920, 1080)):
     """A function (a, b) -> True when the picture changes a lot in [a, b] (gameplay: that pause stays)."""
     import statistics
-    rows = [r for s, e in clip['ranges'] for r in picture_change(video, s, e, cam, src)]
+    rows = [r for got in side_by_side(lambda x: picture_change(video, x[0], x[1], cam, src), clip['ranges'])
+            for r in got]
     if len(rows) < 8:
         return lambda a, b: False
     usual = statistics.median(r[2] for r in rows)
@@ -399,9 +430,10 @@ EDGE_ZONE = 0.6            # a flash lives only in a piece's first / last frames
 
 def scene_scores(video, t0, dur):
     """[(source seconds, scene score)] for every frame from t0 for dur seconds (the first frame scores 0)."""
-    r = subprocess.run(['ffmpeg', '-hide_banner', '-ss', f'{t0:.3f}', '-t', f'{dur:.3f}', '-i', str(video),
-                        '-vf', "scale=160:-2,select='gte(scene,0)',metadata=print", '-an', '-f', 'null', '-'],
-                       capture_output=True, text=True, encoding='utf-8', errors='replace')
+    with _SCANNING:
+        r = subprocess.run(['ffmpeg', '-hide_banner', '-ss', f'{t0:.3f}', '-t', f'{dur:.3f}', '-i', str(video),
+                            '-vf', "scale=160:-2,select='gte(scene,0)',metadata=print", '-an', '-f', 'null', '-'],
+                           capture_output=True, text=True, encoding='utf-8', errors='replace')
     ts = [float(m) for m in re.findall(r'pts_time:([0-9.]+)', r.stderr)]
     ss = [float(m) for m in re.findall(r'scene_score=([0-9.]+)', r.stderr)]
     return [(t0 + t, s) for t, s in zip(ts, ss)]
@@ -411,12 +443,13 @@ def edge_trims(clip, words, fps, scores):
     """{"s-e": {s, e, hold_in, hold_out}} for the pieces of a clip with a camera cut in their first or
     last frames: the new start and end, and the seconds of still frame at each edge.
     `scores(t0, dur)` gives the frames' scene scores (scene_scores on the video)."""
-    out = {}
     frame = 1.0 / max(fps, 1.0)
-    for s, e in clip['ranges']:
+
+    def look(piece):
+        s, e = piece
         snapped = snap_piece(clip, s, e, words)
         if not snapped or snapped[2] is None:      # a piece without words is shown as given
-            continue
+            return None
         start, end, i0, i1 = snapped
         new_s, new_e, hold_in, hold_out = start, end, 0.0, 0.0
         last_e, first_s = words[i1]['e'], words[i0]['s']
@@ -442,9 +475,10 @@ def edge_trims(clip, words, fps, scores):
             elif cuts[-1] - start <= EDGE_HOLD:      # while the first word is said: hold the new shot
                 hold_in = max(0.0, cuts[-1] - start - 0.5 * frame)
         if (new_s, new_e) != (start, end) or hold_in or hold_out:
-            out[f'{s:.3f}-{e:.3f}'] = {'s': round(new_s, 3), 'e': round(new_e, 3),
-                                       'hold_in': round(hold_in, 3), 'hold_out': round(hold_out, 3)}
-    return out
+            return f'{s:.3f}-{e:.3f}', {'s': round(new_s, 3), 'e': round(new_e, 3),
+                                        'hold_in': round(hold_in, 3), 'hold_out': round(hold_out, 3)}
+        return None
+    return dict(x for x in side_by_side(look, clip['ranges']) if x)
 
 
 def merge_edge_slivers(shots, min_s=EDGE_MIN_SHOT):
@@ -1187,7 +1221,6 @@ def main():
 
     # jump cuts: each clip's long pauses and filler sounds are cut out (clips.json keeps its ranges)
     jc_on = settings().get('jump_cuts', True) if a.jump_cuts is None else a.jump_cuts
-    prepared = {}
     if jc_on:
         from . import sound
         from .kind import is_irregular
@@ -1203,6 +1236,7 @@ def main():
     secret = private.spans(words) if private.wanted(project) else []
     from . import gameover                       # a game-over screen in a clip is always shown whole (v2.9)
     screens = [s_[:2] for s_ in (gameover.load(pdir) or {}).get('screens', [])]
+    todo = []                                    # (clip id, clip), in clips.json's order
     for i, clip in enumerate(picks['clips'], 1):
         on = [x for x in screens if any(r0 < x[1] and x[0] < r1 for r0, r1 in clip['ranges'])]
         if on:
@@ -1214,14 +1248,20 @@ def main():
             if not want or cid in want:
                 for s, e, what in dict.fromkeys(hits):
                     print(f'   clip {cid}: {fmt_ts(s)}-{fmt_ts(e)} left out ({what} said out loud)')
+        todo.append((cid, clip))
+
+    def prepare(job):
+        cid, clip = job
         moving = None                            # gameplay: a quiet second with action on screen stays (v2.7.1)
         if jc_on and game and act_on and (not want or cid in want):
             moving = action_check(clip, video, cam_box, (info['width'], info['height']))
             if happened is not None:                 # the smarter check (v2.8); "keep" = the picture alone
                 moving = smart_moving(moving, happened)
-        prepared[cid] = with_jump_cuts(clip, words, cues, game, moving) if jc_on else clip
+        clip = with_jump_cuts(clip, words, cues, game, moving) if jc_on else clip
         if not want or cid in want:     # no flash of another shot at a piece's edge
-            prepared[cid] = with_edge_trims(prepared[cid], video, words, info.get('fps', 30))
+            clip = with_edge_trims(clip, video, words, info.get('fps', 30))
+        return cid, clip
+    prepared = dict(side_by_side(prepare, todo))
 
     plans = {}
     if not a.horizontal and not fc:

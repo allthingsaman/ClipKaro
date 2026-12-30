@@ -4516,6 +4516,18 @@ class CardManager(unittest.TestCase):
         self.assertFalse(self.card.allowed({'device': 'cpu'}))
 
 
+class ReadsSideBySide(unittest.TestCase):
+    """CK-008 phase 2: cut's looks at the picture run a few at once, only with room for them."""
+
+    def test_reads_side_by_side_only_with_room(self):
+        with mock.patch.object(cut, 'SCANS', 4), mock.patch.dict(os.environ):
+            for free, live, want in ((8.0, '', 4), (2.5, '', 1), (None, '', 1), (8.0, '1', 1)):
+                os.environ['CLIPKARO_LIVE'] = live
+                with mock.patch.object(cut, 'free_memory_gb', return_value=free):
+                    self.assertEqual(cut.scans_at_once(), want)
+                    self.assertEqual(cut.side_by_side(lambda x: x * 2, [1, 2, 3]), [2, 4, 6])     # in order
+
+
 class EagleEye(unittest.TestCase):
     """CK-005 (v3.4): moments the picture shows and the words don't: quiet action, silent webcam reactions."""
 

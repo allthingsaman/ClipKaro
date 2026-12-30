@@ -354,6 +354,11 @@ changed. Only new ones were added.
 
 ## Cutting and editing
 
+- ⬆ **`cut` starts sooner** *(CK-008 phase 2, 2026-12-30, not released yet)*. Before it makes a clip, `cut` reads bits
+  of the source to see what moves in a quiet second and whether a camera cut sits at a piece's edge. These reads ran
+  one after the other (about 5 seconds a clip); now up to 4 run side by side, one at a time when less than 3 GB of
+  memory is free or while live clipping. The same reads, so the same answers.
+
 - ⬆ ⚠ **Voice cleaning and noise removal, when you ask for them** (CK-004). v1.1 always used the clip's sound as
   recorded. Now "voice cleaning" (Sidon) rebuilds the voice clean and close, for a bad mic such as the laptop's
   own, and "noise removal" (DPDFNet, EditKaro's model) takes the noise and the game sound down with the voice
