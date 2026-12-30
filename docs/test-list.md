@@ -316,6 +316,12 @@ shout. Standard and advanced listen as before.
 - [ ] 👀 *Claude's test: your 2 h 34 min GTA 6 stream was written down in 13.5 minutes, and three clips were finished.*
   Clip one stream in basic mode. Are the captions as good as always, and are the clips good enough for the shorter wait?
 
+### Your Hinglish under English game voices (not released yet, by itself)
+**What it is.** A story game talks English most of the time. ClipKaro still notices that you speak Hinglish.
+- [ ] 👀 *Claude's test: a 2.5-hour story-game stream (its first 20 minutes through `fetch`) and public videos in
+  English and Hinglish.* Clip a story-game stream of yours without saying the language. `fetch` prints
+  `detected language: hinglish`, and the captions are what you said.
+
 ### Captions only for the streamer, also in English (v2.8, by itself)
 **What it is.** In gameplay, game characters' lines get no captions (the game shows its own subtitles). Hinglish
 streams already had this. Now English streams have it too: ClipKaro reads the game's subtitles on screen, and a

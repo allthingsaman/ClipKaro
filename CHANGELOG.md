@@ -2,6 +2,11 @@
 
 ## Next version (not released yet)
 
+- **Your Hinglish is recognised, also when the game talks English.** On a story game the characters speak English
+  most of the time, and ClipKaro could take the whole stream for English and write down made-up sentences. Now it
+  listens in up to 16 places and counts the ones where you speak Hindi. It says in one line what it found and how to
+  change it; say "it's in English" or "it's in Hinglish" and that wins, as before. The price: about 5 seconds more
+  per video, no Claude usage.
 - **Gaming clips can get a little extra: a meme, your face large, a frozen or grey moment.** For gameplay and
   entertainment only, never for podcasts, talks, film reviews or tutorials. Code finds the few moments worth a look,
   one helper chooses and another one, who didn't choose, takes out what doesn't work. Most clips get nothing, on

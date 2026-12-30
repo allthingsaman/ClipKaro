@@ -155,6 +155,10 @@ python run.py fetch "<...>" --mode quick      # only when the user asked for qui
 - The language is detected automatically. **Hindi/Hinglish** gets `language: hinglish`: Hindi in
   Devanagari, English words in Roman. Read `docs/hinglish.md` for those videos. If the user
   says what language the video is in, pass it: `--lang hinglish` or `--lang en`.
+- `fetch` also prints a `language check:` line ("Hindi in N of M places"). When it says **a close one** (and the
+  user didn't name the language), read the first 20 or so lines of transcript.txt before going on. When they make
+  no sense for the title (made-up sentences, a language the channel doesn't speak), run `fetch` again with the
+  other language it names and `--retranscribe`. Never ask the user about it.
 
 ## 2. Pick the moments (your job)
 Read `references/picking-moments.md` first (plus `docs/hinglish.md` for a Hindi/Hinglish

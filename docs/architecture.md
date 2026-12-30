@@ -392,13 +392,19 @@ deterministic rules in the scripts. Here is each decision, in the order it happe
 
 ### 5.1 Language detection (`fetch.resolve_language`)
 1. Silero VAD cuts the audio down to speech only.
-2. Whisper's `base` model (on the CPU, a few seconds) guesses the language on up to **4 windows of
-   30 s spread through the speech**, and the guesses are averaged. One window can't tell Hinglish
-   from English, four can.
-3. If Hindi or Urdu comes out on top, **or** English is on top but Hindi + Urdu together reach
-   **25 %**, the video is treated as **Hinglish**. Otherwise the top language is used.
-4. You can always override it: `--lang hinglish`, `--lang en`, `--lang es`, ... or `"language"` in
-   `settings.json`.
+2. Whisper's `base` model (on the CPU, about 10 seconds at most) guesses the language in up to **16 places
+   spread over the video** (one minute each, or every minute of a shorter video), hearing only the speech, up to
+   30 s. A place with under 5 s of speech is left out.
+3. If Hindi or Urdu comes out on top of the average, **or** English is on top but Hindi + Urdu together reach
+   **25 %**, the video is treated as **Hinglish**.
+4. An average can't see a streamer under a story game's English characters, so the places are also **counted**:
+   English on top, but at least **2 places** and **1 in 10** clearly Hindi (50 % or more, above English) is
+   Hinglish too. With just one such place, a title or video page that says Hindi tips it. Measured on nine English
+   videos: no such place at all; on four Hinglish gameplay videos: 20 to 33 % of them.
+5. A live stream's 10-minute pieces are counted together with the ones before them, and once a piece is Hinglish
+   the next ones stay Hinglish.
+6. The answer goes to `project.json` (`language_check`) and one printed line. You can always override it:
+   `--lang hinglish`, `--lang en`, `--lang es`, ... or `"language"` in `settings.json`.
 
 ### 5.2 Model and device (`fetch.pick_model`, `gpu.pick_device`)
 | Situation | Model |
@@ -425,8 +431,7 @@ picks and changes between them (section 6). A failed model download stops instea
   only 10 s of overlap, a sentence lost 5 s before a cut). So each piece hears 45 s past its cut
   (`OVERLAP_S`, more than one window) and keeps only the words before the cut; the next piece starts
   right at the cut, in the pause. Memory then stays at about 3.5 GB for any length. Shorter audio is one piece, as
-  before. Language detection on long audio listens to 4 stretches of 2.5 minutes instead of all of
-  it, for the same reason.
+  before. Language detection listens to at most 16 minutes of any video (5.1), for the same reason.
 - **Hindi / Hinglish**: decoded one 30 s window at a time (Devanagari needs 3-4x more tokens than
   English, and Whisper has a 448-token limit per window; sequential decoding resumes where a
   window stopped instead of dropping words), beam size 5, VAD on (Whisper invents text in silence),

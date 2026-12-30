@@ -129,7 +129,7 @@ captions". To have one every time, add it to your preferences.
 ### Language and listening
 | You write | What happens |
 |---|---|
-| "the video is in Hinglish" / "it's in English" / "it's in Spanish" | uses that language (normally it's found automatically) |
+| "the video is in Hinglish" / "it's in English" / "it's in Spanish" | uses that language (normally it's found automatically, also your Hinglish under a game that talks English: [how](hinglish.md#how-it-is-found)) |
 | "the language came out wrong, do it again in English" | writes down the words again in English |
 | "use the most accurate model" | uses the biggest speech model (slower) |
 | "use the processor, not the graphics card" / "use the graphics card" | chooses where the listening runs |

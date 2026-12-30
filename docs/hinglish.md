@@ -29,8 +29,22 @@ nudged to write **Hindi in Hindi letters (Devanagari) and English words in Engli
 ```
 Some English words still come out in Hindi letters (`वीडियो`, `बिज़नेस`). That's normal.
 
+### How it is found
+Before writing anything down, ClipKaro listens to short pieces in up to 16 places of the video. A story game talks
+English much of the time, so it does not only take the average: a few places that are clearly Hindi are enough (at
+least 2, and at least 1 in 10). `fetch` says what it found in one line:
+
+```
+-> detected language: hinglish  (en 70%, hi 16%, ...)
+   language check: Hindi in 3 of 15 places listened to. Not right? rerun with --lang en --retranscribe
+```
+
+When it was a close one, the line says so, and Claude reads the first lines: if they make no sense for the title,
+it writes the words down again in the other language.
+
 If the language is found wrongly, say which one it is: `--lang hinglish` (or `--lang en` for an
-English video), with `--retranscribe` if the words were already written down. Or just tell Claude.
+English video), with `--retranscribe` if the words were already written down. Or just tell Claude. What you say, or
+`"language"` in settings.json, always wins over the check. A video that is already written down is not checked again.
 
 ## Picking clips
 - Read and judge the Hindi text the same way as English. The hook types and rules are the same.

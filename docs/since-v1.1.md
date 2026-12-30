@@ -738,6 +738,12 @@ changed. Only new ones were added.
 - ⬆ New settings `hook_first` (auto / off), `short_hook` (twice / once) and `hook_jump_cue` (always /
   long_jumps), the command `run.py honesty <project> --clips` and the Studio change `{"order": "normal"}` /
   `{"order": "hook"}`. *(v2.18)*
+- ⬆ **Your Hinglish is recognised under English game voices** *(not released yet)*: the language check listens in
+  up to 16 places and counts the ones clearly in Hindi, not only the average; a live stream's pieces are counted
+  together. `fetch` prints a `language check:` line in both directions and saves it in project.json
+  (`language_check`); the skill reads the first lines on a close one. No Claude usage (a close one costs a few lines
+  of reading), about 5 seconds more per video. A language in the message or in settings.json wins as before; an
+  already written-down video is not touched. A basic-mode video heard again the careful way keeps its language.
 
 ## Cost
 

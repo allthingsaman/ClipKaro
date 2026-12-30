@@ -23,7 +23,8 @@ Connecting your accounts for posting: **[postkaro.md](postkaro.md)**.
 1. **OBS records your stream** and starts a new file every 10 minutes (a setting in OBS).
 2. **A watcher** (ClipKaro, running in the background) takes each finished 10-minute piece and writes
    down your words, the same way as for any video:
-   - the Hinglish model;
+   - the Hinglish model (the language is found by itself, counting the earlier pieces of the stream too, so it
+     doesn't change from piece to piece);
    - game characters told apart from you;
    - hints from the sound and picture.
 
