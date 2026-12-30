@@ -3,7 +3,8 @@
     python run.py cut <project>               # all clips
     python run.py cut <project> --clips 1,3   # only some
     python run.py cut <project> --horizontal  # keep 16:9 (no reframe)
-    python run.py cut <project> --layout facecam   # gameplay on top, webcam overlay below (auto-detected)
+    python run.py cut <project> --layout facecam   # webcam overlay on top, gameplay below (auto-detected)
+    python run.py cut <project> --order game-top   # gameplay on top, webcam below (for this video)
     python run.py cut <project> --layout crop      # normal framing even if a facecam is found
 
 Downloads the video the first time (max 1080p). Snaps every range to whole words so nothing is
@@ -806,7 +807,8 @@ def build_clip(video, info, clip, words, out_mp4, horizontal=False, fc=None, pla
             masks += [ml] if ml else []
             chains.append(fclib.filter_chain(src, f'v{n}', fc['cam'], fc['g'], src_w, src_h, fps, ml,
                                              (fc.get('cam_segments') or {}).get(k)))
-            shots = [{'a': 0, 'b': dur, 'mode': 'facecam', 'focus': [W / 2, fclib.TOP_H / 2]}]
+            game_y = fc['g']['bot_h'] if fc['g']['order'] == 'face_top' else 0
+            shots = [{'a': 0, 'b': dur, 'mode': 'facecam', 'focus': [W / 2, game_y + fclib.TOP_H / 2]}]
         elif horizontal:
             chains.append(f'[{src}]fps={fps},setsar=1,format=yuv420p[v{n}]')
             shots = [{'a': 0, 'b': dur, 'mode': 'horizontal', 'focus': [src_w / 2, src_h * 0.4]}]
@@ -890,7 +892,7 @@ def build_clip(video, info, clip, words, out_mp4, horizontal=False, fc=None, pla
     if exact:
         meta['splice_frames'] = splice_frames
     if fc:
-        meta.update(layout='facecam', caption_y=fc['g']['caption_y'])
+        meta.update(layout='facecam', caption_y=fc['g']['caption_y'], facecam_order=fc['g']['order'])
     if auto:
         meta['director'] = [[a, b, how] for a, b, how in auto]
     return meta
@@ -979,8 +981,35 @@ def cam_zoom_for(fc, clip, video, pdir, cid, words, info):
     return dict(fc, cam_segments=per_piece, zooms=zooms)
 
 
-def facecam_layout(pdir, project, video, info, layout):
-    """The facecam layout to use ({'cam', 'g', 'mask'}), or None for the normal framing."""
+def cut_order(pdir):
+    """The order of this video's newest webcam-layout clip, or None when none was made. A clip from before CK-009
+    says nothing about its order: the game was on top."""
+    for f in sorted((pdir / 'clips').glob('*.json'), key=lambda x: x.stat().st_mtime, reverse=True):
+        try:
+            meta = load_json(f) or {}
+        except (ValueError, OSError):
+            continue
+        if isinstance(meta, dict) and meta.get('layout') == 'facecam':
+            return fclib.order_name(meta.get('facecam_order')) or 'game_top'
+    return None
+
+
+def facecam_order(pdir, project, said=None):
+    """(order, why) of the webcam layout, strongest first: what this run says (--order, from the user's message),
+    the video's own (project.json "facecam_order", else the clips already made), settings.json "facecam_order"."""
+    if fclib.order_name(said):
+        return fclib.order_name(said), 'as asked'
+    saved = fclib.order_name(project.get('facecam_order')) or cut_order(pdir)
+    if saved:
+        return saved, 'as this video was cut before'
+    want = settings().get('facecam_order', 'face_top')
+    if not fclib.order_name(want):
+        print(f'   ! settings.json "facecam_order": {want!r} is not "face_top" or "game_top"; using face_top')
+    return fclib.order_name(want) or 'face_top', 'settings'
+
+
+def facecam_layout(pdir, project, video, info, layout, order=None):
+    """The facecam layout to use ({'cam', 'g', 'mask'}), or None for the normal framing. `order`: --order."""
     src_w, src_h = info['width'], info['height']
     if layout == 'crop' or src_w / src_h < 1.2:            # vertical/square sources keep the normal path
         return None
@@ -1002,13 +1031,19 @@ def facecam_layout(pdir, project, video, info, layout):
                 '(fractions of the frame: left, top, width, height)')
         return None
     cam = fclib.clamp(cam, src_w, src_h)
-    g = fclib.geometry(cam, src_w, src_h, fclib.margins(settings().get('facecam_margins')))
+    order, why = facecam_order(pdir, project, order)
+    if project.get('facecam_order') != order:          # "make clip 3 again" and the Studio keep it
+        project['facecam_order'] = order
+        save_json(pdir / 'project.json', project)
+    g = fclib.geometry(cam, src_w, src_h, fclib.margins(settings().get('facecam_margins')), order)
     mask = None
     if cam.get('shape') == 'circle':
         (pdir / '.work').mkdir(exist_ok=True)
         mask = fclib.mask_png(pdir / '.work' / f"cam_mask_{g['cam_w']}x{g['cam_h']}.png", g['cam_w'], g['cam_h'])
     print(f"-> layout: facecam ({how}: {cam['shape']} cam at x={cam['x']} y={cam['y']} {cam['w']}x{cam['h']}). "
-          f"Gameplay on top, cam below, captions between. Normal framing: --layout crop")
+          + ('Face on top, game below' if order == 'face_top' else 'Game on top, face below')
+          + f' ({why}; the other way: --order {"game-top" if order == "face_top" else "face-top"}), '
+          f'captions between. Normal framing: --layout crop')
     if fclib.is_tall(cam):          # taller than a 4:3 camera picture: maybe a strip of game in it, so the faces shrink
         sheet = fclib.box_sheet(video, cam, info['duration'] / 2, pdir / 'frames' / 'facecam-box.jpg')
         print(f"   ! the webcam box is taller than a camera picture ({cam['w']}x{cam['h']}): look at "
@@ -1030,6 +1065,9 @@ def main():
                     help='cut long pauses and filler sounds out of each clip (default: settings.json "jump_cuts", on)')
     ap.add_argument('--layout', default=None, choices=['auto', 'facecam', 'crop'],
                     help='auto (default, from settings.json): facecam layout when a webcam overlay is found')
+    ap.add_argument('--order', default=None, choices=['face-top', 'game-top'],
+                    help='the webcam layout: face on top or game on top, for this video (default: as the video was '
+                         'cut before, else settings.json "facecam_order", face-top)')
     a = ap.parse_args()
 
     pdir = project_dir(a.project)
@@ -1140,7 +1178,7 @@ def main():
     out_dir = pdir / ('clips-landscape' if a.landscape_copy else 'clips')
     out_dir.mkdir(exist_ok=True)
     layout = a.layout or settings().get('layout', 'auto')
-    fc = None if a.horizontal else facecam_layout(pdir, project, video, info, layout)
+    fc = None if a.horizontal else facecam_layout(pdir, project, video, info, layout, a.order)
     if fc:
         fc = with_cam_check(fc, pdir, project, video, info)
 

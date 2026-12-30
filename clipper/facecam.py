@@ -1,8 +1,10 @@
 """Gameplay / screen recordings with a webcam overlay ("facecam").
 
-`cut` stacks them into 9:16: the middle of the gameplay on top (cropped to fill the width, so it
-stays tall), the cam enlarged at the bottom over a blurred copy of the game, and captions on the
-line between the two (see `edit`).
+`cut` stacks them into 9:16: the cam enlarged on top over a blurred copy of the game, the middle of the
+gameplay below (cropped to fill the width, so it stays tall), and captions on the line between the two
+(see `edit`). That is the order "face_top" (the default, CK-009): the apps write the title and the channel's
+name over the bottom of a Short or Reel, so the face is clear on top. "game_top" turns the two around, as
+before (settings.json "facecam_order", or `cut --order game-top`).
 
 The cam is found automatically: a small face that stays in the same spot near the side of the frame
 in most sampled frames, unlike game characters or a presenter in a normal video. A round cam is
@@ -17,7 +19,9 @@ from .common import H, W, imwrite, open_video
 from .reframe import _detector, _faces
 
 TOP_H = 1150                 # gameplay panel height (of 1920); the cam panel gets the rest
-CAP_GAP = 10                 # caption line sits just below the seam
+ORDERS = ('face_top', 'game_top')     # which of the two is on top
+CAP_GAP = 10                 # the caption line sits just inside the lower picture's side of the seam in game_top,
+                             # the upper one's in face_top: this far from it
 CAM_MARGINS = {'left': 50, 'right': 50, 'top': 50, 'bottom': 30}   # free space kept around the cam in its
                              # panel; the top one keeps the captions clear (the owner's choice, 2026-11-21; it was
                              # 60/60/90/30). settings.json "facecam_margins" changes them
@@ -227,6 +231,12 @@ def margins(value=None):
     return m
 
 
+def order_name(value):
+    """'face_top' or 'game_top' from a setting or a saved value ("game-top", "Game Top"), else None."""
+    name = str(value or '').strip().lower().replace('-', '_').replace(' ', '_')
+    return name if name in ORDERS else None
+
+
 def from_settings(box, src_w, src_h):
     """settings.json "facecam" (fractions of the frame) -> px box."""
     return {'x': box['x'] * src_w, 'y': box['y'] * src_h, 'w': box['w'] * src_w, 'h': box['h'] * src_h,
@@ -239,10 +249,14 @@ def clamp(cam, src_w, src_h):
     return {**cam, 'x': x, 'y': y, 'w': w, 'h': h}
 
 
-def geometry(cam, src_w, src_h, margin=None):
+def geometry(cam, src_w, src_h, margin=None, order='game_top'):
     """Where everything goes in the 1080x1920 frame. The cam grows evenly (never stretched) until one side reaches
     the free space kept around it (`margin`, see margins()), and sits in the middle of that room: a 16:9 cam fills
-    the width, a round or 4:3 one the height."""
+    the width, a round or 4:3 one the height.
+
+    `order` "face_top": the cam's panel is the top one. The margins turn around with it ("top" is the one towards
+    the seam, "bottom" the one at the outer edge), and a cam that doesn't fill the height sits near the seam, away
+    from the apps' buttons at the top."""
     m = margin or CAM_MARGINS
     bot_h = H - TOP_H
     gw = min(src_w, int(src_h * W / TOP_H) // 2 * 2)          # gameplay crop, full height
@@ -254,9 +268,11 @@ def geometry(cam, src_w, src_h, margin=None):
     room_w, room_h = W - m['left'] - m['right'], bot_h - m['top'] - m['bottom']
     s = min(room_w / cam['w'], room_h / cam['h'])
     cw, ch = int(cam['w'] * s) // 2 * 2, int(cam['h'] * s) // 2 * 2
-    return {'gx': gx, 'gw': gw, 'bot_h': bot_h, 'cam_w': cw, 'cam_h': ch,
-            'cam_x': m['left'] + (room_w - cw) // 2, 'cam_y': m['top'] + (room_h - ch) // 2,
-            'caption_y': TOP_H + CAP_GAP}
+    face_top = order == 'face_top'
+    return {'gx': gx, 'gw': gw, 'bot_h': bot_h, 'cam_w': cw, 'cam_h': ch, 'order': 'face_top' if face_top else 'game_top',
+            'cam_x': m['left'] + (room_w - cw) // 2,
+            'cam_y': bot_h - m['top'] - ch if face_top else m['top'] + (room_h - ch) // 2,
+            'caption_y': bot_h - CAP_GAP if face_top else TOP_H + CAP_GAP}
 
 
 def mask_png(path, w, h):
@@ -299,7 +315,8 @@ def filter_chain(inp, label, cam, g, src_w, src_h, fps, mask_label=None, segment
     else:
         parts.append(f'[{p}c]{cam_crop},setsar=1[{p}cam]')
     parts.append(f"[{p}bg][{p}cam]overlay={g['cam_x']}:{g['cam_y']}:shortest=1[{p}bot]")
-    parts.append(f'[{p}top][{p}bot]vstack=inputs=2,setsar=1,fps={fps},format=yuv420p[{label}]')
+    upper, lower = ('bot', 'top') if g.get('order') == 'face_top' else ('top', 'bot')   # [..bot] is the cam's panel
+    parts.append(f'[{p}{upper}][{p}{lower}]vstack=inputs=2,setsar=1,fps={fps},format=yuv420p[{label}]')
     return ';'.join(parts)
 
 

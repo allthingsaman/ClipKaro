@@ -192,7 +192,7 @@ def main():
         print('-> this video is already vertical or square: nothing gets cropped away, no sheets needed')
         return
     if project.get('facecam') and (settings().get('layout', 'auto') != 'crop'):
-        print('-> facecam layout: the gameplay is shown on top, so the crop sheets do not apply')
+        print('-> facecam layout: the webcam and the gameplay are stacked, so the crop sheets do not apply')
     want = {int(x) for x in a.clips.split(',')} if a.clips else None
     words = load_json(pdir / 'transcript' / 'words.json') or []
     out_dir = pdir / 'frames'

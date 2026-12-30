@@ -4751,3 +4751,137 @@ class EagleEye(unittest.TestCase):
 def eagleeye_fps():
     from clipper import eagleeye
     return eagleeye.FPS
+
+
+class FaceOnTop(unittest.TestCase):
+    """CK-009: the webcam on top and the game below is the default; "game_top" is the picture of before."""
+    CAMS = {'round': {'x': 1580, 'y': 378, 'w': 324, 'h': 324, 'shape': 'circle'},
+            'wide': {'x': 1458, 'y': 410, 'w': 462, 'h': 260, 'shape': 'rect'},        # 16:9
+            'four_three': {'x': 40, 'y': 700, 'w': 400, 'h': 300, 'shape': 'rect'}}
+    # the filter text the code before CK-009 (5c82b47) really produced for these cams: round, 16:9, two framings
+    BEFORE_HEAD = ('[0:v]split=3[v0_g][v0_b][v0_c];[v0_g]crop=1014:1080:{gx}:0,scale=1080:1150:flags=lanczos,'
+                   'setsar=1[v0_top];[v0_b]scale=1080:770:force_original_aspect_ratio=increase,crop=1080:770,'
+                   'boxblur=30:3,eq=brightness=-0.12,setsar=1[v0_bg];')
+    BEFORE_TAIL = '[v0_top][v0_bot]vstack=inputs=2,setsar=1,fps=30,format=yuv420p[v0]'
+    SEGMENTS = [(0, 4, {'x': 1500, 'y': 420, 'w': 320, 'h': 180}), (4, 9, {'x': 1460, 'y': 412, 'w': 400, 'h': 224})]
+
+    def chains(self, order):
+        from clipper import facecam
+        m = facecam.margins()
+        out = {}
+        for name, cam, kw in (('round', self.CAMS['round'], {'mask_label': 'mask0'}), ('wide', self.CAMS['wide'], {}),
+                              ('seg', self.CAMS['wide'], {'segments': self.SEGMENTS})):
+            g = facecam.geometry(cam, 1920, 1080, m, order)
+            out[name] = facecam.filter_chain('0:v', 'v0', cam, g, 1920, 1080, 30, **kw)
+        return out
+
+    def test_game_top_is_the_filter_of_before_letter_for_letter(self):
+        got = self.chains('game_top')
+        self.assertEqual(got['round'], self.BEFORE_HEAD.format(gx=452) +
+                         '[v0_c]crop=324:324:1580:378,scale=690:690:flags=lanczos,format=rgba[v0_cam0];'
+                         '[v0_cam0][mask0]alphamerge[v0_cam];[v0_bg][v0_cam]overlay=195:50:shortest=1[v0_bot];'
+                         + self.BEFORE_TAIL)
+        self.assertEqual(got['wide'], self.BEFORE_HEAD.format(gx=444) +
+                         '[v0_c]crop=462:260:1458:410,scale=980:550:flags=lanczos,setsar=1[v0_cam];'
+                         '[v0_bg][v0_cam]overlay=50:120:shortest=1[v0_bot];' + self.BEFORE_TAIL)
+        self.assertEqual(got['seg'], '[0:v]setpts=PTS-STARTPTS,' + self.BEFORE_HEAD.format(gx=444)[len('[0:v]'):] +
+                         '[v0_c]split=2[v0_c0][v0_c1];[v0_c0]trim=end=4.0000,setpts=PTS-STARTPTS,crop=320:180:1500:420,'
+                         'scale=980:550:flags=lanczos,setsar=1[v0_s0];[v0_c1]trim=start=4.0000,setpts=PTS-STARTPTS,'
+                         'crop=400:224:1460:412,scale=980:550:flags=lanczos,setsar=1[v0_s1];'
+                         '[v0_s0][v0_s1]concat=n=2:v=1:a=0[v0_cam];[v0_bg][v0_cam]overlay=50:120:shortest=1[v0_bot];'
+                         + self.BEFORE_TAIL)
+
+    def test_face_top_stacks_the_cam_first(self):
+        for text in self.chains('face_top').values():
+            self.assertIn('[v0_bot][v0_top]vstack', text)
+
+    def test_both_orders_for_every_webcam_shape(self):
+        from clipper import facecam
+        for name, cam in self.CAMS.items():
+            for order in facecam.ORDERS:
+                g = facecam.geometry(cam, 1920, 1080, facecam.margins(), order)
+                cam_top = 0 if order == 'face_top' else facecam.TOP_H      # the panel's y in the clip
+                y0 = cam_top + g['cam_y']
+                seam = g['bot_h'] if order == 'face_top' else facecam.TOP_H
+                with self.subTest(cam=name, order=order):
+                    self.assertGreaterEqual(g['cam_x'], 0)
+                    self.assertLessEqual(g['cam_x'] + g['cam_w'], 1080)
+                    self.assertGreaterEqual(g['cam_y'], 0)
+                    self.assertLessEqual(g['cam_y'] + g['cam_h'], g['bot_h'])
+                    self.assertEqual(g['order'], order)
+                    self.assertEqual(g['caption_y'], seam - 10 if order == 'face_top' else seam + 10)
+                    # the caption line's middle is outside the cam's picture, 50 px from the seam
+                    if order == 'face_top':
+                        self.assertEqual(seam - (y0 + g['cam_h']), 50)
+                        self.assertLess(y0 + g['cam_h'], g['caption_y'])
+                    else:
+                        self.assertGreaterEqual(y0 - seam, 50)
+                        self.assertGreater(y0, g['caption_y'])
+        wide = facecam.geometry(self.CAMS['wide'], 1920, 1080, order='face_top')
+        self.assertEqual((wide['cam_w'], wide['cam_h'], wide['cam_y']), (980, 550, 170))     # near the seam
+        rnd = facecam.geometry(self.CAMS['round'], 1920, 1080, order='face_top')
+        self.assertEqual((rnd['cam_w'], rnd['cam_h'], rnd['cam_y']), (690, 690, 30))
+
+    def test_the_order_message_then_video_then_setting(self):
+        from clipper.common import DEFAULT_SETTINGS, save_json
+        self.assertEqual(DEFAULT_SETTINGS['facecam_order'], 'face_top')
+        with tempfile.TemporaryDirectory() as d:
+            pdir = Path(d)
+            with mock.patch.object(cut, 'settings', return_value={'facecam_order': 'face_top'}):
+                self.assertEqual(cut.facecam_order(pdir, {})[0], 'face_top')
+                self.assertEqual(cut.facecam_order(pdir, {}, 'game-top')[0], 'game_top')                  # message
+                self.assertEqual(cut.facecam_order(pdir, {'facecam_order': 'game_top'})[0], 'game_top')   # video
+                self.assertEqual(cut.facecam_order(pdir, {'facecam_order': 'game_top'}, 'face-top')[0], 'face_top')
+            with mock.patch.object(cut, 'settings', return_value={'facecam_order': 'game_top'}):
+                self.assertEqual(cut.facecam_order(pdir, {})[0], 'game_top')                              # setting
+                self.assertEqual(cut.facecam_order(pdir, {'facecam_order': 'face_top'})[0], 'face_top')
+            with mock.patch.object(cut, 'settings', return_value={'facecam_order': 'sideways'}), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(cut.facecam_order(pdir, {})[0], 'face_top')
+            # an old project: clips in the webcam layout, no order saved anywhere: the game stays on top
+            with mock.patch.object(cut, 'settings', return_value={'facecam_order': 'face_top'}):
+                save_json(pdir / 'clips' / '01-a.json', {'layout': 'facecam', 'caption_y': 1160})
+                self.assertEqual(cut.facecam_order(pdir, {})[0], 'game_top')
+                self.assertEqual(cut.facecam_order(pdir, {}, 'face-top')[0], 'face_top')
+                # project.json lost its order (the video fetched again): the newest clip still says it
+                save_json(pdir / 'clips' / '02-b.json', {'layout': 'facecam', 'facecam_order': 'face_top'})
+                os.utime(pdir / 'clips' / '01-a.json', (1, 1))
+                self.assertEqual(cut.facecam_order(pdir, {})[0], 'face_top')
+
+    def test_cut_saves_the_order_in_the_project(self):
+        from clipper.common import load_json
+        with tempfile.TemporaryDirectory() as d:
+            pdir, out = Path(d), io.StringIO()
+            info = {'width': 1920, 'height': 1080, 'duration': 600}
+            project = {'facecam': self.CAMS['wide']}
+            with mock.patch.object(cut, 'settings', return_value={}), contextlib.redirect_stdout(out):
+                fc = cut.facecam_layout(pdir, project, 'v.mp4', info, 'auto', 'game-top')
+                self.assertEqual(fc['g']['order'], 'game_top')
+                self.assertEqual(load_json(pdir / 'project.json')['facecam_order'], 'game_top')
+                fc = cut.facecam_layout(pdir, load_json(pdir / 'project.json'), 'v.mp4', info, 'auto')
+                self.assertEqual(fc['g']['order'], 'game_top')
+            self.assertIn('Game on top, face below', out.getvalue())
+
+    def test_text_stays_off_the_face(self):
+        st = {'font': plan.LATIN_FONT[0], 'font_file': plan.LATIN_FONT[1], 'size': 96, 'outline': 8, 'spacing': 1, 'y': 760}
+        words = sentence('the police are here now run', 0.0)
+        caps = [{'start': 0.0, 'end': 2.2, 'y': 760, 'words': [{'text': 'POLICE'}]}]
+        shots = [{'t0': 0.0, 't1': 8.0, 'mode': 'facecam'}]
+        got, missing = plan.emoji_marks([['police', '🚨']], words, caps, shots, {}, 760, 8.0, st, face_top=True)
+        self.assertEqual(len(got), 1, missing)
+        self.assertGreater(got[0]['y'] - plan.EMOJI_SIZE / 2, 770)             # below the caption, over the game
+        hook = plan.hook_title('Police ne pakad liya', 8.0, shots, {}, caps, True, st, face_panel=770)
+        self.assertGreaterEqual(hook['y'] - hook['h'] / 2, 760 + layout.CAP_H / 2)    # under the captions
+        self.assertLessEqual(hook['y'] + hook['h'] / 2, layout.SAFE_BOTTOM)
+        before = plan.hook_title('Police ne pakad liya', 8.0, shots, {}, caps, True, st)
+        self.assertEqual(before['y'], layout.TITLE_LINES[0])                   # game on top: as before
+
+    def test_broll_and_label_go_under_the_webcam(self):
+        from clipper import broll
+        meta = {'parts': [[0.0, 10.0]], 'duration': 10.0}
+        clip = {'broll': [{'at': 2.0, 'pick': 'a', 'fit': True}]}
+        found = {'0': [{'id': 'a', 'type': 'image', 'file': 'x.jpg', 'credit': 'c'}]}
+        with mock.patch.object(broll, '_cands', side_effect=lambda e: e or []):
+            self.assertTrue(broll.pieces(clip, dict(meta, facecam_order='face_top'), found)[0]['low'])
+            self.assertNotIn('low', broll.pieces(clip, meta, found)[0])
+        self.assertGreater(broll.FIT_TOP_LOW, 770)

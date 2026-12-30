@@ -23,6 +23,8 @@ DEFAULT_SETTINGS = {
     'hinglish_captions': 'roman',  # roman ("aaj hum baat karenge") | devanagari ("आज हम बात करेंगे")
     'layout': 'auto',              # auto (facecam layout when a webcam overlay is found) | facecam | crop
     'facecam': None,               # optional fixed cam box: {"x","y","w","h" (fractions), "shape": "circle"|"rect"}
+    'facecam_order': 'face_top',   # face_top: webcam on top, game below (CK-009) | game_top: game on top, as before.
+                                   # A video keeps the order it was first cut with (project.json); `cut --order` changes it
     'facecam_margins': {'left': 50, 'right': 50, 'top': 50, 'bottom': 30},   # free space (px of the 1080x1920
                                    # clip) around the cam in its panel; it grows until one side reaches it (the
                                    # owner's choice, 2026-11-21); {"left": 60, "right": 60, "top": 90, "bottom": 30}

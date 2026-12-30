@@ -18,6 +18,7 @@ import struct
 from pathlib import Path
 
 from .common import FPS, H, W, has_devanagari, is_sentence_end, norm_token
+from .facecam import TOP_H
 from . import hookfirst as hf
 from . import layout
 from . import sfx as sfxlib
@@ -49,6 +50,7 @@ PUNCH = [1.16, 1.22, 1.13, 1.2]
 DRIFT = 0.03
 OPEN_SCALE, OPEN_FRAMES = 1.18, 9
 SNAP_FRAMES = 8
+JUMP_UNDER_FACE = 110     # the "LATER" label's centre this far under the webcam's panel when it is on top (CK-009)
 JUMP_GAP = 1.2     # a jump cut (a pause cut out) changes the zoom when the last change is this long ago
 CUT_GAP = 2.8      # a camera cut changes the zoom only this long after the last change, like any other beat;
                    # sooner (anime, trailers: a cut every second) the framing just follows the new face
@@ -577,9 +579,10 @@ def hook_lines(text, style):
     return lines, max(int(style['size'] * 0.6), int(style['size'] * limit / wid))
 
 
-def hook_title(text, duration, shots, faces, caps, upper, style, cam=None, fps=FPS):
+def hook_title(text, duration, shots, faces, caps, upper, style, cam=None, fps=FPS, face_panel=0):
     """{'lines', 'start', 'end', 'y', 'size', 'font', 'font_file'} for the first seconds, placed in the upper
-    part of the frame clear of faces and of the captions shown meanwhile; None without a text."""
+    part of the frame clear of faces and of the captions shown meanwhile; None without a text. `face_panel`: the
+    height of the webcam's panel when it is the top one (CK-009): the title then goes below it, over the game."""
     text = ' '.join((text or '').split())
     if not text or duration < 4:
         return None
@@ -591,6 +594,8 @@ def hook_title(text, duration, shots, faces, caps, upper, style, cam=None, fps=F
              for b in layout.zoomed(layout.margins((faces or {}).get(i, []), layout.TITLE_TOP),
                                     cam, fps, max(0, sh['t0']), min(end, sh['t1']))]
     avoid = [(g.get('y', style['y']), layout.CAP_H) for g in caps if g['start'] < end]
+    if face_panel:
+        avoid.append((face_panel / 2, face_panel))
 
     def fit(factor, lines_y):
         st = {'font': font, 'font_file': font_file, 'size': int(HOOK_SIZE * factor), 'spacing': 1, 'outline': 18}
@@ -601,22 +606,26 @@ def hook_title(text, duration, shots, faces, caps, upper, style, cam=None, fps=F
         return free, {'lines': lines, 'start': 0.0, 'end': round(end, 2), 'y': int(y), 'size': size, 'h': int(h),
                       'font': font, 'font_file': font_file}
     # the top of the frame, smaller if it must; then lower, over the chest; else the spot covering least
-    for factor, lines_y in ((1.0, layout.TITLE_LINES[:4]), (0.85, layout.TITLE_LINES[:4]),
-                            (0.72, layout.TITLE_LINES[:4]), (1.0, layout.TITLE_LINES[4:])):
+    lines = layout.TITLE_LINES_LOW if face_panel else layout.TITLE_LINES
+    tries = ((1.0, lines), (0.85, lines), (0.72, lines)) if face_panel else \
+        ((1.0, lines[:4]), (0.85, lines[:4]), (0.72, lines[:4]), (1.0, lines[4:]))
+    for factor, lines_y in tries:
         free, hk = fit(factor, lines_y)
         if free:
             return hk
-    return fit(1.0, layout.TITLE_LINES)[1]
+    return fit(0.72 if face_panel else 1.0, lines)[1]
 
 
 EMOJI_SIZE = 150          # px
 EMOJI_HOLD = 1.3          # seconds on screen after its word starts
 
 
-def emoji_marks(marks, words, caps, shots, faces, default_y, duration, style=None, cam=None, fps=FPS, hook=None):
+def emoji_marks(marks, words, caps, shots, faces, default_y, duration, style=None, cam=None, fps=FPS, hook=None,
+                face_top=False):
     """clips.json "emoji": [[word as said or as captioned, "💰"], ...] -> [{'char', 't0', 't1', 'x', 'y', 'size'}]:
     the picture from the first time its word is said, above the caption line, or beside it, or below it
-    (in gameplay with a cam, beside it first: the game's own subtitles sit above the seam):
+    (in gameplay with a cam, beside it first: the game's own subtitles sit above the seam; with the face on top,
+    `face_top`, below it first, over the game, away from the face):
     the first of those spots that covers no face and stays inside the apps' safe zone. When every spot
     covers a face the emoji is left out. One at a time; at most 3. Marks whose word isn't said in the
     clip are skipped (listed in 'missing')."""
@@ -652,8 +661,14 @@ def emoji_marks(marks, words, caps, shots, faces, default_y, duration, style=Non
         above = [(W / 2, cy - layout.CAP_H / 2 - half - 10)]
         beside = [(W / 2 + line_w / 2 + half + 10, cy), (W / 2 - line_w / 2 - half - 10, cy)]
         below = [(W / 2, cy + layout.CAP_H / 2 + half + 10)]
-        # gameplay with a cam: the game shows its own subtitles right above the seam, so beside comes first
-        spots = beside + above + below if (sh or {}).get('mode') == 'facecam' else above + beside + below
+        # gameplay with a cam: game on top, the game shows its own subtitles right above the seam, so beside comes
+        # first; face on top, above the captions is the face, so below (the game) comes first
+        if (sh or {}).get('mode') != 'facecam':
+            spots = above + beside + below
+        elif face_top:
+            spots = below + beside + above
+        else:
+            spots = beside + above + below
         for x, y in spots:
             x0, x1, y0, y1 = x - half, x + half, y - half, y + half
             inside = W / 2 - layout.SAFE_W / 2 <= x0 and x1 <= W / 2 + layout.SAFE_W / 2 and \
@@ -735,12 +750,14 @@ def build(meta, brand, opts):
         if fs > 0 and not g.get('cont') and split_at(fs - 1) != split_at(fs):
             g['nolead'] = True          # its one-frame early start would fall in the other layout
     faces = opts.get('faces')
+    face_top = meta.get('layout') == 'facecam' and meta.get('facecam_order') == 'face_top'       # CK-009
+    face_panel = H - TOP_H if face_top else 0
     if safe:                            # move off a face (tight close-ups), once per shot
         safe_caption_y(caps, meta.get('shots', []), faces, style['y'], opts.get('caption_y_fixed'), cam, fps)
     hook = hook_title(opts.get('hook_text'), meta['duration'], meta.get('shots', []), faces, caps,
-                      upper, style, cam, fps) if opts.get('hook', False) else None
+                      upper, style, cam, fps, face_panel) if opts.get('hook', False) else None
     emoji, emoji_missing = emoji_marks(opts.get('emoji'), meta['words'], caps, meta.get('shots', []), faces,
-                                       style['y'], meta['duration'], style, cam, fps, hook) if caps else ([], [])
+                                       style['y'], meta['duration'], style, cam, fps, hook, face_top) if caps else ([], [])
     return {
         'fps': fps, 'width': W, 'height': H,
         'duration': meta['duration'], 'frames': len(cam),
@@ -755,6 +772,7 @@ def build(meta, brand, opts):
                         whoosh=opts.get('whoosh', True)),
         'labels': jump_labels(long_jumps(meta), meta['duration'], upper) if opts.get('jump_label') else [],
         'hook': hook, 'safe': safe,
+        **({'jump_y': face_panel + JUMP_UNDER_FACE} if face_top else {}),      # the "LATER" label: off the face
         'emoji': emoji, 'emoji_missing': emoji_missing,
         'transitions': transitions,
     }

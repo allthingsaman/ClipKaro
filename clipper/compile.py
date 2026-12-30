@@ -42,7 +42,8 @@ MAX_GAIN = 12.0
 SHEET_FRAMES = 12            # frames in a moment's frame sheet (one a second, or spread over a longer moment)
 LANDSCAPE_FROM = 90.0        # longer compilations also get a landscape copy (the owner's choice)
 COPY_KEYS = ('kind', 'channel', 'channel_url', 'width', 'height', 'live_status', 'was_live', 'categories',
-             'language', 'asr_model', 'asr_device', 'facecam', 'video_kind')
+             'language', 'asr_model', 'asr_device', 'facecam', 'facecam_order',
+             'video_kind')
 
 
 def run(*cmd):

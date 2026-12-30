@@ -245,6 +245,7 @@ def hook_style(plan):
 
 BROLL_CREDIT_SIZE = 30         # b-roll credit ("Trailer: <channel>"), under the apps' top bar (v2.14)
 BROLL_CREDIT_Y = 250
+BROLL_CREDIT_Y_LOW = 835       # a "fit" picture shown over the game (face on top, CK-009): just above it
 
 
 def credit_style(plan):
@@ -361,13 +362,16 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         text = '\\N'.join(line.replace('{', '(').replace('}', ')') for line in hk['lines'])
         events.append(f"Dialogue: 2,{t(hk['start'])},{t(hk['end'])},Hook,,0,0,0,,"
                       f"{{\\pos({fw // 2},{hk['y']})\\fad(90,260)\\fscx86\\fscy86\\t(0,170,0.5,\\fscx100\\fscy100)}}{text}")
+    if (fw, fh) == (W, H):
+        jump_y = plan.get('jump_y', jump_y)  # face on top (CK-009): the label goes under the webcam
     for lb in plan.get('labels', []):        # "27 MIN LATER" at a jump across time (optional)
         events.append(f"Dialogue: 1,{t(lb['start'])},{t(lb['end'])},Jump,,0,0,0,,"
                       f"{{\\pos({fw // 2},{jump_y})\\fad(120,250)}}{lb['text']}")
     cr = plan.get('credit')
     for b in plan.get('broll') or []:        # b-roll (v2.14): its source, small, at the top while it shows
         text = b['credit'].replace('\\', '/').replace('{', '(').replace('}', ')')
-        events.append(f"Dialogue: 3,{t(b['t0'])},{t(b['t1'])},Broll,,0,0,0,,{{\\pos({fw // 2},{BROLL_CREDIT_Y})}}{text}")
+        by = BROLL_CREDIT_Y_LOW if b.get('fit') and b.get('low') else BROLL_CREDIT_Y
+        events.append(f"Dialogue: 3,{t(b['t0'])},{t(b['t1'])},Broll,,0,0,0,,{{\\pos({fw // 2},{by})}}{text}")
     if cr:                                   # "(C) Channel": in its corner, the whole clip (not the outro)
         text = cr['text'].replace('\\', '/').replace('{', '(').replace('}', ')')
         events.append(f"Dialogue: 3,{t(0)},{t(plan['duration'])},Credit,,0,0,0,,"

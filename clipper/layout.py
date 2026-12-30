@@ -172,3 +172,6 @@ def caption_lines(default_y, mode):
 # hook title centre lines: the top part of the frame first; lower (over the chest, above the captions)
 # only when every upper line would cover a face
 TITLE_LINES = [400, 320, 500, 620, 760, 900, 1000]
+# webcam layout with the face on top (CK-009): the upper part is the face, so the title goes under the captions,
+# over the game
+TITLE_LINES_LOW = [940, 1000, 1060, 1140, 1220, 1300]

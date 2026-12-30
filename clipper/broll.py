@@ -37,6 +37,7 @@ UA = 'ClipKaro/2.14 (local video tool; https://github.com/allthingsaman/ClipKaro
 CACHE = OUTPUT / '.cache' / 'broll'
 KINDS = ('film', 'place', 'person', 'thing', 'stock')
 FIT_TOP = 0.16             # a "fit" picture sits this far down (under the credit), above the captions
+FIT_TOP_LOW = 880          # ... and here (px of 1920) when the webcam is on top (CK-009): over the game, not the face
 
 
 def _get(url, params=None, timeout=30):
@@ -269,7 +270,8 @@ def pieces(clip, meta, found):
         ln = max(0.8, min(float(m.get('len') or 2.5), cap, meta['duration'] - t0))
         out.append({'t0': round(t0, 3), 't1': round(t0 + ln, 3), 'type': c['type'], 'file': c['file'],
                     'start': c.get('start', 0.0), 'credit': c['credit'], 'crop': c.get('crop'),
-                    'fit': bool(m.get('fit'))})
+                    'fit': bool(m.get('fit')),
+                    **({'low': True} if meta.get('facecam_order') == 'face_top' else {})})
     out.sort(key=lambda x: x['t0'])
     keep = []
     for p in out:                              # never two at once
@@ -287,9 +289,10 @@ def frames(piece, fps, size):
     n = int(round((piece['t1'] - piece['t0']) * fps))
     pre = f"crop={piece['crop']}," if piece.get('crop') else ''
     if piece.get('fit'):
+        down = FIT_TOP_LOW if piece.get('low') else int(H * FIT_TOP)
         look = (f"split[a][b];[a]scale={W // 4}:{H // 4}:force_original_aspect_ratio=increase,crop={W // 4}:{H // 4},"
                 f"boxblur=12:2,eq=brightness=-0.12,scale={W}:{H}[bg];[b]scale={W}:{H}:force_original_aspect_ratio="
-                f"decrease[fg];[bg][fg]overlay=(W-w)/2:min((H-h)/2\\,{int(H * FIT_TOP)})")
+                f"decrease[fg];[bg][fg]overlay=(W-w)/2:min((H-h)/2\\,{down})")
     else:
         look = f'scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}'
     if piece['type'] == 'image' and not piece.get('fit'):
