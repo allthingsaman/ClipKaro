@@ -1518,7 +1518,8 @@ screens, "more clips", the honesty note).
 second) and `scene_scores` (camera cuts at a piece's edges) are short ffmpeg reads that don't depend on each other,
 and most of the time `cut` spent before encoding. Up to `SCANS` (4 with 8+ cores, 2 with 4+) run at once, held by one
 semaphore, each about 250 MB; with less than 3 GB free (`scans_at_once`) or in live clipping, one after the other.
-The clips are prepared in parallel the same way; their messages keep the order of clips.json.
+The clips are prepared in parallel the same way; their messages keep the order of clips.json. The gain is small on a
+60 fps stream, where one read already fills the processor: 10 clips in 30 s instead of 36.
 
 ### 5.12 Rendering and encoding (`edit.render_python`, `edit.render_remotion`)
 - **python engine** (default): ffmpeg decodes the cut clip, OpenCV applies the camera (scale around

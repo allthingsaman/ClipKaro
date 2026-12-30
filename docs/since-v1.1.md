@@ -370,8 +370,9 @@ changed. Only new ones were added.
 
 - ⬆ **`cut` starts sooner** *(CK-008 phase 2, 2026-12-30, not released yet)*. Before it makes a clip, `cut` reads bits
   of the source to see what moves in a quiet second and whether a camera cut sits at a piece's edge. These reads ran
-  one after the other (about 5 seconds a clip); now up to 4 run side by side, one at a time when less than 3 GB of
-  memory is free or while live clipping. The same reads, so the same answers.
+  one after the other (about 4 to 5 seconds a clip); now up to 4 run side by side, one at a time when less than 3 GB
+  of memory is free or while live clipping. The same reads, so the same answers. The gain is small: 10 clips of a
+  60 fps stream took 30 seconds instead of 36.
 
 - ⬆ **`cut` makes two clips at once** *(CK-008 phase 2, 2026-12-30, not released yet)*. With an NVIDIA card, 4+
   processor cores and enough free memory: about a sixth faster than one after the other. The same clips, and each
