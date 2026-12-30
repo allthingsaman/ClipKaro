@@ -89,6 +89,9 @@ sounds/*
 # your own background music (python run.py music): only the README is on GitHub
 music/*
 !music/README.md
+# your own memes (memes/<feeling>/), for decorated gaming clips: never part of the project
+memes/
+
 # your logos, outros and credit texts (brand/, and a folder per brand inside it): yours, not part of the project
 brand/*
 !brand/README.txt

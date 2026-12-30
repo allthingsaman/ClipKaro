@@ -110,6 +110,8 @@ DEFAULT_SETTINGS = {
                                    # corners: a square avatar, a photo) is made round, a wide one a pill (v2.17);
                                    # a logo with a shape of its own (see-through corners) stays as it is;
                                    # square: every logo as it is, as before
+    'meme_library': '',            # decorated gaming clips (CK-010): the folder of EditKaro's meme library, read only;
+                                   # '': EditKaro's own place when it is there. Your own: memes/<feeling>/
     'live_brand': None,            # live clipping: the brand (a folder in brand/) whose logo, outro and credit go
                                    # on live clips (v2.16); None: the files right in brand/, as before
     'live_folder': None,           # live clipping: the folder OBS records into (pieces of 10 minutes);

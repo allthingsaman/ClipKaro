@@ -5191,5 +5191,28 @@ class FastListening(unittest.TestCase):
             self.assertIn('fast way', out.getvalue() + str(stop.exception))
 
 
+class Memes(unittest.TestCase):
+    """Memes for decorated gaming clips (CK-010): read only, the library first, then your own folder."""
+
+    def test_memes_from_the_library_and_your_own_folder(self):
+        from clipper import memes
+        with tempfile.TemporaryDirectory() as d:
+            lib, mine = Path(d) / 'lib', Path(d) / 'memes'
+            (lib / 'fun').mkdir(parents=True)
+            (mine / 'fail').mkdir(parents=True)
+            (lib / 'fun' / 'a.mp4').write_bytes(b'x')
+            (mine / 'fail' / 'my-crash.png').write_bytes(b'x')
+            rows = [{'id': 'a', 'kind': 'full', 'feeling': 'fail', 'what': 'a car crash', 'file': 'fun/a.mp4'},
+                    {'id': 'gone', 'kind': 'full', 'feeling': 'fail', 'file': 'fun/a.mp4', 'state': 'gone'},
+                    {'id': 'lost', 'kind': 'full', 'feeling': 'fail', 'file': 'fun/none.mp4'}]
+            (lib / 'things.json').write_text(json.dumps(rows))
+            got = memes.items({'meme_library': str(lib)}, mine)
+            self.assertEqual([r['id'] for r in got], ['a', 'my-crash'])
+            self.assertEqual(memes.offer(got, 'fail', used={'my-crash'})[0]['id'], 'my-crash')
+            self.assertEqual([r['id'] for r in memes.offer(got, words='what a car')], ['a'])
+            self.assertEqual(memes.get('a', got)['path_here'], str((lib / 'fun' / 'a.mp4').resolve()))
+            self.assertIsNone(memes.get('nothing', got))
+
+
 if __name__ == '__main__':
     unittest.main()
