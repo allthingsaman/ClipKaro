@@ -240,6 +240,31 @@ ending screen, and builds clips around **your** commentary and reactions, not th
 lines. Game characters' lines get **no captions** (the game shows its own subtitles, so they'd appear
 twice); their sound stays, and a great game scene can still be in a clip.
 
+<a id="decorated"></a>
+
+### 🎉 Gaming clips with a little extra (not released yet)
+
+<p align="center">
+  <img src="docs/media/decorated.gif" alt="The same GTA 6 clip twice, side by side: on the left plain, on the right the picture turns grey for two seconds after the game shows WASTED, while the owner holds his hand over his mouth." width="640">
+</p>
+<p align="center"><sub>Real output from the owner's own GTA 6 stream: plain on the left, decorated on the right.</sub></p>
+
+In gameplay and entertainment videos, ClipKaro can add a little where a moment needs it: a meme, your face made
+large at a big reaction, a frozen or grey moment at a fail, now and then a drawn joke, with a fitting sound. Code
+finds the few moments worth a look, one helper chooses, a second one who didn't choose takes out what doesn't work.
+**Most clips get nothing, on purpose.** On the owner's 2.5-hour stream, 6 of 44 clips got something.
+
+- **Where:** gameplay, and streams where you mostly watch and react to funny videos. **Never** podcasts, interviews,
+  talks, film reviews, tutorials or any other normal or scripted video.
+- **When:** by itself in standard and advanced mode; in basic mode only when you ask ("with memes"); never in live
+  clipping.
+- **No thanks:** "plain clips" or "no decoration" for one video, `"decorate": "off"` in `settings.json` for good,
+  or switch one added thing off in the Studio.
+- **Memes are not part of ClipKaro.** Without any it still does the large face, the grey and frozen moments. Put
+  your own pictures or short videos in `memes/fail/`, `memes/funny/` ..., or point `"meme_library"` at
+  [EditKaro](https://github.com/allthingsaman/EditKaro)'s library. A piece of a film or show can bring a copyright
+  claim on YouTube; its name goes into the posting text by itself.
+
 ### 💬 Captions that stay off faces and out of the apps' buttons
 
 <p align="center">
@@ -591,6 +616,7 @@ Add your wishes to the same message, in normal words (English, Hindi or Hinglish
 - Caption looks: "box captions" · "karaoke captions" · "minimal captions" · "bold captions" · "comic captions" (classic otherwise)
 - "hook title" (a big 3-6 word title for the first seconds; only when you ask) · "no emojis"
 - "add b-roll" (a picture or a short trailer piece over the speaker when a film, place or person is named)
+- Gaming clips: "plain clips" / "no decoration" (no memes or effects) · in basic mode "with memes" (ask for them)
 - "Brand: mychannel" (that channel's logo, outro and credit) · "no logo" · "no outro" · "no credit"
 - "voice cleaning" (a clean, close voice from a bad mic) · "noise removal" (noise and game sound down, your voice as it is)
 - "eagle eye" (also find the moments the picture shows, on any video or in quick mode) · "no eagle eye"
@@ -647,7 +673,8 @@ it's slow and not recommended for long videos.
 Your defaults are in `settings.json`: the language (`auto`), the speech model (`auto`), whether to
 use the graphics card (`auto`), how Hindi captions are written (`roman` = English letters, or
 `devanagari` = Hindi letters), the gameplay layout (`auto`), whether to ask about deep clips (`ask`),
-the most clips to make when you don't give a number (`20`), hook first (`hook_first`, `auto`; a short
+memes and effects on gaming clips (`decorate`, `auto`) and where the memes are (`meme_library`), the most clips to
+make when you don't give a number (`20`), hook first (`hook_first`, `auto`; a short
 hook played twice, `short_hook`; the flash at the jump back, `hook_jump_cue`), the caption look
 (`caption_look`, `classic`), whether bold, honest takes count extra (`bold_clips`, `boost`; nothing is
 ever censored), rude words written with stars in captions and titles (`star_words`, on), the "©

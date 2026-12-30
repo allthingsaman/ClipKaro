@@ -299,6 +299,16 @@ way for that video.
   looked at in still frames.* Post one clip and look at it **on your phone**: is your face free of buttons and text, and
   can you still read the game's own subtitles? They now sit at the very bottom, where the app writes the title.
 
+### Decorated gaming clips (not released yet, by itself on gaming videos)
+**What it is.** Gameplay and entertainment clips can get a meme, your face large, or a frozen or grey moment. Most
+clips get nothing. "Plain clips" in your message gives none.
+- [ ] 👀 *Claude's test: the whole step once on a copy of your 2 h 34 min GTA 6 stream: 6 of 44 clips got something; six
+  clips rendered and looked at in still frames.* Watch them with sound. Is each addition worth it, is the meme's sound
+  at a good level, and does anything hide something you wanted seen?
+- [ ] 👀 *Claude's test: one unit test only, never clicked in a real browser.* In PostKaro, press **Fix** on a
+  decorated clip: under **Added things**, switch one off, **Make the clip again**: it is gone.
+- [ ] 🧪 *Claude's test: the rules only.* Clip a podcast: no addition anywhere, and no "Added things" in the Studio.
+
 ### Fast listening in basic mode (not released yet, only in basic mode)
 **What it is.** Say "basic mode" for a long Hinglish stream: ClipKaro listens with a smaller, faster speech model to find
 the moments, then hears only the picked clips again carefully for their captions. It can miss a moment that is only a

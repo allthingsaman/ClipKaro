@@ -323,6 +323,15 @@ changed. Only new ones were added.
   - Tested on that stream: 15 new moments; a fresh helper called 4 of them clips, 3 in the hospital shootout and 1
     a garage fight that had been added by hand. It looked at the kayak chase (44:27) and said no.
 
+- ↔ ⚠ **Gaming and entertainment clips get decorated** *(CK-010, 2026-12-30, not released yet)*. Where a moment
+  needs it: a meme, the face large, a frozen or grey moment, rarely a drawn joke, with a sound. Never on podcasts,
+  interviews, talks, film reviews, tutorials or scripted videos, and never in live clipping. Most clips get nothing
+  (6 of 44 on a 2.5-hour GTA 6 stream). It costs more Claude usage: two helpers, about 0.13 million tokens for those
+  44 clips (measured with Sonnet 5.6 helpers), and about 2 minutes of code first. Basic mode does none of it unless
+  asked.
+  - Way back: "plain clips" / "no decoration" for one video, `"decorate": "off"` in settings.json, a switch per
+    added thing in PostKaro's Studio. A clip without additions is planned exactly as before.
+
 - ↔ **Gameplay with a webcam: face on top, game below** *(CK-009, 2026-12-30, not released yet)*. It was the game
   on top and the webcam below; the apps write the title and the channel name over the bottom of a clip, right over
   the face. With the face on top, emojis go below the captions first, and the hook title and the "LATER" label go

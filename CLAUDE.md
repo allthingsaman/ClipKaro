@@ -35,6 +35,11 @@ each downloaded the first time it is asked for (skill section 1). Background mus
 itself for gameplay and live streams in standard and deep mode; only when named ("eagle eye") in quick mode and
 on every other video, in any mode (`parts --eagle-eye yes`; "no eagle eye": `--eagle-eye no`); never in live
 clipping. When `parts` says so, start `run.py eagle <project>` in the background before the readers (skill step 2).
+**Decorated clips** (a meme, the face large, a frozen or grey moment; gameplay and unscripted entertainment only,
+never podcasts, talks, reviews or tutorials): on by itself in standard and deep mode, in quick mode only when the
+message asks, never in live clipping; "no decoration" / "plain clips" (`parts --decorate no`, or `decor --wish no`
+later); settings.json `"decorate": "off"`. After `cut`: `run.py decor <project>` with one `clipkaro-decor` and one
+`clipkaro-decor-check` helper (skill step 4b). "Nothing" is the normal answer for a clip.
 
 ## Rules
 - **Asked to install / set up this repo?** Follow "For AI agents installing ClipKaro" in README.md

@@ -63,6 +63,11 @@ and posting texts, "F******" (unless "no stars": `edit --no-stars`; `references/
 **Only when named** (in any message, or in "My preferences"): **"hook title"** (write `hook_text` for
 each clip, then `edit --hook-title`), a caption look, and **"b-roll"** (step 5b). Without "hook title": no
 `hook_text`; without "b-roll": no `broll` marks.
+**Decorated clips** (gameplay and unscripted entertainment only; never podcasts, interviews, talks, film reviews,
+tutorials or scripted videos): a meme, the face large, a frozen or grey moment where a moment needs it (step 4b).
+On by itself in standard and deep mode; in quick mode **only when the message asks** ("with decoration",
+"decorate them", "with memes": `parts --decorate yes`); never in live clipping. **"No decoration"** / **"plain
+clips"**: `parts --decorate no` (the video remembers it). settings.json `"decorate"`: `"auto"` / `"off"`.
 **Sound cleaning, only when named, in any mode:** **"voice cleaning"** ("clean my voice", "clean the voice",
 "my mic was bad"): `edit --voice-cleaning` (Sidon rebuilds the voice; about as long as the clip; downloads
 493 MB the first time, say so). **"noise removal"** ("remove noise", "background remover", "remove the
@@ -160,6 +165,7 @@ python run.py parts <project> --at-least 10      # or --at-most 5, or --clips 8 
 python run.py parts <project> --deep yes         # record the user's deep-clip answer (yes / no)
 python run.py parts <project> --mode quick       # only when the user asked for quick mode
 python run.py parts <project> --eagle-eye yes    # the message said "eagle eye" ("no eagle eye": --eagle-eye no)
+python run.py parts <project> --decorate no      # "no decoration" / "plain clips" (asked for in quick mode: yes)
 ```
 `parts` remembers the number, the deep answer, the mode and the Eagle Eye word in project.json, and prints
 `-> clips: 3 to 13`, `-> mode: ...`, `-> deep clips: ...` and `-> eagle eye: ...`. When it says
@@ -567,6 +573,36 @@ the emphasis words. Choose the accent like this:
    looks off (e.g. muddy brown or near-grey), override it with a clean colour from the printed
    palette or with `#FFD60A`.
 
+## 4b. Decorate gaming and entertainment clips (after `cut`, before `edit`)
+For **gameplay and unscripted entertainment only**, in standard and deep mode (quick: only when asked; live
+clipping: never). Code narrows the moments, one helper chooses, a fresh one checks:
+```
+python run.py decor <project>        # run it again after each helper: it does the next step by itself
+```
+1. It prints `-> decoration: none (why)` when the video gets none: go on to step 5. **One exception to check:** it
+   says "only gameplay and entertainment videos get it" but the video clearly is gameplay (your own recording has
+   no category), or an unscripted stream where the person mostly watches and reacts to funny videos: `python run.py
+   decor <project> --entertainment yes --why "GTA 6 gameplay, own recording"`, then run it again. In doubt, no. A
+   podcast, interview, talk, film review, tutorial or scripted video is **never** yes, also when it is funny. A game
+   channel's tutorial or talk that the rule let through: `--entertainment no`.
+2. Otherwise it looks at the cut clips (a WASTED screen, a mood sound, what the frames showed, a laugh, a jump in the
+   sound, a big move in the webcam, the end of a thought; a minute or two, no Claude) and writes `decor/packet.txt`
+   with picture sheets. Start **one `clipkaro-decor` helper** for all clips (prompt: the packet's path; without that
+   helper type, a general helper told to follow `.claude/agents/clipkaro-decor.md`, using only Read and Write).
+3. `python run.py decor <project>` again: the picks become `"decor"` marks in clips.json (only what the rules allow)
+   and check sheets are written. Start **one fresh `clipkaro-decor-check` helper** (prompt: `decor/check.txt`'s
+   path; `.claude/agents/clipkaro-decor-check.md`).
+4. `python run.py decor <project>` again: what it takes out is removed. It prints how many clips got something.
+**"Nothing" is the normal answer:** most clips get nothing, and there is no number to reach. Don't add marks to
+make the count up. Say in the report how many clips got something and which kinds. Without a meme library it still
+works (large face, frozen and grey moments, drawn jokes); say in one line: "to add memes, put pictures or short
+videos in `memes/fail/`, `memes/funny/` ..., or point `"meme_library"` at EditKaro's library."
+New clips later ("more clips"): run `decor` again after their `cut`; it looks only at those. A change the user asks
+for ("take the meme off clip 3"): set `"off": true` on that mark in clips.json and `edit --clips 3`. "Choose the
+decoration again": `decor <project> --redo`. "Plain clips" after they were made: `decor <project> --wish no`, then
+`edit`. Short film clips as memes can bring a copyright claim on YouTube: say it once when a meme went in (the
+posting texts get a "Meme clips: ..." line by themselves).
+
 ## 5. Simple edit (optional, recommended)
 ```
 python run.py edit <project>
@@ -706,7 +742,7 @@ clips.json after the last one, and their words are printed. (A video listened th
 `hear-clips <project> --clips ...` first and write the texts from what it prints.) For each: write `caption`, `post` and
 `clarify` as in step 6 of 2a; if it has a `fix?` or `trim?` note, repair it as in the repair round
 (`run.py find`), without a new critic run. Then only for the new clips: `romanize` (Hindi/Hinglish),
-`cut --check --clips 12,13,14`, `cut --clips ...`, `edit --clips ...`, and `post` (it adds them to
+`cut --check --clips 12,13,14`, `cut --clips ...`, `decor` (step 4b, gaming only), `edit --clips ...`, and `post` (it adds them to
 post.json; clips already posted stay as they are). Report them like the others. When `more` says
 nothing is left, say so: a fresh read ("find more clips in this video") is the only way to more.
 

@@ -160,6 +160,11 @@ The owner's favourite gameplay clip: someone promises, boasts or claims ("ye mis
   never trimmed to words, no pause cut inside). `cut` keeps a game-over screen whole by itself.
 - Further apart than one part (about 21 minutes)? That is a deep clip ("boast-fail" thread, deep mode).
 
+## Gaming and entertainment: what can be added later
+After the cut, gameplay and entertainment clips may get a meme, the face large, a frozen or grey moment (skill step
+4b). Pick moments as always: a clip is never chosen, lengthened or padded to make room for an addition, and a weak
+moment stays weak with a meme on it.
+
 ## How many
 `parts` prints the range to make (`-> clips: 3 to 13`):
 - **The user asked for a number** ("at least 10", "at most 5", "give me 8"): follow it exactly.

@@ -2,6 +2,13 @@
 
 ## Next version (not released yet)
 
+- **Gaming clips can get a little extra: a meme, your face large, a frozen or grey moment.** For gameplay and
+  entertainment only, never for podcasts, talks, film reviews or tutorials. Code finds the few moments worth a look,
+  one helper chooses and another one, who didn't choose, takes out what doesn't work. Most clips get nothing, on
+  purpose. On by itself in standard and advanced mode, in basic mode only when you ask, never in live clipping. The
+  price: some Claude usage, about 3,000 tokens a clip on a 2.5-hour stream. Say "plain clips" for one video, or set
+  `"decorate": "off"`. In PostKaro's Studio (0.22.0) every added thing has its own switch. Memes are not part of
+  ClipKaro: put your own in `memes/`, or use EditKaro's library.
 - **Quick (basic) mode gets the words of a long Hindi or Hinglish video sooner.** To find the moments it now
   listens with a smaller, faster speech model. The clips it picks are then heard again the careful way, so their
   captions are as good as before, and nothing is ever captioned from the fast words. The price: the fast model drops

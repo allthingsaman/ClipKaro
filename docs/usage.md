@@ -283,6 +283,39 @@ the words, so such moments could be missed. Eagle Eye looks at the picture too:
   `"eagle_eye": "on"` uses it on every video, in every mode. `"eagle_eye_marks": false` leaves out only the
   gunfire, explosion and crash moments.
 
+### Decorated clips (gaming and entertainment)
+Gameplay and entertainment Shorts often get a little extra at the right second. ClipKaro can add:
+
+| Added thing | When |
+|---|---|
+| a meme (a picture or a very short clip), over the game or the whole picture | it says again what you just said, or answers it |
+| your face large | a big reaction on your webcam |
+| a grey moment | a fail |
+| a frozen picture | a picture worth holding, when nobody speaks |
+| a drawn joke (one line on a card) | rarely |
+
+- **Which videos:** gameplay (YouTube's Gaming category, or a Twitch stream whose categories are games), and streams
+  where you mostly watch and react to funny videos (Claude says so for the video). **Never** podcasts, interviews,
+  talks, film reviews, tutorials or other scripted videos. A "Just Chatting" part of a game stream gets nothing.
+- **When:** by itself in standard and advanced mode. In basic (quick) mode only when you ask: "with memes",
+  "decorate them". Never in live clipping, because those clips are posted without anyone looking first.
+- **How many:** no fixed number. "Nothing" is the normal answer for a clip. On a 2.5-hour GTA 6 stream, 6 of 44
+  clips got something.
+- **What it keeps free:** nothing covers the second in which something happens or your first reaction, a meme never
+  runs over your words, and a second look takes out what doesn't work.
+- **Cost:** about 0.13 million tokens for that stream's 44 clips (about 3,000 a clip), measured with Sonnet 5.6
+  helpers; a bigger model costs more per token. The narrowing before it is code and takes about 2 minutes.
+- **Memes** are not part of ClipKaro. It reads, in this order, the folder in settings.json `"meme_library"`
+  ([EditKaro](https://github.com/allthingsaman/EditKaro)'s library, only read), else EditKaro's own place on this
+  computer when you use EditKaro (there, "fun --fill" collects a first set), and your own files in
+  `memes/<feeling>/` (`fail`, `funny`, `shock`, `sarcasm`, `confused`, `awkward`, `win`, `fear`, `angry`, `sad`,
+  `hype`, `wait`; name a file after what it says or shows). Without any memes the other effects still work.
+  New memes: add files there, or copy a newer library over.
+- **Posting texts:** a meme from a film or show adds a line "Meme clips: ..." by itself. Such a piece can bring a
+  copyright claim on YouTube (usually the ad money then goes to the studio).
+- **No thanks:** "plain clips" or "no decoration" (the video remembers it), `"decorate": "off"` in settings.json,
+  or switch one thing off in PostKaro's Studio (**Added things**). "Take the meme off clip 3" works too.
+
 ### Clean the sound: voice cleaning or noise removal
 For a video whose sound is hard to hear: your mic was off and the laptop's own mic picked you up, the game
 was too loud, a fan or traffic in the room. Neither is on unless you ask, in any mode:
@@ -552,6 +585,8 @@ Claude to change them.
   "credit_corner": "bottom-left",
   "logo_background": "remove",
   "logo_shape": "circle",
+  "decorate": "auto",
+  "meme_library": "",
   "live_brand": null,
   "live_folder": "<your OBS recording folder>",
   "twitch_channel": "<your Twitch channel>",
@@ -667,7 +702,9 @@ python run.py edit <project>                    # 5. the edit → output/<projec
 | `run.py romanize <project>` | `--clips 1,3` |
 | `run.py cut <project>` | `--check`, `--clips 1,3`, `--horizontal`, `--layout auto\|facecam\|crop`, `--order face-top\|game-top` |
 | `run.py brand <project>` | `--accent "#RRGGBB"`, `--text "#RRGGBB"`, `--outline "#RRGGBB"`, `--note "why"`, `--reset` |
-| `run.py edit <project>` | `--clips 2`, `--jump-label` / `--no-jump-label`, `--engine python\|remotion`, `--sfx auto\|light\|none`, `--no-zoom`, `--no-captions`, `--no-upper`, `--caption-y 1270` (bigger number = lower), `--size 96`, `--out <folder>`, `--no-credit`, `--no-logo`, `--no-outro` (`--credit`, `--logo`, `--outro` bring them back), `--brand <name>` (`none`: no brand), `--logo-corner`, `--credit-corner`, `--voice-cleaning` / `--noise-removal` / `--no-sound-cleanup` (the video remembers it), `--keep-db 12\|off` |
+| `run.py edit <project>` | `--clips 2`, `--jump-label` / `--no-jump-label`, `--engine python\|remotion`, `--sfx auto\|light\|none`, `--no-zoom`, `--no-captions`, `--no-upper`, `--caption-y 1270` (bigger number = lower), `--size 96`, `--out <folder>`, `--no-credit`, `--no-logo`, `--no-outro` (`--credit`, `--logo`, `--outro` bring them back), `--brand <name>` (`none`: no brand), `--logo-corner`, `--credit-corner`, `--voice-cleaning` / `--noise-removal` / `--no-sound-cleanup` (the video remembers it), `--keep-db 12\|off`, `--no-decor` (plain clips, this once) |
+| `run.py decor <project>` | decorated gaming clips, after `cut`: run again after each helper step. `--clips 1,3`, `--redo` (choose again), `--wish yes\|no` ("plain clips"), `--entertainment yes\|no --why "..."` (say what kind of video it is) |
+| `run.py memes` | what is in your meme library: `--feeling fail`, `--words "kya hua"` |
 | `run.py brands [name]` | no name: every brand and what it has; a name: check that brand (exit code 1 when it can't be used); `--no-logo`: a brand without a logo passes |
 | `run.py more <project>` | `--add 3` (the next 3 ideas become clips), `--upto 12` (enough for 12 clips), `--pick 2,5` (those from the list) |
 | `run.py qa <project>` | checks every finished clip and writes `qa.txt`: FAIL (fix first) for Hindi letters in Roman captions, captions outside the safe zone, a cut inside a word, loudness far off -14 LUFS, black frames, a stale edit; CHECK for captions over a face, a frozen picture, a flash at the end, a short clip, many words without captions. `--clips 2,5` |

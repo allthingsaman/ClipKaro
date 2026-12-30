@@ -163,6 +163,9 @@ clipper/                     the toolbox (Python)
                   picking hints (whole talk video at fetch) and split screens in two-person shots (cut.two_person)
     learn.py      learn from real views: PostKaro's numbers -> each clip's place on its channel -> report and the
                   critic's weights (gameplay / talk), slowly; critic.merge uses them
+    decor.py      decorated gaming clips (CK-010): who gets them, the rules of place and time, drawing them
+    decorpick.py  `run.py decor`: the moments worth a look, their picture sheets, the picks -> marks, the second look
+    memes.py      the meme library (EditKaro's, read only) and your own memes/<feeling>/
     studio.py     the review studio's helper (PostKaro's Studio page): one clip's facts as JSON; changes -> clips.json /
                   words.json -> cut, edit, qa (and the landscape copy) for that clip; one step of undo
     resolve.py    "export to resolve": a clip as Final Cut Pro 7 XML (pieces on V1/A1, sound effects on A2, pause-cut
@@ -1454,6 +1457,29 @@ and `none` leave them out. `run.py sfx` lists the moods; `sfx add <file> <mood>`
   with `zoompan`); emojis and the ASS captions go on top, and a `Broll` ASS event shows the credit at
   y 250 while it shows. The sound stays the speaker's. `post.build` appends "B-roll: <credits>" to every
   platform's text (YouTube also gets the pictures' Commons pages), once.
+
+### 5.11b-3 Decorated gaming clips (CK-010: `decor.py`, `decorpick.py`, `memes.py`)
+- **Who** (`kind.fun_ok`, `decor.allowed`): YouTube's category Gaming on a live stream or webcam video; a Twitch
+  stream whose category chapters are games for at least half of it (`kind.TWITCH_NOT_GAMES` lists the talking
+  ones); else only project.json `"entertainment": true` with `"entertainment_why"` (`run.py decor --entertainment`).
+  Then: not a live session's piece, not `"wish": {"decorate": false}`, not settings `"decorate": "off"` (unless the
+  wish is true), and in quick mode new marks only with that wish. A clip inside a "Just Chatting" chapter gets none.
+- **Narrowing** (`decorpick.make_packet`, code only): per cut clip, moments from the game-over screens, the mood
+  sounds, frames/events.json, laughter in cues.json, jumps in the clip's own sound, big moves in its webcam panel,
+  and sentences followed by a pause; close ones merged, 2 a clip (a third when strong). For each, `decor.check`
+  says which kinds are legal within 3.6 s and how much quiet room there is. `decor/packet.txt` holds the clips'
+  words, the moments and a short meme list (5 per feeling plus those with the same words); `decor/sheet-NN.jpg`
+  three frames per moment.
+- **Choosing**: one `clipkaro-decor` helper writes `decor/picks.json`. `run.py decor` turns it into clips.json
+  `"decor": [{at, after, kind, len, why, item?, where?, text?, sound?, off?}]` (source seconds; `[]` = looked at),
+  keeps only what `decor.plan` lets through, and writes `decor/check-NN.jpg` + `check.txt`. One fresh
+  `clipkaro-decor-check` helper writes `check.json`; the dropped marks are removed.
+- **Edit** (python engine): `decor.plan` gives the plan `decor` entries and their sound cues; `decor.Painter` draws
+  in the frame loop. The large face is cut from the source video: a square webcam whole, a wide or tall one the
+  square around the face, never stretched. Captions, length and speech are untouched; a clip without marks has the
+  same plan as before. Credits (`memes.credit`) travel in plan.json; `post.build` adds "Meme clips: ..." to the
+  posting texts of the edited clip.
+- **Studio**: `decor` in the clip's facts, switched off with `decor_off` (PostKaro 0.22.0's "Added things").
 
 ### 5.11c The quality check and the tests (`qa.py`, `tests/`)
 `run.py qa` checks every finished clip, from its file and its saved edit plan, and writes `qa.txt`.

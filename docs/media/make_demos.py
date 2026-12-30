@@ -16,6 +16,9 @@ gameplay is from the owner's laptop-mic GTA 6 stream too, with the face on top (
 that project in output/zz-face-on-top (the project's small files and links to its source/, then
 `cut --clips 1` and `edit --clips 1 --no-sound-cleanup`, so the project's own clips stay as they are).
 
+decorated is from a working copy of the owner's GTA 6 stream in output/zz-decor-phase2 (CK-010): clip 35 with
+`run.py decor` marks in edited/, the same clip with `edit --no-decor --out .../plain` next to it.
+
 Kept as they are, made from videos no longer on the laptop: live-clipping (live_demo made it),
 gameplay-friends (it shows the webcam below the game, the order before CK-009), and three from public podcasts on YouTube shown as demos (deep-clip, two-people and
 captions-clear; the owner's pick for the 3.0 README, with the podcast's names painted out of the GIFs).
@@ -48,6 +51,10 @@ def clip_meta(pdir, cid):
 
 def edited(pdir, cid):
     return [f for f in sorted(glob.glob(str(pdir / 'edited' / f'{cid:02d}-*.mp4'))) if '-landscape' not in f][0]
+
+
+def edited_in(folder, cid):
+    return sorted(glob.glob(str(folder / f'{cid:02d}-*.mp4')))[0]
 
 
 def pieces(meta, t0, t1):
@@ -237,6 +244,30 @@ def clip_only(name, mp4, windows, title, credit, labels=(), colors=72, fps=7):
     return out
 
 
+def before_after(name, plain, added, t0, t1, title, credit, labels, fps=8, colors=80, fw=300):
+    """The same stretch of one clip twice, side by side and in step: plain on the left, decorated on the right."""
+    fh, x0, y0, gap = fw * 16 // 9, 16, 52, 24
+    cw, ch = x0 * 2 + fw * 2 + gap, y0 + fh + 46
+    with tempfile.TemporaryDirectory() as tmp:
+        inputs, chains = [], []
+        for k, mp4 in enumerate((plain, added)):
+            inputs += ['-ss', f'{t0:.2f}', '-t', f'{t1 - t0:.2f}', '-i', str(mp4)]
+            chains.append(f'[{k}:v]fps={fps},scale={fw}:{fh}:flags=lanczos,setsar=1[v{k}]')
+        chains.append(f'color=c={BG}:s={cw}x{ch}:r={fps}:d={t1 - t0:.2f}[bg]')
+        draw = [text(tmp, 'title', title, x0, 16, 20), text(tmp, 'credit', credit, x0, ch - 20, 13, '0x8b949e', BODY)]
+        draw += [text(tmp, f'l{k}', s, x0 + k * (fw + gap), y0 + fh + 6, 15, ACCENT if k else 'white', BODY)
+                 for k, s in enumerate(labels)]
+        chains.append(f'[bg][v0]overlay={x0}:{y0}[a];[a][v1]overlay={x0 + fw + gap}:{y0},' + ','.join(draw)
+                      + ',split[g1][g2]')
+        chains.append(f'[g1]palettegen=max_colors={colors}:stats_mode=diff[pal]')
+        chains.append('[g2][pal]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle')
+        out = OUT / f'{name}.gif'
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', *inputs, '-filter_complex', ';'.join(chains),
+                        '-loop', '0', str(out)], check=True)
+    print(f'{out.name}: {out.stat().st_size / 1e6:.1f} MB, {t1 - t0:.0f} s')
+    return out
+
+
 def still_row(name, frames, title, fh=444, gap=24, x0=16, y0=52):
     """Frames side by side, each with a label under it: [(video file, time, label)]. Wide frames keep their shape."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -279,6 +310,11 @@ def demos():
             'gameplay', project('zz-face-on-top'), 1, 0.0, 10.0, 'Gameplay: your face on top, the game below',
             OWN + 'GTA 6 stream', labels=[(0, 5.0, 'The webcam from the corner, big on top'),
                                           (5.0, 10.0, 'The game below, captions between')], colors=72, fps=7),
+        # decorated clips (CK-010): only his own picture turned grey, never a film meme
+        'decorated': lambda: before_after(
+            'decorated', edited_in(project('zz-decor-phase2') / 'plain', 35),
+            edited(project('zz-decor-phase2'), 35), 27.2, 31.4, 'A little extra, where the moment needs it',
+            OWN + 'GTA 6 stream', ('plain', 'decorated: a grey moment at the fail')),
         # hook first: the clip opens on its best line, said later, jumps back with a flash, and ends on it again
         'hook-first': lambda: make(
             'hook-first', zeke, 1, 0, 0, 'Hook first: open on the best line',

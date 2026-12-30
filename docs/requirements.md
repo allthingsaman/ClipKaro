@@ -198,6 +198,12 @@ crashes heard in the sound: 15 more moments on that stream, about 0.06 million t
 | 1 hour | about 0.07-0.13 million ($0.6-1.1) |
 | 2.5 hours | about 0.16-0.26 million ($1.3-2.1) |
 
+**Decorated gaming clips** (gameplay and entertainment videos, standard and deep mode; in quick mode only when
+asked) add two helpers: one chooses, one checks. Measured on the 44 clips of a 2 h 34 min stream (30 December 2026,
+Sonnet 5.6 helpers, new tokens counted from Claude Code's own logs): 0.13 to 0.14 million tokens, about 3,000 a clip
+(the choosing one 0.09-0.11 million, the checking one about 0.035 million), in two runs. A bigger model costs more
+per token. Finding the moments worth a look is code and took about 2 minutes.
+
 **More clips cost more.** Every extra clip idea is judged three times by the critic (about $0.08 an
 idea), every picked clip gets its posting texts, and in gameplay its word check. "No limit" on a
 4-hour stream (160 clips) is about the work of 8-10 standard videos.
