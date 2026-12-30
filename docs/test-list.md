@@ -22,11 +22,13 @@ How it goes (decided 2026-11-23):
   real clipping chat) or only automatic tests cover it.
 - ❓ **Needs your answer.**
 
-Of the 111 checks: **38 ticked** (✅), **26 quick looks** (👀), **46 to test** (🧪) and **1 answer** (❓).
+Of the 113 checks: **38 ticked** (✅), **28 quick looks** (👀), **46 to test** (🧪) and **1 answer** (❓).
 (Hook first, v2.18, was added on 2026-12-10: section 4. v3.1, PostKaro at install and sound effects at setup, on
 2026-12-11: section 3. v3.2, the webcam zoom and 60 fps clips, on 2026-12-19: section 3 too. v3.3, voice cleaning
 and noise removal, on 2026-12-21: section 3 too. v3.4, Eagle Eye, on 2026-12-21 as well, and v3.4.1, long
-fights, on 2026-12-22: section 3 too. v3.4.2, two fixes, on 2026-12-23: nothing new to test.)
+fights, on 2026-12-22: section 3 too. v3.4.2, two fixes, on 2026-12-23: nothing new to test.
+Built after it and not released yet, on 2026-12-30: the face on top in gameplay clips, and fast listening in basic
+mode: section 5.)
 
 The automatic tests (`python run.py test --full`: 278 tests, including a tiny made-up video from start to end) all
 pass. They prove the code works, not that the clips look right.
@@ -288,6 +290,21 @@ shout, a reaction word ("ye kya", "bhaag"), "arre", "oye", or a much louder voic
 takes a strip of the game for part of the webcam.
 - [ ] 👀 *Claude's test: checked on one GTA 6 stream when it was built.* The webcam fills its part of the clip; the webcam box holds only the webcam, no line of the game.
 - [ ] 👀 If `cut` says "the webcam box is taller than a webcam picture", look at `frames/facecam-box.jpg`.
+
+### Face on top, game below (not released yet, by itself)
+**What it is.** Gameplay clips with a webcam now show your face on top and the game below, with the captions on the
+line between, because the apps write the title over the bottom of a clip. "Game on top" in your message gives the old
+way for that video.
+- [ ] 👀 *Claude's test: three clips of your GTA 6 stream with a round webcam, and one made-up video with a wide webcam,
+  looked at in still frames.* Post one clip and look at it **on your phone**: is your face free of buttons and text, and
+  can you still read the game's own subtitles? They now sit at the very bottom, where the app writes the title.
+
+### Fast listening in basic mode (not released yet, only in basic mode)
+**What it is.** Say "basic mode" for a long Hinglish stream: ClipKaro listens with a smaller, faster speech model to find
+the moments, then hears only the picked clips again carefully for their captions. It can miss a moment that is only a
+shout. Standard and advanced listen as before.
+- [ ] 👀 *Claude's test: your 2 h 34 min GTA 6 stream was written down in 13.5 minutes, and three clips were finished.*
+  Clip one stream in basic mode. Are the captions as good as always, and are the clips good enough for the shorter wait?
 
 ### Captions only for the streamer, also in English (v2.8, by itself)
 **What it is.** In gameplay, game characters' lines get no captions (the game shows its own subtitles). Hinglish
