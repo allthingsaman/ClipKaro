@@ -354,6 +354,13 @@ changed. Only new ones were added.
 
 ## Cutting and editing
 
+- ↔ ⚠ **`cut` and compilations are encoded on the NVIDIA card** *(CK-008 phase 2, 2026-12-30, not released yet)*.
+  They were always made on the processor, only the edit used the card. Now one choice covers all three, each with its
+  own quality, picked so that no test clip comes out worse against a perfect copy. The price: cut clips and
+  compilation pieces are about 1.5x bigger. A card without room, or an encode that fails there, means the processor
+  for that clip or piece. Live clipping stays on the processor, as before.
+  - Way back: `"encoder": "x264"` in settings.json (the same ffmpeg command as before for `cut` and compilations).
+
 - ↔ **The background behind the webcam is blurred small and enlarged** *(CK-008 phase 2, 2026-12-30, not released
   yet)*. It was blurred at full size, the slowest thing in `cut`. The new way looks the same (compared frame by
   frame on a 2.5-hour GTA 6 stream) and costs about a quarter of the work.

@@ -379,50 +379,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     Path(path).write_text(head + '\n'.join(events) + '\n', encoding='utf-8')
 
 
-# The NVIDIA encoder, when it works, is 3x faster than libx264 at the same picture quality (measured on a
-# 42 s clip: SSIM 0.9966 for libx264 -crf 18, 0.9967 at -cq 22 and 0.9960 at -cq 24, with adaptive
-# quantisation and B-frames); files are about 1.3x bigger at -cq 23. Without one, libx264 as before.
-X264 = ['-c:v', 'libx264', '-preset', 'medium', '-crf', '18']
-NVENC = ['-c:v', 'h264_nvenc', '-preset', 'p6', '-tune', 'hq', '-rc', 'vbr', '-cq', '23', '-b:v', '0',
-         '-spatial-aq', '1', '-temporal-aq', '1', '-bf', '3', '-b_ref_mode', 'middle']
-_ENCODER = {}
-
-
-def video_encoder(cfg):
-    """(ffmpeg arguments, encoder name): settings.json "encoder": auto (NVIDIA if a test encode works) |
-    nvenc | x264."""
-    want = str(os.environ.get('CLIPKARO_ENCODER') or cfg.get('encoder', 'auto')).lower()
-    if want not in _ENCODER:
-        ok = False
-        if want == 'nvenc' or (want == 'auto' and card.allowed(cfg)):       # "device": "cpu" keeps the card out
-            r = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=320x240:r=30:d=0.2',
-                                '-c:v', 'h264_nvenc', '-f', 'null', '-'], capture_output=True)
-            ok = r.returncode == 0
-        _ENCODER[want] = (NVENC, 'h264_nvenc') if ok else (X264, 'libx264')
-    return _ENCODER[want]
-
-
-def on_card(encoder):
-    return 'h264_nvenc' in encoder
-
-
-def clip_encoder(cfg, say=print):
-    """video_encoder's arguments for one clip: the processor's when the card has no room for it right now."""
-    enc = video_encoder(cfg)[0]
-    if on_card(enc) and not card.encoder_fits():
-        say('   (the graphics card is full: this clip is encoded on the processor)')
-        return X264
-    return enc
-
-
-def with_encoder(encoder, encode, say=print):
-    """encode(encoder arguments) -> True when it worked. One that fails on the card is done again on the processor."""
-    if encode(encoder):
-        return True
-    if not on_card(encoder):
-        return False
-    say('   ! the graphics card could not encode this clip: again on the processor')
-    return encode(X264)
+# the encoder choice, its quality and the fall back to the processor: card.py, the same for every step (CK-008)
+X264, NVENC = card.ENCODERS['x264']['edit'], card.ENCODERS['nvenc']['edit']
+video_encoder, on_card, clip_encoder, with_encoder = (card.video_encoder, card.on_card, card.clip_encoder,
+                                                      card.with_encoder)
 
 
 def load_emojis(marks):

@@ -4502,14 +4502,14 @@ class CardManager(unittest.TestCase):
             self.assertTrue(edit.with_encoder(edit.NVENC, lambda e: tried.append(e) or e is edit.X264))
         self.assertEqual(tried, [edit.NVENC, edit.X264])
         self.assertFalse(edit.with_encoder(edit.X264, lambda e: False))      # the processor failed: a real error
-        with mock.patch.object(edit, 'video_encoder', return_value=(edit.NVENC, 'h264_nvenc')):
+        with mock.patch.object(self.card, 'video_encoder', return_value=(edit.NVENC, 'h264_nvenc')):
             self.assertIs(edit.clip_encoder({}), edit.NVENC)
             self.free[:] = [100]
             self.assertIs(edit.clip_encoder({}, self.said.append), edit.X264)
 
     def test_the_ways_back(self):
         from clipper import edit
-        with mock.patch.dict(edit._ENCODER, clear=True), mock.patch.object(edit.subprocess, 'run') as run:
+        with mock.patch.dict(self.card._ENCODER, clear=True), mock.patch.object(self.card.subprocess, 'run') as run:
             self.assertEqual(edit.video_encoder({'device': 'cpu'}), (edit.X264, 'libx264'))
             self.assertEqual(edit.video_encoder({'encoder': 'x264'}), (edit.X264, 'libx264'))
             run.assert_not_called()
@@ -4543,6 +4543,104 @@ class WebcamBlur(unittest.TestCase):
                 self.assertIn('crop=270:192,boxblur=7:3,eq=brightness=-0.12,scale=1080:770:flags=bilinear', got)
                 self.assertNotIn('boxblur=30', got)
         self.assertEqual(DEFAULT_SETTINGS['webcam_blur'], 'fast')
+
+
+class CardVideo(unittest.TestCase):
+    """CK-008 phase 2: one encoder choice for cut, compilations and edit, the cheaper blur behind the webcam, and
+    the way back to the processor. A made-up card: no real one needed, no video made."""
+
+    CAM = {'x': 1580, 'y': 378, 'w': 324, 'h': 324, 'shape': 'circle'}
+
+    def setUp(self):
+        from clipper import card
+        self.card, self.said, self.cmds, self.free, self.broken = card, [], [], [3757], False
+        for p in (mock.patch.object(card, 'memory', lambda: (self.free[0], 4096)),
+                  mock.patch.dict(card._ENCODER, clear=True), mock.patch.dict(os.environ)):
+            p.start()
+            self.addCleanup(p.stop)
+        os.environ.pop('CLIPKARO_LIVE', None)
+        os.environ.pop('CLIPKARO_ENCODER', None)
+
+    def run_ffmpeg(self, *args, **kw):
+        """A made-up ffmpeg: notes the arguments; the card's encoder fails when self.broken."""
+        args = [str(x) for x in args]
+        self.cmds.append(args)
+        ok = not (self.broken and 'h264_nvenc' in args)
+        if ok and args[-1].endswith('.part.mp4'):
+            Path(args[-1]).write_bytes(b'x')
+        return mock.Mock(returncode=0 if ok else 1, stderr='' if ok else 'no capable devices found')
+
+    def codec(self, cmd):
+        return cmd[cmd.index('-c:v') + 1]
+
+    def test_no_card_encoder_means_the_processor(self):
+        with mock.patch.object(self.card.subprocess, 'run', return_value=mock.Mock(returncode=1)) as run:
+            for want in ('auto', 'nvenc'):
+                for step in ('cut', 'compile', 'edit'):
+                    self.assertEqual(self.card.video_encoder({'encoder': want}, step),
+                                     (self.card.ENCODERS['x264'][step], 'libx264'))
+            self.assertEqual(run.call_count, 2)                      # tested once for each wish
+
+    def test_every_step_has_its_own_quality(self):
+        value = lambda args, key: args[args.index(key) + 1]          # noqa: E731
+        with mock.patch.object(self.card.subprocess, 'run', return_value=mock.Mock(returncode=0)):
+            got = {step: self.card.video_encoder({}, step)[0] for step in ('cut', 'compile', 'edit')}
+        self.assertEqual([value(got[s], '-cq') for s in ('cut', 'compile', 'edit')],
+                         [str(self.card.CUT_CQ), str(self.card.COMPILE_CQ), '23'])
+        x = {s: self.card.ENCODERS['x264'][s] for s in got}
+        self.assertEqual([(value(x[s], '-preset'), value(x[s], '-crf')) for s in ('cut', 'compile', 'edit')],
+                         [('fast', '17'), ('veryfast', '15'), ('medium', '18')])
+
+    def build(self, cfg, blur):
+        words = sentence('so this is the first point', 10.0)
+        from clipper import facecam
+        g = facecam.geometry(self.CAM, 1920, 1080, facecam.margins(), 'face_top')
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(cut, 'ffmpeg', self.run_ffmpeg), \
+                mock.patch.object(cut, 'settings', return_value=cfg), \
+                mock.patch.object(facecam, 'settings', return_value={'webcam_blur': blur}):
+            cut.build_clip(Path('v.mp4'), {'width': 1920, 'height': 1080, 'fps': 30.0, 'duration': 60.0},
+                           {'ranges': [[10.0, words[-1]['e']]]}, words, Path(d) / '01-a.mp4',
+                           fc={'cam': self.CAM, 'g': g, 'mask': 'mask.png'}, say=self.said.append)
+        cmd = self.cmds[-1]
+        return cmd[cmd.index('-filter_complex') + 1], cmd
+
+    def test_x264_and_full_blur_are_the_line_of_before(self):
+        graph, cmd = self.build({'encoder': 'x264'}, 'full')
+        self.assertIn('[v0_b]scale=1080:770:force_original_aspect_ratio=increase,crop=1080:770,boxblur=30:3,'
+                      'eq=brightness=-0.12,setsar=1[v0_bg];', graph)
+        i = cmd.index('[outa]') + 1
+        self.assertEqual(cmd[i:-1], ['-c:v', 'libx264', '-preset', 'fast', '-crf', '17', '-pix_fmt', 'yuv420p',
+                                     '-r', '30', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000',
+                                     '-movflags', '+faststart'])
+
+    def test_cut_goes_to_the_processor_when_the_card_fails_or_is_full(self):
+        with mock.patch.object(self.card, '_works', return_value=True):
+            self.build({}, 'fast')
+            self.assertEqual([self.codec(c) for c in self.cmds], ['h264_nvenc'])
+            self.cmds, self.broken = [], True
+            self.build({}, 'fast')
+            self.assertEqual([self.codec(c) for c in self.cmds], ['h264_nvenc', 'libx264'])
+            self.assertIn('again on the processor', self.said[-1])
+            self.cmds, self.free[:] = [], [100]
+            self.build({}, 'fast')
+            self.assertEqual([self.codec(c) for c in self.cmds], ['libx264'])
+        self.assertEqual(self.cmds[0][self.cmds[0].index('-crf') + 1], '17')
+
+    def test_compilation_pieces(self):
+        from clipper import compile as cp
+        piece = lambda cfg: cp.encode_piece(['ffmpeg', '-i', 'v.mp4'], ['p001.mkv'], cfg, self.said.append)  # noqa: E731
+        with mock.patch.object(cp.subprocess, 'run', lambda a, **kw: self.run_ffmpeg(*a)), \
+                mock.patch.object(self.card, '_works', return_value=True):
+            piece({'encoder': 'x264'})
+            self.assertEqual(self.cmds, [['ffmpeg', '-i', 'v.mp4', '-c:v', 'libx264', '-preset', 'veryfast',
+                                          '-crf', '15', 'p001.mkv']])
+            self.cmds, self.broken = [], True
+            self.card._ENCODER.clear()
+            piece({})
+            self.assertEqual([self.codec(c) for c in self.cmds], ['h264_nvenc', 'libx264'])
+            self.cmds, self.free[:] = [], [100]
+            piece({})
+            self.assertEqual([self.codec(c) for c in self.cmds], ['libx264'])
 
 
 class EagleEye(unittest.TestCase):

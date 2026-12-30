@@ -1525,7 +1525,8 @@ The clips are prepared in parallel the same way; their messages keep the order o
   the focus point) frame by frame, and ffmpeg burns in the captions with libass and encodes.
 - **remotion engine** (`--engine remotion`): the same plan drawn by React/Remotion in a headless
   browser (slightly smoother text, much slower, needs Node.js and `install.py --remotion`).
-- Output: 1080 x 1920, H.264 (libx264; CRF 17 for cuts, CRF 18 for edits), AAC 192 kbit/s 48 kHz,
+- Output: 1080 x 1920, H.264 (the card's encoder where it works, else libx264: CRF 17 for cuts, CRF 18 for edits;
+  see the card manager above), AAC 192 kbit/s 48 kHz,
   `+faststart` for quick playback online. The source frame rate is kept (24/25/30); 50/60 fps
   sources become 30.
 
@@ -1651,7 +1652,14 @@ inside PostKaro, which adds the clips and returns the page link that the AI edit
   Devanagari. With a card that is no use at all (`alone`), the processor's own model is used, as without a card.
 - Careful listening: at most 15 minutes of sound are finished on the processor (`CPU_LEFT_S`); more is left out, and
   `full.json` remembers where to go on (`upto`).
-- The encoder: `edit.clip_encoder` looks before each clip, `edit.with_encoder` encodes a failed clip again with libx264.
+- The video encoder is one choice for `cut`, compilations and `edit` (`card.ENCODERS`: each encoder's ffmpeg
+  arguments for each step, `card.video_encoder(cfg, step)`). `card.clip_encoder` looks before each clip or piece,
+  `card.with_encoder` makes a failed one again with libx264. Cut: `-cq 23` (libx264: `fast -crf 17`); compilation
+  pieces: `-cq 21` (`veryfast -crf 15`); edit: `-cq 23` (`medium -crf 18`). Measured against a lossless copy, no clip
+  comes out below libx264. A compilation may mix the two when the card fails in the middle (the joined file plays:
+  each piece carries its own headers). An encoder of another make is one more entry in `ENCODERS` and
+  `CARD_ENCODERS`.
+- `cut` makes one clip at a time: one encode of a clip with several pieces already needs up to 2.5 GB of memory.
 
 ---
 

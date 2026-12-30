@@ -805,7 +805,8 @@ def piece_fades(ranges, k, start, end, dur, first_word, last_word):
             f'afade=t=out:st={max(0, dur - f_out):.3f}:d={f_out:.3f}{":curve=qsin" if not last else ""}')
 
 
-def build_clip(video, info, clip, words, out_mp4, horizontal=False, fc=None, planned=None, auto=None, game=()):
+def build_clip(video, info, clip, words, out_mp4, horizontal=False, fc=None, planned=None, auto=None, game=(),
+               encoder=None, say=print):
     src_w, src_h = info['width'], info['height']
     def planned_for(start, dur):
         # a hook played twice can start on the same word as a later, longer piece (v2.18): match the length too
@@ -824,7 +825,7 @@ def build_clip(video, info, clip, words, out_mp4, horizontal=False, fc=None, pla
     for k, (s, e) in enumerate(clip['ranges']):
         snapped = snap_piece(clip, s, e, words)
         if not snapped:
-            print(f'   ! range {s}-{e} has no words, skipped')
+            say(f'   ! range {s}-{e} has no words, skipped')
             continue
         start, end, i0, i1 = snapped
         end = min(end, info.get('duration') or end)       # never past the video's end (a handle after its last word)
@@ -916,9 +917,17 @@ def build_clip(video, info, clip, words, out_mp4, horizontal=False, fc=None, pla
             boxes.append(f"drawbox=x=0:y=0:w=iw:h=ih:color=white@0.55:t=fill:enable='between(t,{t - 0.04:.3f},{t + 0.06:.3f})'")
         chains.append('[outv]' + ','.join(boxes) + '[outvf]')
     tmp = out_mp4.with_suffix('.part.mp4')
-    ffmpeg(*inputs, '-filter_complex', ';'.join(chains), '-map', f'[{out_v}]', '-map', '[outa]',
-           '-c:v', 'libx264', '-preset', 'fast', '-crf', '17', '-pix_fmt', 'yuv420p', '-r', str(fps),
-           '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', tmp)
+    failed = []
+
+    def encode(enc):
+        r = ffmpeg(*inputs, '-filter_complex', ';'.join(chains), '-map', f'[{out_v}]', '-map', '[outa]',
+                   *enc, '-pix_fmt', 'yuv420p', '-r', str(fps),
+                   '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', tmp, check=False)
+        failed[:] = [r] if r.returncode else []
+        return not r.returncode
+    if not card.with_encoder(encoder or card.clip_encoder(settings(), say, 'cut'), encode, say, 'cut'):
+        tmp.unlink(missing_ok=True)
+        die('ffmpeg could not make this clip:\n' + '\n'.join(failed[0].stderr.strip().splitlines()[-25:]))
     tmp.replace(out_mp4)
     meta = {'fps': fps, 'parts': [[round(a, 3), round(b, 3)] for a, b in parts], 'duration': round(timeline, 3),
             'shots': shots_out, 'splices': splices, 'jumps': jumps, 'words': clip_words,

@@ -125,7 +125,8 @@ DEFAULT_SETTINGS = {
     'live_vram_mb': 2800,          # live: write down the words on the graphics card only with this much free memory
     'card_wait_min': 15,           # a busy graphics card: the long steps (the words, careful listening) wait up to this
                                    # many minutes for it before they use the processor (CK-008); 0: never wait
-    'encoder': 'auto',             # auto (the NVIDIA encoder if it works, else the processor) | nvenc | x264
+    'encoder': 'auto',             # every video (cut, compilations, edit): auto (the NVIDIA encoder if it works, else
+                                   # the processor) | nvenc | x264
     'webcam_blur': 'fast',         # the blurred background behind the webcam: fast (blurred small and enlarged) |
                                    # full (blurred at full size, as before CK-008: much slower)
     'render_workers': 'auto',      # clips edited at once: auto (2 with 4+ cores and 4+ GB free) | 1 | 2 ...
@@ -398,9 +399,9 @@ def run(cmd, quiet=True, check=True):
     return r
 
 
-def ffmpeg(*args):
+def ffmpeg(*args, check=True):
     need('ffmpeg')
-    return run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', *args])
+    return run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', *args], check=check)
 
 
 def probe(path):

@@ -35,7 +35,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .common import OUTPUT, die, fmt_ts, load_json, probe, save_json
+from . import card
+from .common import OUTPUT, die, fmt_ts, load_json, probe, save_json, settings
 
 TARGET_LUFS = -16.0
 MAX_GAIN = 12.0
@@ -297,6 +298,19 @@ def same_cam(a, b, width):
     return all(abs(a[k] - b[k]) <= 0.03 * width for k in ('x', 'y', 'w', 'h'))
 
 
+def encode_piece(cmd, tail, cfg, say=print):
+    """One piece's ffmpeg: cmd + the video encoder's arguments + tail. The card's encoder where it works (CK-008),
+    else libx264; a piece the card could not encode is made again on the processor."""
+    failed = []
+
+    def encode(enc):
+        r = subprocess.run([str(c) for c in (*cmd, *enc, *tail)], capture_output=True, text=True)
+        failed[:] = [r] if r.returncode else []
+        return not r.returncode
+    if not card.with_encoder(card.clip_encoder(cfg, say, 'compile'), encode, say, 'compile'):
+        die(f'failed: {" ".join(map(str, cmd))[:300]}\n{failed[0].stderr[-1500:]}')
+
+
 def build(pdir):
     from .fetch import write_transcript
     from . import gameover, voices
@@ -324,6 +338,7 @@ def build(pdir):
         vals = [x for x in (loudness(video, a, b - a) for a, b in mo['ranges']) if x is not None]
         lvl = sum(vals) / len(vals) if vals else TARGET_LUFS
         gains[mi] = max(-MAX_GAIN, min(MAX_GAIN, TARGET_LUFS - lvl))
+    cfg = settings()
     listing = []
     for k, pc in enumerate(pieces, 1):
         src = source_video(pc['project'])
@@ -332,12 +347,13 @@ def build(pdir):
             f'scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,setsar=1,'
         n, d = pc['frames'], pc['d']
         f = work / f'p{k:03d}.mkv'
-        run('ffmpeg', '-v', 'error', '-y', '-ss', f"{pc['a']:.3f}", '-i', src, '-t', f'{d + 0.5:.3f}', '-filter_complex',
-            f"[0:v]{fit}fps={rate.numerator}/{rate.denominator},tpad=stop_mode=clone:stop_duration=1,trim=end_frame={n},setpts=PTS-STARTPTS[v];"
-            f"[0:a]aresample=48000,volume={gains[pc['moment']]:.2f}dB,alimiter=limit=0.89:level=disabled:attack=5:"
-            f"release=80,apad=whole_dur={d:.6f},atrim=end_sample={round(n * 48000 / fps)},asetpts=PTS-STARTPTS[a]",
-            '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '15', '-pix_fmt', 'yuv420p',
-            '-g', str(round(fps)), '-c:a', 'pcm_s16le', '-ac', '2', f)
+        cmd = ['ffmpeg', '-v', 'error', '-y', '-ss', f"{pc['a']:.3f}", '-i', src, '-t', f'{d + 0.5:.3f}', '-filter_complex',
+               f"[0:v]{fit}fps={rate.numerator}/{rate.denominator},tpad=stop_mode=clone:stop_duration=1,trim=end_frame={n},setpts=PTS-STARTPTS[v];"
+               f"[0:a]aresample=48000,volume={gains[pc['moment']]:.2f}dB,alimiter=limit=0.89:level=disabled:attack=5:"
+               f"release=80,apad=whole_dur={d:.6f},atrim=end_sample={round(n * 48000 / fps)},asetpts=PTS-STARTPTS[a]",
+               '-map', '[v]', '-map', '[a]']
+        tail = ['-pix_fmt', 'yuv420p', '-g', str(round(fps)), '-c:a', 'pcm_s16le', '-ac', '2', f]
+        encode_piece(cmd, tail, cfg)
         listing.append(f"file '{f.name}'")
         print(f'   piece {k}/{len(pieces)}', flush=True)
     (work / 'list.txt').write_text('\n'.join(listing) + '\n', encoding='utf-8')
