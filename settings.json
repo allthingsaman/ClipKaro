@@ -41,6 +41,7 @@
   "live_vram_mb": 2800,
   "card_wait_min": 15,
   "encoder": "auto",
+  "webcam_blur": "fast",
   "render_workers": "auto",
   "high_fps": false,
   "cam_zoom": "auto",

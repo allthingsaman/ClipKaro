@@ -4528,6 +4528,23 @@ class ReadsSideBySide(unittest.TestCase):
                     self.assertEqual(cut.side_by_side(lambda x: x * 2, [1, 2, 3]), [2, 4, 6])     # in order
 
 
+class WebcamBlur(unittest.TestCase):
+    """CK-008 phase 2: the blurred background behind the webcam, made small ("fast") or at full size ("full")."""
+
+    def test_full_is_the_filter_of_before_and_fast_is_made_small(self):
+        from clipper import facecam
+        from clipper.common import DEFAULT_SETTINGS
+        with mock.patch.object(facecam, 'settings', return_value={'webcam_blur': 'full'}):
+            self.assertEqual(facecam.background(770), 'scale=1080:770:force_original_aspect_ratio=increase,'
+                             'crop=1080:770,boxblur=30:3,eq=brightness=-0.12')
+        for cfg in ({}, {'webcam_blur': 'fast'}):
+            with mock.patch.object(facecam, 'settings', return_value=cfg):
+                got = facecam.background(770)
+                self.assertIn('crop=270:192,boxblur=7:3,eq=brightness=-0.12,scale=1080:770:flags=bilinear', got)
+                self.assertNotIn('boxblur=30', got)
+        self.assertEqual(DEFAULT_SETTINGS['webcam_blur'], 'fast')
+
+
 class EagleEye(unittest.TestCase):
     """CK-005 (v3.4): moments the picture shows and the words don't: quiet action, silent webcam reactions."""
 
@@ -4780,7 +4797,7 @@ class FaceOnTop(unittest.TestCase):
         for name, cam, kw in (('round', self.CAMS['round'], {'mask_label': 'mask0'}), ('wide', self.CAMS['wide'], {}),
                               ('seg', self.CAMS['wide'], {'segments': self.SEGMENTS})):
             g = facecam.geometry(cam, 1920, 1080, m, order)
-            out[name] = facecam.filter_chain('0:v', 'v0', cam, g, 1920, 1080, 30, **kw)
+            out[name] = facecam.filter_chain('0:v', 'v0', cam, g, 1920, 1080, 30, blur='full', **kw)    # as before CK-008
         return out
 
     def test_game_top_is_the_filter_of_before_letter_for_letter(self):

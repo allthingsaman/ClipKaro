@@ -126,6 +126,8 @@ DEFAULT_SETTINGS = {
     'card_wait_min': 15,           # a busy graphics card: the long steps (the words, careful listening) wait up to this
                                    # many minutes for it before they use the processor (CK-008); 0: never wait
     'encoder': 'auto',             # auto (the NVIDIA encoder if it works, else the processor) | nvenc | x264
+    'webcam_blur': 'fast',         # the blurred background behind the webcam: fast (blurred small and enlarged) |
+                                   # full (blurred at full size, as before CK-008: much slower)
     'render_workers': 'auto',      # clips edited at once: auto (2 with 4+ cores and 4+ GB free) | 1 | 2 ...
     'high_fps': False,             # true: 50/60 fps videos give 50/60 fps clips (smoother, about 2x the edit time)
     'cam_zoom': 'auto',            # auto: a quick check per video; only a webcam with empty space gets zoomed clips

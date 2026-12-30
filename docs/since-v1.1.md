@@ -354,6 +354,11 @@ changed. Only new ones were added.
 
 ## Cutting and editing
 
+- ↔ **The background behind the webcam is blurred small and enlarged** *(CK-008 phase 2, 2026-12-30, not released
+  yet)*. It was blurred at full size, the slowest thing in `cut`. The new way looks the same (compared frame by
+  frame on a 2.5-hour GTA 6 stream) and costs about a quarter of the work.
+  - Way back: `"webcam_blur": "full"` in settings.json.
+
 - ⬆ **`cut` starts sooner** *(CK-008 phase 2, 2026-12-30, not released yet)*. Before it makes a clip, `cut` reads bits
   of the source to see what moves in a quiet second and whether a camera cut sits at a piece's edge. These reads ran
   one after the other (about 5 seconds a clip); now up to 4 run side by side, one at a time when less than 3 GB of

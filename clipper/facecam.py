@@ -15,7 +15,7 @@ picks the wrong spot, set the box yourself in settings.json, in fractions of the
 import cv2
 import numpy as np
 
-from .common import H, W, imwrite, open_video
+from .common import H, W, imwrite, open_video, settings
 from .reframe import _detector, _faces
 
 TOP_H = 1150                 # gameplay panel height (of 1920); the cam panel gets the rest
@@ -283,7 +283,20 @@ def mask_png(path, w, h):
     return path
 
 
-def filter_chain(inp, label, cam, g, src_w, src_h, fps, mask_label=None, segments=None):
+def background(bot_h, blur=None):
+    """The filters that make the blurred, darker background behind the webcam from the whole picture. settings.json
+    "webcam_blur": "fast" blurs a quarter-size picture and enlarges it (the same look at about a quarter of the
+    work: this was the slowest thing in cut, CK-008), "full" blurs at full size, as before."""
+    blur = str(blur or settings().get('webcam_blur') or 'fast').strip().lower()
+    if blur == 'full':
+        return (f'scale={W}:{bot_h}:force_original_aspect_ratio=increase,crop={W}:{bot_h},'
+                f'boxblur=30:3,eq=brightness=-0.12')
+    w, h = W // 4, bot_h // 4 // 2 * 2
+    return (f'scale={w}:{h}:force_original_aspect_ratio=increase:flags=bilinear,crop={w}:{h},'
+            f'boxblur=7:3,eq=brightness=-0.12,scale={W}:{bot_h}:flags=bilinear')
+
+
+def filter_chain(inp, label, cam, g, src_w, src_h, fps, mask_label=None, segments=None, blur=None):
     """ffmpeg filter: one range of input `inp` -> stacked 1080x1920 [label]. `segments`: the webcam's framings in this
     range, [(t0, t1, cam box)] in seconds from its start (CK-002): each part of the webcam picture gets its own crop,
     and they play one after the other (an instant switch)."""
@@ -299,8 +312,7 @@ def filter_chain(inp, label, cam, g, src_w, src_h, fps, mask_label=None, segment
     parts = [
         f"[{inp}]{'setpts=PTS-STARTPTS,' if segments else ''}split=3[{p}g][{p}b][{p}c]",
         f"[{p}g]crop={g['gw']}:{src_h}:{g['gx']}:0,scale={W}:{TOP_H}:flags=lanczos,setsar=1[{p}top]",
-        f'[{p}b]scale={W}:{bot_h}:force_original_aspect_ratio=increase,crop={W}:{bot_h},'
-        f'boxblur=30:3,eq=brightness=-0.12,setsar=1[{p}bg]',
+        f'[{p}b]{background(bot_h, blur)},setsar=1[{p}bg]',
     ]
     if mask_label:
         parts.append(f'[{p}c]{cam_crop},format=rgba[{p}cam0]')
