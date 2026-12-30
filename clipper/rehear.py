@@ -28,6 +28,8 @@ def main():
         print(f'-> careful listening: no ({why}); the usual caption check (`run.py captions`) is enough')
         return
     ids = {int(x) for x in a.clips.split(',')} if a.clips else None
+    from . import quickwords
+    quickwords.refuse(pdir, ids)
     if not a.packets_only:
         print('-> every picked clip is heard again by two more speech models (about 5 s per clip) ...', flush=True)
         hearing.hear_clips(pdir, ids)

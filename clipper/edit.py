@@ -875,6 +875,9 @@ def main():
         meta = load_json(mpath)
         if want and meta['id'] not in want:
             continue
+        if any(w.get('quick') for w in meta.get('words') or []):
+            die(f"clip {meta['id']} was cut with words from the quick listen of basic mode, and no caption is made "
+                f"from those. First:  python run.py hear-clips {pdir.name} --clips {meta['id']}   then cut it again")
         jobs.append({'a': a, 'opts': opts, 'cfg': cfg, 'brand': brand, 'pdir': pdir, 'out_dir': out_dir,
                      'work': work, 'clips_dir': clips_dir, 'meta': mpath, 'id': meta['id']})
     try:

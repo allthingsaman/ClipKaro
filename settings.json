@@ -21,6 +21,7 @@
   "music": false,
   "emoji": true,
   "hinglish_model": "auto",
+  "basic_listening": "fast",
   "game_voice_captions": false,
   "hints": true,
   "source_credit": true,

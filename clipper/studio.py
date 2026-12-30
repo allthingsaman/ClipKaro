@@ -423,7 +423,9 @@ def render(pdir, cid):
     """cut, edit and qa for one clip (and its landscape copy, when there is one). True when it went through."""
     meta = meta_of(pdir, cid)
     land = meta and (pdir / 'edited' / f"{meta['name']}-landscape.mp4").exists()
-    steps = [('cut', 'clipper.cut'), ('edit', 'clipper.edit'), ('check', 'clipper.qa')] + \
+    from . import quickwords                     # CK-011: a border moved past what was heard carefully
+    listen = [('careful listening', 'clipper.quickwords')] if quickwords.open_clips(pdir, {int(cid)}) else []
+    steps = listen + [('cut', 'clipper.cut'), ('edit', 'clipper.edit'), ('check', 'clipper.qa')] + \
         ([('landscape copy', 'clipper.landscape')] if land else [])
     for label, mod in steps:
         print(f'STEP {label}', flush=True)

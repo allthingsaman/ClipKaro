@@ -219,6 +219,10 @@ def main():
         for note in x['notes']:
             print(f'      note: {note}')
         print(f'      {text}')
+    from . import quickwords
+    if quickwords.is_fast(pdir):
+        print(f'\nbasic mode: first  python run.py hear-clips {pdir.name} --clips {ids}  (the words above are quick '
+              'ones: write the posting text from what it prints)')
     print(f'\nnext: write their posting text in clips.json; then (Hindi/Hinglish) python run.py romanize {pdir.name}; '
           f'python run.py cut {pdir.name} --check --clips {ids}; python run.py cut {pdir.name} --clips {ids}; '
           f'python run.py edit {pdir.name} --clips {ids}; python run.py post {pdir.name}')

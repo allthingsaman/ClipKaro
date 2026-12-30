@@ -342,6 +342,10 @@ def main():
     if wish != (project.get('wish') or {}):
         project['wish'] = wish
         save_json(pdir / 'project.json', project)
+    from . import quickwords                    # CK-011: standard and deep never read the quick words
+    if quickwords.is_fast(pdir) and (wish.get('mode') != 'quick' or wish.get('deep')):
+        die(f'{pdir.name} was listened the fast way (basic mode). Standard and deep need the careful listen of the '
+            f'whole video first:  python run.py fetch "{project.get("source")}"   then `parts` again')
     from . import watch                         # gameplay and streams: the frame overview (fetch makes it since v2.7)
     from .kind import _video_file
     if watch.wanted(project)[0] and not (pdir / 'frames' / 'overview' / 'meta.json').exists():

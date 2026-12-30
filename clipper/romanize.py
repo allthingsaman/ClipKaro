@@ -175,6 +175,8 @@ def main():
               f"{settings().get('hinglish_captions')!r} (Roman captions are made for hinglish / hi projects).")
         return
     want = {int(x) for x in a.clips.split(',')} if a.clips else None
+    from . import quickwords
+    quickwords.refuse(pdir, want)
 
     raw = load_json(pdir / 'romanize.json', {}) or {}
     table = load_table(pdir)

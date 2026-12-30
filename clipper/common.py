@@ -18,6 +18,7 @@ JUMP_FLASH = 20.0  # a join that skips more than this many seconds of the video 
 # settings.json at the repo root holds the user's defaults (all optional)
 DEFAULT_SETTINGS = {
     'language': 'auto',            # auto | hinglish | en | hi | any whisper language code
+    'basic_listening': 'fast',     # basic (quick) mode, long Hindi / Hinglish: fast | careful (CK-011)
     'model': 'auto',               # auto | large-v3-turbo | large-v3 | medium | small | ...
     'device': 'auto',              # auto (NVIDIA GPU if usable, else CPU) | cuda | cpu
     'hinglish_captions': 'roman',  # roman ("aaj hum baat karenge") | devanagari ("आज हम बात करेंगे")

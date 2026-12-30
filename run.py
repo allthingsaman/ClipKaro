@@ -3,6 +3,7 @@
     python run.py info <youtube-url | local-file>        a quick look first: length, live stream?, deep clips?
     python run.py fetch <youtube-url | local-file>       download audio + transcribe (and the video, for YouTube)
     python run.py kind <project>                         live stream? gameplay? break screens to leave out (fetch runs it)
+    python run.py hear-clips <project>                   basic mode: the picked clips heard again the careful way
     python run.py romanize <project>                     Roman Hinglish captions for Hindi/Hinglish videos
     python run.py cut <project>                          cut the picked clips to 9:16
     python run.py edit <project> [--engine python|remotion] [--clips 1,3]
@@ -84,6 +85,7 @@ COMMANDS = {
     'post': 'clipper.post',
     'relisten': 'clipper.relisten',
     'hear': 'clipper.hear',
+    'hear-clips': 'clipper.quickwords',
     'rehear': 'clipper.rehear',
     'wordcheck': 'clipper.wordcheck',
     'watch': 'clipper.watchcmd',
@@ -97,7 +99,7 @@ COMMANDS = {
 
 # heavy steps: while a live clipping session runs they get a low priority and the processor's video encoder,
 # so OBS keeps the graphics card's encoder and the stream never drops frames
-HEAVY = {'fetch', 'cut', 'edit', 'landscape', 'subtitles', 'resolve', 'gameover', 'compile', 'studio', 'reactions', 'broll', 'qa', 'frames', 'sound', 'hints', 'voices', 'relisten', 'kind', 'hear', 'rehear',
+HEAVY = {'fetch', 'cut', 'edit', 'landscape', 'subtitles', 'resolve', 'gameover', 'compile', 'studio', 'reactions', 'broll', 'qa', 'frames', 'sound', 'hints', 'voices', 'relisten', 'kind', 'hear', 'hear-clips', 'rehear',
          'watch', 'zoom', 'events', 'eagle'}
 
 

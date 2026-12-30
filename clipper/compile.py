@@ -219,6 +219,11 @@ def pieces_of(m, fps):
 def carry_words(pieces):
     """The source projects' (checked) words on the compilation's clock; a word cut by a piece edge is left out."""
     cache, words = {}, []
+    from . import quickwords
+    for pc in pieces:                           # compilations are deep mode: the careful listen of the whole video
+        if quickwords.open_ranges(OUTPUT / pc['project'], [[pc['a'], pc['b']]]):
+            die(f"{pc['project']} was listened the fast way (basic mode). A compilation needs the careful words: "
+                f"run  python run.py fetch \"<its link or file>\"  for that video first")
     for pc in pieces:
         if pc['project'] not in cache:
             cache[pc['project']] = load_json(OUTPUT / pc['project'] / 'transcript' / 'words.json') or []

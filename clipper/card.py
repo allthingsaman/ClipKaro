@@ -27,6 +27,7 @@ from .common import settings
 # and on the Hinglish model those alone take 1 GB: "light" makes one guess instead (easy stretches: the same words).
 NEED_MB = {
     'hinglish': 3400, 'hinglish light': 2400,                   # seen: 3360, 2284 (and run with 2399 free)
+    'quick': 1600,                                              # basic mode's fast listen (CK-011)
     'turbo': 2450, 'turbo int8': 1400,                          # one window at a time (Hindi): 2336, 1312
     'turbo batch': 3000, 'turbo batch int8': 2000, 'turbo batch int8 small': 1450,    # 2912, 1920 (run with 1407 free)
     'second': 2600, 'second light': 2300, 'third': 450,         # careful listening: 2528, 2240, 320
@@ -330,6 +331,7 @@ def report():
             f"writing down the words, Hindi and Hinglish: {fits('hinglish', 'hinglish light')}",
             f"writing down the words, other languages: "
             f"{fits('turbo batch', 'turbo batch int8', 'turbo batch int8 small')}",
+            f"the fast listen of basic mode (Hindi and Hinglish): {fits('quick')}",
             f"careful listening (Hinglish gameplay and streams): {fits('second', 'second light')}",
             f"the edit's video encoder: {fits('encoder') if enc else 'no, on the processor'}",
             f'a busy card: the long steps wait up to {wait:g} minutes for it ("card_wait_min"), the encoder never']

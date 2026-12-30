@@ -74,6 +74,8 @@ def main():
         subtitles.scan_if_ready(pdir, project, picks['clips'], words, lines)    # English gameplay (v2.8)
         game = voices.game_words(pdir, project, words, lines)
     want = {int(x) for x in a.clips.split(',')} if a.clips else None
+    from . import quickwords
+    quickwords.refuse(pdir, want)
     print(f'# Captions as they will show. Read them like a viewer of "{project.get("title") or pdir.name}" and fix only '
           f'what is clearly wrong, never what was really said: python run.py fixword {pdir.name} '
           f'"<word or phrase as in the transcript>" "<right word>" --at <seconds>')

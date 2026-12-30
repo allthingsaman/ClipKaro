@@ -1170,6 +1170,9 @@ def main():
                       f"`python run.py sfx starter` downloads free ones, or add your own to sounds/<mood>/")
         return
 
+    from . import quickwords                     # CK-011: no clip is made from basic mode's quick words
+    quickwords.refuse(pdir, want)
+
     video = ensure_video(pdir, project)
     info = probe(video)
     print(f'-> source: {info["width"]}x{info["height"]} {info["fps"]:.2f}fps, {fmt_ts(info["duration"])}')

@@ -4,6 +4,7 @@
     python run.py fetch "C:/videos/my-podcast.mp4"            # a video file on your computer
     options: --lang auto|hinglish|en|hi|...   --model auto|large-v3-turbo|large-v3|medium|small.en|...
              --device auto|cuda|cpu   --cookies-from-browser chrome   --retranscribe   --no-video
+             --mode quick (basic mode: the fast listen, clipper/quickwords.py)
 
 Hindi / Hinglish is detected automatically (force it with --lang hinglish). Whisper then writes Hindi
 in Devanagari and English words in Roman ("आज हम business की बात करेंगे।"); `run.py romanize`
@@ -1240,6 +1241,10 @@ def render_transcript(pdir, project, lines):
         silent = hints.silent_notes(pdir, project, lines)
     except Exception:
         silent = []
+    from .quickwords import is_fast
+    if is_fast(pdir):
+        head.append('# Basic mode: listened the fast way. Rough words, only for finding the moments; the picked '
+                    'ones are heard again carefully (python run.py hear-clips <project>).')
     body = [hints.line_text(s, nt) for s in hints.with_silent(hide_breaks(lines, breaks), silent, breaks)]
     head.append('')
     (tdir / 'transcript.txt').write_text('\n'.join(head + body) + '\n', encoding='utf-8')
@@ -1272,6 +1277,9 @@ def main():
                     help='a cookies file with your YouTube login (if YouTube blocks; cookies.txt in the ClipKaro '
                          'folder is found by itself, and used only when YouTube asks)')
     ap.add_argument('--retranscribe', action='store_true')
+    ap.add_argument('--mode', choices=['standard', 'quick'], default=None,
+                    help='quick (basic mode, only when the user asked): a long Hindi / Hinglish video is heard the '
+                         'fast way; standard: the careful way (the default)')
     ap.add_argument('--from', dest='start', default=None, metavar='TIME',
                     help='clip only from this time on (e.g. 20:00 or 1:05:30): only that part is written down')
     ap.add_argument('--to', dest='end', default=None, metavar='TIME',
@@ -1302,6 +1310,15 @@ def main():
                   'the words are written down from it, without the game sound; clips keep the full mix')
 
     tx = pdir / 'transcript' / 'transcript.txt'
+    from . import quickwords
+    wish = dict(project.get('wish') or {})
+    if tx.exists() and quickwords.is_fast(pdir) and not quickwords.basic(a.mode, wish, cfg):
+        print('-> this video was listened the fast way (basic mode). This run needs the careful way: listening to '
+              'it again, in full')
+        a.retranscribe, a.mode = True, a.mode or 'standard'
+    if a.mode and wish.get('mode') != a.mode:        # the mode is known before listening (and `parts` keeps it)
+        project['wish'] = wish = {**wish, 'mode': a.mode}
+        save_json(pdir / 'project.json', project)
     # "only the first hour" / "from 20:00 to 1:10:00" (v2.8): only that part is written down; every time stays
     # on the full video's clock, so cut, the hints and the frame sheets work as for a whole video
     rng = video_range(a.start, a.end, project.get('duration'))
@@ -1318,7 +1335,9 @@ def main():
             print(f"-> only part of the video: {fmt_ts(rng[0]).split('.')[0]} to "
                   f"{fmt_ts(rng[1]).split('.')[0] if rng[1] is not None else 'the end'}")
         t0 = time.time()
-        words, lang, model_name, device = transcribe(use, a.model, a.lang, a.device, a.beam)
+        fast = quickwords.listen(use, a.model, a.lang, a.device) \
+            if quickwords.wanted(a.mode, wish, cfg, a.device) else None
+        words, lang, model_name, device = fast or transcribe(use, a.model, a.lang, a.device, a.beam)
         if not words:
             die('no speech found in this video' + (' (in that part)' if rng else ''))
         if rng:
@@ -1331,6 +1350,7 @@ def main():
             project.pop('range', None)
         project.update({'language': lang, 'asr_model': model_name, 'asr_device': device})
         save_json(pdir / 'project.json', project)
+        quickwords.forget(pdir, bool(fast), a.model)
         tx, n = write_transcript(pdir, words, project)
         forget_word_based(pdir)
         print(f'-> {len(words)} words, {n} lines in {time.time() - t0:.0f}s')
@@ -1398,7 +1418,10 @@ def main():
     try:
         from . import hearing
         ok, why = hearing.wanted(load_json(pdir / 'project.json', {}) or project, device=a.device)
-        if ok:
+        if ok and quickwords.is_fast(pdir):     # basic mode: no second hearing of the whole video
+            print('-> careful listening: the picked clips are checked after `hear-clips` (`run.py rehear`); no '
+                  'second hearing of the whole video in basic mode')
+        elif ok:
             import subprocess
             import sys
             subprocess.run([sys.executable, '-m', 'clipper.hear', pdir.name], check=False)
@@ -1409,6 +1432,9 @@ def main():
     print(f'project:    {pdir.name}')
     print(f"language:   {project.get('language')}")
     print(f'transcript: {tx}')
+    if quickwords.is_fast(pdir):
+        print('listened:   the FAST way (basic mode): these words are only for finding the moments, and a moment can '
+              'be missed. After picking: python run.py hear-clips ' + pdir.name)
     print(f'next: python run.py parts {pdir.name}   (add --at-least N / --at-most N if the user asked for a number '
           'of clips, --deep yes|no for their deep-clip answer, --mode quick only if they asked for quick)')
 

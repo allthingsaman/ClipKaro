@@ -2394,10 +2394,6 @@ class StarredWords(unittest.TestCase):
                 common.settings = saved
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 class FacecamFinder(unittest.TestCase):
     """v2.7: a rectangular cam with two people in it (they move and look down, so no single face stays put)."""
 
@@ -4902,3 +4898,298 @@ class FaceOnTop(unittest.TestCase):
                 frame = np.array(list(broll.frames(piece, 10, (1080, 1920)))[0])
                 first = int(np.argmax(frame[:, 540, 1] > 240))         # the first white row
                 self.assertAlmostEqual(first / 4, top, delta=1)
+
+
+class FastListening(unittest.TestCase):
+    """CK-011: basic mode listens the fast way; no caption is ever made from those words; standard and deep are as
+    before."""
+
+    CFG = {'model': 'auto', 'language': 'auto', 'device': 'auto', 'basic_listening': 'fast'}
+
+    def project(self, d, fast=True, clips=((100.0, 110.0),), extra=None):
+        pdir = Path(d).resolve()
+        (pdir / 'transcript').mkdir(parents=True, exist_ok=True)
+        words = [W(f'w{t}', t + 0.1, t + 0.5, **({'quick': True} if fast else {})) for t in range(0, 300)]
+        (pdir / 'transcript' / 'words.json').write_text(json.dumps(words))
+        (pdir / 'project.json').write_text(json.dumps({'language': 'hinglish', 'title': 'x', 'source': 'x.mp4',
+                                                       'asr_model': 'x-hinglish', **(extra or {})}))
+        (pdir / 'clips.json').write_text(json.dumps({'clips': [
+            {'id': k, 'title': f'c{k}', 'ranges': [list(r)]} for k, r in enumerate(clips, 1)]}))
+        if fast:
+            (pdir / 'transcript' / 'heard.json').write_text(json.dumps({'quick': True, 'careful': []}))
+        return pdir
+
+    def words(self, pdir):
+        return json.loads((pdir / 'transcript' / 'words.json').read_text(encoding='utf-8'))
+
+    def hear(self, pdir, ids=None, spans_out=None):
+        """The careful listen with a pretend model: one word 'careful<second>' per second."""
+        from clipper import hearing, quickwords
+
+        def fake(p, wav, spans, project, cfg=None):
+            for a, b in spans:
+                if spans_out is not None:
+                    spans_out.append((a, b))
+                new = [W(f'careful{t}', t + 0.1, t + 0.5) for t in range(int(a), int(b) + 5)]
+                yield (a, b), new, ('careful-hinglish', 'cuda')
+        with mock.patch.object(hearing, '_wav', return_value=pdir / 'no.wav'), \
+                mock.patch.object(quickwords, '_new_word_based'), contextlib.redirect_stdout(io.StringIO()):
+            return quickwords.hear_clips(pdir, ids, hear=fake)
+
+    def test_the_way_chosen(self):
+        from clipper import gpu, quickwords
+        with mock.patch.object(gpu, 'pick_device', return_value='cuda'), mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop('CLIPKARO_LIVE', None)
+            self.assertTrue(quickwords.wanted('quick', {}, self.CFG))
+            self.assertFalse(quickwords.wanted(None, {}, self.CFG))                          # standard, by default
+            self.assertFalse(quickwords.wanted('standard', {}, self.CFG))
+            self.assertFalse(quickwords.wanted('quick', {'deep': True}, self.CFG))           # deep wins
+            self.assertFalse(quickwords.wanted('quick', {}, dict(self.CFG, basic_listening='careful')))  # the way back
+            self.assertFalse(quickwords.wanted('quick', {}, dict(self.CFG, device='cpu')))
+            self.assertFalse(quickwords.wanted('quick', {}, self.CFG, 'cpu'))
+            os.environ['CLIPKARO_LIVE'] = '1'
+            self.assertFalse(quickwords.wanted('quick', {}, self.CFG))                       # live clipping as before
+            os.environ.pop('CLIPKARO_LIVE')
+        with mock.patch.object(gpu, 'pick_device', return_value='cpu'):
+            self.assertFalse(quickwords.wanted('quick', {}, self.CFG))                       # no card
+
+    def test_english_and_a_busy_card_go_the_careful_way(self):
+        import numpy as np
+        from clipper import card, fetch, quickwords
+        with mock.patch('soundfile.read', return_value=(np.zeros(16000, np.float32), 16000)), \
+                mock.patch.object(quickwords, 'model_at', side_effect=AssertionError('no model')):
+            with mock.patch.object(fetch, 'resolve_language', return_value=('en', None)), \
+                    mock.patch.object(card, 'ask', side_effect=AssertionError('the card is not asked for')):
+                self.assertIsNone(quickwords.listen('x.wav', 'auto', 'auto'))
+            with mock.patch.object(fetch, 'resolve_language', return_value=('hinglish', None)), \
+                    mock.patch.object(fetch, 'settings', return_value={}), \
+                    mock.patch.object(card, 'ask', return_value=None), contextlib.redirect_stdout(io.StringIO()):
+                self.assertIsNone(quickwords.listen('x.wav', 'auto', 'auto'))
+            with mock.patch.object(fetch, 'resolve_language', return_value=('hinglish', None)), \
+                    mock.patch.object(fetch, 'settings', return_value={'hinglish_captions': 'devanagari'}):
+                self.assertIsNone(quickwords.listen('x.wav', 'auto', 'auto'))   # Hindi letters: the careful model
+
+    def test_every_fast_word_is_marked(self):
+        from clipper import fetch, quickwords
+        import numpy as np
+
+        class Model:
+            def transcribe(self, audio, **kw):
+                w = mock.Mock(start=0.5, end=0.9, word=' haan', probability=0.9)
+                return [mock.Mock(words=[w])], None
+        with mock.patch.object(fetch, 'split_points', return_value=[(0, 160000)]), \
+                mock.patch.object(quickwords, 'speech', return_value=[(1.0, 1.4)]):
+            words = quickwords.hear_fast(np.zeros(160000, np.float32), Model())
+        self.assertEqual([(w['w'], w['s'], w['quick']) for w in words], [('haan', 1.5, True)])
+
+    def fetch_run(self, d, argv, wish=None, fast_before=False):
+        """fetch.main on a pretend local file. -> (what transcribe was called with, was the fast way tried)."""
+        from clipper import fetch, gpu, hearing, hints, kind as kindmod, quickwords, sound, tidy
+        pdir = self.project(d, fast=fast_before, extra={'wish': wish} if wish else None)
+        if not fast_before:
+            (pdir / 'transcript' / 'words.json').unlink()
+        (pdir / 'source').mkdir(exist_ok=True)
+        project = json.loads((pdir / 'project.json').read_text())
+        project.update({'duration': 300, 'video': 'x.mp4'})
+        calls, tried = [], []
+
+        def careful(*a):
+            calls.append(a[1:])
+            return [W('pakka', 1.0, 1.3)], 'hinglish', 'careful-hinglish', 'cuda'
+
+        def quick(*a):
+            tried.append(a)
+            return [W('jaldi', 1.0, 1.3, quick=True)], 'hinglish', quickwords.QUICK_MODEL, 'cuda'
+        with mock.patch('sys.argv', ['fetch', 'x.mp4', '--no-video'] + argv), \
+                mock.patch.object(fetch, 'settings', return_value=dict(self.CFG)), \
+                mock.patch.object(fetch, 'local_source', return_value=(pdir, project)), \
+                mock.patch.object(fetch, 'mic_track', return_value=None), \
+                mock.patch.object(fetch, 'to_wav16k', side_effect=lambda s, dst, *a: dst), \
+                mock.patch.object(fetch, 'transcribe', side_effect=careful), \
+                mock.patch.object(quickwords, 'listen', side_effect=quick), \
+                mock.patch.object(gpu, 'pick_device', return_value='cuda'), \
+                mock.patch.object(sound, 'ensure'), mock.patch.object(sound, 'load', return_value=None), \
+                mock.patch.object(tidy, 'tidy_words', side_effect=lambda w, c=None: (w, {})), \
+                mock.patch.object(kindmod, 'run', side_effect=lambda p, pr: pr), \
+                mock.patch.object(hints, 'ensure'), mock.patch.object(hearing, 'wanted', return_value=(False, '')), \
+                contextlib.redirect_stdout(io.StringIO()):
+            os.environ.pop('CLIPKARO_LIVE', None)
+            fetch.main()
+        return pdir, calls, bool(tried)
+
+    def test_standard_and_deep_take_the_same_steps_as_before(self):
+        for argv, wish in (([], None), (['--mode', 'standard'], None), (['--mode', 'quick'], {'deep': True}),
+                           ([], {'mode': 'quick'})):
+            with tempfile.TemporaryDirectory() as d:
+                pdir, calls, tried = self.fetch_run(d, argv, wish)
+                self.assertFalse(tried, (argv, wish))
+                self.assertEqual(calls, [('auto', 'auto', 'auto', None)], (argv, wish))   # model, lang, device, beam
+                self.assertFalse((pdir / 'transcript' / 'heard.json').exists())
+                self.assertFalse(any(w.get('quick') for w in self.words(pdir)))
+
+    def test_basic_mode_listens_fast_and_knows_its_mode_first(self):
+        with tempfile.TemporaryDirectory() as d:
+            pdir, calls, tried = self.fetch_run(d, ['--mode', 'quick'])
+            self.assertTrue(tried and not calls)
+            self.assertEqual(json.loads((pdir / 'project.json').read_text())['wish']['mode'], 'quick')
+            self.assertTrue(json.loads((pdir / 'transcript' / 'heard.json').read_text())['quick'])
+            self.assertIn('listened the fast way', (pdir / 'transcript' / 'transcript.txt').read_text(encoding='utf-8'))
+
+    def test_asking_for_standard_later_listens_again_in_full(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'transcript').mkdir()
+            (Path(d) / 'transcript' / 'transcript.txt').write_text('old')
+            (Path(d) / 'transcript' / 'words-before-fixes.json').write_text('[]')
+            pdir, calls, tried = self.fetch_run(d, [], {'mode': 'quick'}, fast_before=True)
+            self.assertTrue(calls and not tried)
+            self.assertFalse((pdir / 'transcript' / 'heard.json').exists())
+            self.assertFalse((pdir / 'transcript' / 'words-before-fixes.json').exists())
+            self.assertEqual(json.loads((pdir / 'project.json').read_text())['wish']['mode'], 'standard')
+        with tempfile.TemporaryDirectory() as d:                              # basic again: kept, not heard again
+            (Path(d) / 'transcript').mkdir()
+            (Path(d) / 'transcript' / 'transcript.txt').write_text('old')
+            pdir, calls, tried = self.fetch_run(d, ['--mode', 'quick'], {'mode': 'quick'}, fast_before=True)
+            self.assertFalse(calls or tried)
+
+    def test_parts_will_not_read_quick_words_for_standard(self):
+        from clipper import parts
+        with tempfile.TemporaryDirectory() as d:
+            pdir = self.project(d, extra={'wish': {'mode': 'quick'}})
+            (pdir / 'transcript' / 'sentences.json').write_text(json.dumps([{'s': 0, 'e': 1, 'text': 'x'}]))
+            for argv in (['--mode', 'standard'], ['--deep', 'yes']):
+                err = io.StringIO()
+                with mock.patch('sys.argv', ['parts', str(pdir)] + argv), contextlib.redirect_stderr(err), \
+                        contextlib.redirect_stdout(err), self.assertRaises(SystemExit) as stop:
+                    parts.main()
+                self.assertIn('listened the fast way', err.getvalue() + str(stop.exception))
+
+    def stops(self, module, argv):
+        out = io.StringIO()
+        with mock.patch('sys.argv', ['x'] + argv), contextlib.redirect_stderr(out), \
+                contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as stop:
+            module.main()
+        self.assertIn('hear-clips', out.getvalue() + str(stop.exception))
+
+    def test_no_caption_from_quick_words(self):
+        from clipper import captions, edit, rehear, romanize
+        with tempfile.TemporaryDirectory() as d:
+            pdir = self.project(d)
+            (pdir / 'transcript' / 'sentences.json').write_text('[]')
+            for module in (romanize, cut, captions):
+                self.stops(module, [str(pdir)])
+            with mock.patch('clipper.hearing.wanted', return_value=(True, '')):
+                self.stops(rehear, [str(pdir)])
+            (pdir / 'clips').mkdir()
+            (pdir / 'clips' / '01-c.json').write_text(json.dumps({'id': 1, 'words': [W('a', 0, 1, quick=True)]}))
+            with mock.patch('clipper.brand.resolve', return_value={'accent': '#fff', 'source': 'x'}), \
+                    mock.patch('clipper.cut.ensure_video', return_value=pdir / 'v.mp4'):
+                self.stops(edit, [str(pdir)])
+
+    def test_a_stretch_the_quick_model_left_empty_is_not_captioned_either(self):
+        from clipper import quickwords
+        with tempfile.TemporaryDirectory() as d:
+            pdir = self.project(d)
+            (pdir / 'transcript' / 'words.json').write_text(json.dumps([W('a', 5.0, 5.4, quick=True)]))
+            self.assertEqual(quickwords.open_ranges(pdir, [[100.0, 110.0]]), [[100.0, 110.0]])
+
+    def test_quick_words_are_replaced_only_around_the_picked_ranges(self):
+        from clipper import quickwords
+        with tempfile.TemporaryDirectory() as d:
+            pdir = self.project(d, clips=((100.0, 110.0), (130.0, 140.0), (250.0, 260.0)))
+            spans = []
+            self.hear(pdir, spans_out=spans)
+            self.assertEqual(spans, [(92.0, 148.0), (242.0, 268.0)])          # near ones are heard together
+            for w in self.words(pdir):
+                inside = any(a <= (w['s'] + w['e']) / 2 < b for a, b in spans)
+                self.assertEqual(w['w'].startswith('careful'), inside, w)
+                self.assertEqual(bool(w.get('quick')), not inside, w)
+            self.assertEqual(quickwords.open_clips(pdir), [])
+            self.assertEqual(self.hear(pdir), 0.0)                            # nothing left to hear
+
+    def test_a_border_moved_later_hears_only_the_new_part_and_keeps_fixes(self):
+        from clipper import quickwords
+        with tempfile.TemporaryDirectory() as d:
+            pdir = self.project(d)
+            self.hear(pdir)
+            words = self.words(pdir)
+            i = next(k for k, w in enumerate(words) if w['w'] == 'careful105')
+            words, _ = fixword.replace_at(words, i, 1, 'theek')
+            (pdir / 'transcript' / 'words.json').write_text(json.dumps(words))
+            self.assertEqual(quickwords.open_ranges(pdir, [[97.0, 115.0]]), [])      # inside what was heard around
+            (pdir / 'clips.json').write_text(json.dumps({'clips': [{'id': 1, 'ranges': [[100.0, 130.0]]}]}))
+            spans = []
+            self.hear(pdir, spans_out=spans)
+            self.assertEqual(spans, [(118.0, 138.0)])
+            self.assertIn('theek', [w['w'] for w in self.words(pdir)])
+
+    def test_a_clip_of_several_pieces(self):
+        from clipper import quickwords
+        with tempfile.TemporaryDirectory() as d:
+            pdir = self.project(d)
+            (pdir / 'clips.json').write_text(json.dumps({'clips': [{'id': 1, 'ranges': [[200.0, 205.0],
+                                                                                        [20.0, 25.0]]}]}))
+            spans = []
+            self.hear(pdir, spans_out=spans)
+            self.assertEqual(spans, [(12.0, 33.0), (192.0, 213.0)])
+            self.assertEqual(quickwords.open_clips(pdir), [])
+
+    def test_a_fixed_quick_word_stays_quick(self):
+        words = [W('a', 1.0, 1.4, quick=True), W('b', 1.5, 1.9, quick=True)]
+        for new in ('x y', 'x'):
+            out, _ = fixword.replace_at([dict(w) for w in words], 0, 2, new)
+            self.assertTrue(all(w.get('quick') for w in out), new)
+
+    def test_the_careful_listen_takes_the_standard_steps(self):
+        from clipper import card, fetch, quickwords, sound
+        import numpy as np
+        heard = []
+
+        class Speech:
+            def __init__(self, modes, **kw):
+                heard.append([(m.name, m.device) for m in modes])
+
+            def most_used(self):
+                return 'm', 'cuda'
+
+            def close(self):
+                pass
+        with tempfile.TemporaryDirectory() as d:
+            pdir = self.project(d)
+            with mock.patch.object(card, 'Speech', Speech), mock.patch.object(sound, 'load', return_value=None), \
+                    mock.patch('soundfile.read', return_value=(np.zeros(16000 * 30, np.float32), 16000)), \
+                    mock.patch.object(fetch, '_transcribe', return_value=[W('haan', 6.0, 6.4)]) as step:
+                out = list(quickwords.careful_words(pdir, pdir / 'a.wav', [(100.0, 120.0)],
+                                                    {'language': 'hinglish'}, {'model': 'auto', 'device': 'cuda'}))
+            self.assertEqual(step.call_count, 1)
+            self.assertEqual(out[0][1], [W('haan', 101.0, 101.4)])                  # on the whole video's clock
+            self.assertEqual(heard[0], [(m.name, m.device) for m in fetch.speech_modes('auto', 'hinglish', 'cuda')])
+
+    def test_the_studio_hears_a_moved_border_before_it_cuts(self):
+        from clipper import studio
+        ran = []
+
+        def run(cmd, **kw):
+            ran.append(cmd[2])
+            return mock.Mock(returncode=0, stdout='', stderr='')
+        for fast, first in ((True, 'clipper.quickwords'), (False, 'clipper.cut')):
+            with tempfile.TemporaryDirectory() as d:
+                pdir = self.project(d, fast=fast)
+                ran.clear()
+                with mock.patch.object(studio.subprocess, 'run', run), contextlib.redirect_stdout(io.StringIO()):
+                    studio.render(pdir, 1)
+                self.assertEqual(ran[0], first)
+
+    def test_a_compilation_needs_careful_words(self):
+        from clipper import compile as comp
+        with tempfile.TemporaryDirectory() as d:
+            pdir = self.project(d)
+            piece = {'project': str(pdir), 'a': 100.0, 'b': 110.0, 'T': 0.0}
+            out = io.StringIO()
+            with contextlib.redirect_stderr(out), contextlib.redirect_stdout(out), \
+                    self.assertRaises(SystemExit) as stop:
+                comp.carry_words([piece])
+            self.assertIn('fast way', out.getvalue() + str(stop.exception))
+
+
+if __name__ == '__main__':
+    unittest.main()

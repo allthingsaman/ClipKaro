@@ -52,6 +52,8 @@ def replace_at(words, i, n, new_text):
     if tail and not new[-1].endswith(tail):
         new[-1] += tail
     keep = {k: v for k, v in old[0].items() if k == 'lang'} if all('lang' in w for w in old) else {}
+    if any(w.get('quick') for w in old):         # a rewritten quick word is still a quick word (CK-011)
+        keep['quick'] = True
     p = min(w.get('p', 1.0) for w in old)
     if len(new) == len(old):
         out = [{**{k: v for k, v in w.items() if k != 'unsure'}, 'w': t} for w, t in zip(old, new)]
