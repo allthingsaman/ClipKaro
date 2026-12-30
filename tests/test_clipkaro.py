@@ -5490,6 +5490,20 @@ class DecorEverywhere(unittest.TestCase):
 class DecorPicking(unittest.TestCase):
     """CK-010: code narrows the moments, the picks become marks, the second look takes out."""
 
+    def test_a_politician_is_never_offered(self):
+        from clipper import memes
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / 'm.mp4').write_bytes(b'x')
+            rows = [dict(id=i, kind=k, feeling='fail', file='m.mp4', tags=tags) for i, k, tags in
+                    (('fine', 'full', ['cat']), ('leader', 'full', ['politician']),
+                     ('leader-voice', 'sound', ['politician', 'sign']))]
+            (folder / 'things.json').write_text(json.dumps(rows), encoding='utf-8')
+            with mock.patch.dict(os.environ, {'CLIPKARO_MEME_LIBRARY': tmp}):
+                got = memes.items({}, mine=folder / 'none')
+        self.assertEqual([r['id'] for r in got], ['fine'])
+        self.assertIsNone(memes.get('leader', got))
+
     def test_close_moments_become_one_and_only_a_few_stay(self):
         from clipper import decorpick
         got = decorpick.merge([(3.0, 1, 'a'), (4.0, 5, 'w'), (10.0, 3, 'e'), (20.0, 2, 'm'), (30.0, 1, 'z')])

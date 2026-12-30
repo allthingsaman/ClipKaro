@@ -310,7 +310,7 @@ Gameplay and entertainment Shorts often get a little extra at the right second. 
   computer when you use EditKaro (there, "fun --fill" collects a first set), and your own files in
   `memes/<feeling>/` (`fail`, `funny`, `shock`, `sarcasm`, `confused`, `awkward`, `win`, `fear`, `angry`, `sad`,
   `hype`, `wait`; name a file after what it says or shows). Without any memes the other effects still work.
-  New memes: add files there, or copy a newer library over.
+  Anything the library marks as a politician is never offered. New memes: add files there, or copy a newer library over.
 - **Posting texts:** a meme from a film or show adds a line "Meme clips: ..." by itself. Such a piece can bring a
   copyright claim on YouTube (usually the ad money then goes to the studio).
 - **No thanks:** "plain clips" or "no decoration" (the video remembers it), `"decorate": "off"` in settings.json,

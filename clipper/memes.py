@@ -58,11 +58,12 @@ def _own_rows(mine):
 
 def items(cfg=None, mine=None):
     """Every row that can be used, the library's first, each with 'path_here' (its file on this computer).
-    A row marked gone, or whose file is missing, is left out."""
+    Left out: a row marked gone or whose file is missing, and every row the library marks as a politician (no
+    meme or meme sound of one is ever offered or used)."""
     folder = library_folder(cfg)
     out = []
     for r in _library_rows(folder) if folder else []:
-        if r.get('state') == 'gone':
+        if r.get('state') == 'gone' or 'politician' in (r.get('tags') or []):
             continue
         rel = r.get('file') or str(r.get('path') or '').replace('\\', '/').partition('/editkaro/')[2]
         f = folder / rel if rel else None
