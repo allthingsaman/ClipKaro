@@ -92,6 +92,36 @@ def broll_credits(pdir, c):
         return []
 
 
+def decor_credits(pdir, f):
+    """The credits of what was added to an edited clip (decorated gaming clips, CK-010): read from its plan, so
+    only what is really in the video."""
+    if f.parent.name != 'edited':
+        return []
+    plan = load_json(pdir / '.work' / f'{f.stem}.plan.json') or {}
+    return [c for m in plan.get('decor') or [] for c in m.get('credits') or []]
+
+
+def with_decor_credits(text, creds):
+    """The posting texts with a "Meme clips: ..." line (and a licence's own credit lines)."""
+    if not creds or not text:
+        return text
+    pieces = list(dict.fromkeys(t for k, t in creds if k == 'piece'))
+    lines = (['Meme clips: ' + ' · '.join(pieces)] if pieces else []) + \
+        list(dict.fromkeys(t for k, t in creds if k == 'licence'))
+    out = {}
+    for p, t in text.items():
+        if not isinstance(t, dict):
+            out[p] = t
+            continue
+        t = dict(t)
+        key = 'description' if p == 'youtube' else 'caption'
+        new = [ln for ln in lines if ln not in (t.get(key) or '')]
+        if new:
+            t[key] = ((t.get(key) or '').rstrip() + '\n\n' + '\n'.join(new)).strip()
+        out[p] = t
+    return out
+
+
 def with_broll_credits(text, creds):
     """The posting texts with a "B-roll: ..." line (YouTube's description also gets the pictures' source pages)."""
     if not creds or not text:
@@ -144,6 +174,7 @@ def build(pdir):
             caption = starlib.star_text(caption, marked)
         if c.get('broll'):              # v2.14: the b-roll's credits go with the clip, as its licences ask
             text = with_broll_credits(text, broll_credits(pdir, c))
+        text = with_decor_credits(text, decor_credits(pdir, f))
         if not c.get('caption') and not text:
             notes.append(f"clip {c['id']}: no posting caption (PostKaro will start from the title)")
         elif text and set(PLATFORMS) - set(text):

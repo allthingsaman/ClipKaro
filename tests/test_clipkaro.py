@@ -5325,6 +5325,9 @@ class Decor(unittest.TestCase):
         self.assertEqual(self.edit_plan(self.GAME, {'decor': [dict(at=4, after=2, kind='grey')]}), plain)   # no why
         refused = self.edit_plan(self.PODCAST, {'decor': [self.mark(sound='fail')]})
         self.assertEqual(refused, self.edit_plan(self.PODCAST, {}))
+        self.assertEqual(self.edit_plan(self.GAME, {'decor': [self.mark(off=True, sound='fail')]}), plain)
+        no = dict(self.GAME, wish={'decorate': False})
+        self.assertEqual(self.edit_plan(no, {'decor': [self.mark(sound='fail')]}), self.edit_plan(no, {}))
 
     def test_a_freeze_keeps_the_length_and_the_caption_times(self):
         plain = json.loads(self.edit_plan(self.GAME, {})[0])
@@ -5341,6 +5344,195 @@ class Decor(unittest.TestCase):
         self.assertEqual([int(x[0, 0, 0]) for x in out[:5]], [0, 20, 20, 60, 80])     # held, then the time ran on
         self.assertEqual(len(set(out[5][0, 0].tolist())), 1)                          # grey
         self.assertTrue((out[6] == frames[6]).all())
+
+
+def twitch(*chapters, **more):
+    """A Twitch stream as fetch records it: the categories as chapters, no YouTube category."""
+    at, out = 0.0, []
+    for name, seconds in chapters:
+        out.append({'start': at, 'end': at + seconds, 'title': name})
+        at += seconds
+    return dict({'source': 'https://www.twitch.tv/videos/1', 'categories': [], 'chapters': out, 'was_live': True,
+                 'video_kind': {'live': True, 'gaming': True, 'facecam': True}}, **more)
+
+
+class DecorEverywhere(unittest.TestCase):
+    """CK-010 phase 2: who gets decorated clips, the picking, the Studio's switch, the credits, the webcam shapes."""
+
+    CAM = {'x': 1580, 'y': 380, 'w': 324, 'h': 324, 'shape': 'circle'}
+
+    def test_a_twitch_game_stream_is_accepted(self):
+        self.assertTrue(kind.fun_ok(twitch(('Grand Theft Auto VI', 9000))))
+        self.assertTrue(kind.fun_ok(twitch(('Just Chatting', 1000), ('Valorant', 3000))))
+
+    def test_a_twitch_talk_or_live_podcast_is_refused(self):
+        for chapters in ([('Just Chatting', 9000)], [('Talk Shows & Podcasts', 9000)], [('Science & Technology', 60)],
+                         [('Just Chatting', 5000), ('Minecraft', 1000)], []):
+            self.assertFalse(kind.fun_ok(twitch(*chapters)), chapters)
+        self.assertFalse(kind.fun_ok(twitch(('Minecraft', 100), entertainment=False)))
+        youtube = dict(twitch(('How to install Minecraft', 600)), source='https://www.youtube.com/watch?v=x')
+        self.assertFalse(kind.fun_ok(youtube))                       # YouTube's chapters are somebody's titles
+        self.assertFalse(kind.fun_ok(twitch(('Minecraft', 600), was_live=False, video_kind={})))
+
+    def test_a_talking_part_of_a_game_stream_gets_nothing(self):
+        from clipper import decor
+        p = twitch(('Just Chatting', 100), ('Minecraft', 900))
+        self.assertFalse(decor.clip_allowed(p, {'parts': [[20, 50]]})[0])
+        self.assertTrue(decor.clip_allowed(p, {'parts': [[200, 230]]})[0])
+
+    def test_the_setting_the_words_and_the_mode_decide(self):
+        from clipper import decor
+        game = Decor.GAME
+        ok = lambda cfg=None, wish=None, name='v', picking=True, p=game: decor.allowed(  # noqa: E731
+            dict(p, wish=wish or {}), cfg or {}, name, picking)[0]
+        self.assertTrue(ok())                                                  # standard: on by itself
+        self.assertTrue(ok(wish={'mode': 'quick', 'deep': True}))
+        self.assertFalse(ok(wish={'mode': 'quick'}))                           # basic: only when asked
+        self.assertTrue(ok(wish={'mode': 'quick'}, picking=False))             # marks already there are drawn
+        self.assertTrue(ok(wish={'mode': 'quick', 'decorate': True}))
+        self.assertFalse(ok(wish={'decorate': False}))                         # "plain clips"
+        self.assertFalse(ok(cfg={'decorate': 'off'}))
+        self.assertTrue(ok(cfg={'decorate': 'off'}, wish={'decorate': True}))  # asked for this video
+        self.assertFalse(ok(name='live-mystream-p03', wish={'decorate': True}))
+        for project in (Decor.PODCAST, Decor.LIVE_PODCAST, Decor.TUTORIAL):
+            self.assertFalse(ok(p=project, wish={'decorate': True}), project)
+
+    def test_the_message_is_remembered(self):
+        import argparse
+        from clipper import parts
+        a = argparse.Namespace(any_count=False, no_limit=False, clips=None, at_least=None, at_most=None, deep=None,
+                               mode=None, eagle_eye=None, decorate='no')
+        wish = parts.update_wish({}, a)
+        self.assertIs(wish['decorate'], False)
+        a.decorate = None
+        self.assertIs(parts.update_wish({'wish': wish}, a)['decorate'], False)
+
+    def test_the_studio_switch(self):
+        from clipper import decor, edit, studio
+        clip = {'id': 1, 'ranges': [[0.0, 20.0]], 'decor': [dict(at=4, after=2, kind='grey', why='x'),
+                                                             dict(at=9, after=7, kind='face', why='y')]}
+        off, _ = studio.change_clip(clip, {'decor_off': [0]}, [])
+        self.assertEqual([m.get('off') for m in off['decor']], [True, None])
+        meta = meta_for(sentence('are bhai.', 0.2), duration=20.0)
+        self.assertEqual([m['kind'] for m in decor.check(off['decor'], meta, edit.clip_times)[0]], ['face'])
+        on, _ = studio.change_clip(off, {'decor_off': []}, [])
+        self.assertEqual(on['decor'], clip['decor'])
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'project.json').write_text(json.dumps(Decor.GAME))
+            got = studio.decor_info(Path(d), off, meta, meta['parts'])
+            self.assertEqual([(x['i'], x['what'], x['on'], x['clip_t']) for x in got],
+                             [(0, 'Grey moment', False, 4.0), (1, 'Your face large', True, 9.0)])
+            (Path(d) / 'project.json').write_text(json.dumps(Decor.PODCAST))
+            self.assertEqual(studio.decor_info(Path(d), off, meta, meta['parts']), [])
+        self.assertEqual(studio.decor_label({'kind': 'meme', 'item': 'toh-rehne-do'}), 'Meme: toh rehne do')
+
+    def test_the_credit_line(self):
+        from clipper import memes, post
+        self.assertEqual(memes.credit({'kind': 'full', 'from': 'A Film'}), ['piece', 'A Film'])
+        self.assertEqual(memes.credit({'kind': 'sound', 'credit': 'Tune\nby X'}), ['licence', 'Tune by X'])
+        for row in ({'kind': 'sticker', 'from': 'A Film'}, {'kind': 'full'}, {'kind': 'full', 'from': 'https://a.b'},
+                    None):
+            self.assertIsNone(memes.credit(row), row)
+        with tempfile.TemporaryDirectory() as d:
+            pdir = Path(d)
+            (pdir / '.work').mkdir()
+            (pdir / '.work' / '01-t.plan.json').write_text(json.dumps(
+                {'decor': [{'kind': 'meme', 'credits': [['piece', 'A Film']]}, {'kind': 'grey'}]}))
+            creds = post.decor_credits(pdir, pdir / 'edited' / '01-t.mp4')
+            self.assertEqual(creds, [['piece', 'A Film']])
+            self.assertEqual(post.decor_credits(pdir, pdir / 'clips' / '01-t.mp4'), [])     # the raw cut has none
+        text = post.with_decor_credits({'youtube': {'title': 't', 'description': 'd'}, 'instagram': {'caption': 'c'}},
+                                       creds)
+        self.assertEqual(text['youtube']['description'], 'd\n\nMeme clips: A Film')
+        self.assertEqual(text['instagram']['caption'], 'c\n\nMeme clips: A Film')
+        self.assertEqual(post.with_decor_credits(text, creds), text)              # never twice
+        self.assertEqual(post.with_decor_credits({'youtube': {}}, []), {'youtube': {}})
+
+    def test_no_webcam_shape_is_stretched(self):
+        import numpy as np
+        from clipper import decor
+        for w, h in ((324, 324), (640, 360), (480, 360), (300, 400)):
+            cam = np.zeros((h, w, 3), np.uint8)
+            side = min(w, h) // 4
+            cam[h // 2 - side // 2:h // 2 + side // 2, w // 2 - side // 2:w // 2 + side // 2] = 255
+            x, y, n = decor.square_box(cam)
+            self.assertEqual(n, min(w, h))
+            self.assertTrue(0 <= x <= w - n and 0 <= y <= h - n, (w, h, x, y))
+            out = decor.face_large(cam)
+            circle = out[decor.FACE_Y - 500:decor.FACE_Y + 500, 40:1040]
+            ys, xs = np.nonzero(circle[:, :, 0] > 200)
+            self.assertLess(abs((xs.max() - xs.min()) - (ys.max() - ys.min())), 8, (w, h))
+
+
+class DecorPicking(unittest.TestCase):
+    """CK-010: code narrows the moments, the picks become marks, the second look takes out."""
+
+    def test_close_moments_become_one_and_only_a_few_stay(self):
+        from clipper import decorpick
+        got = decorpick.merge([(3.0, 1, 'a'), (4.0, 5, 'w'), (10.0, 3, 'e'), (20.0, 2, 'm'), (30.0, 1, 'z')])
+        self.assertEqual([(m['t'], m['s']) for m in got], [(4.0, 5), (10.0, 3)])
+        self.assertEqual(got[0]['what'], ['w', 'a'])
+
+    def test_only_what_the_rules_allow_is_offered(self):
+        from clipper import decorpick, edit
+        meta = meta_for(sentence('are bhai itna bekaar kaise ho sakta hai yaar.', 6.0), duration=20.0)
+        can = decorpick.places(4.0, meta, edit.clip_times, [], True)
+        self.assertEqual(can['face'][0], 5.0)                               # a second after the moment
+        self.assertEqual(can['meme'], [5.0, 1.0])                           # only until he speaks
+        self.assertNotIn('face', decorpick.places(4.0, meta, edit.clip_times, [], False))
+        self.assertEqual(decorpick.places(19.5, meta, edit.clip_times, [], True), {})
+
+    def test_picks_become_marks(self):
+        from clipper import decorpick
+        rows = [{'id': 'short', 'kind': 'full', 's': 1.2, 'sound': True},
+                {'id': 'long', 'kind': 'full', 's': 6.0, 'sound': True}]
+        can = {'face': [5.0, 1.2], 'meme': [5.0, 1.5]}
+        state = {'moments': {f'1{x}': {'clip': 1, 'after': 4.0, 'can': can} for x in 'abcdef'}}
+        picks = [{'id': '1a', 'kind': 'meme', 'item': 'short', 'why': 'w'},
+                 {'id': '1b', 'kind': 'meme', 'item': 'long', 'why': 'w'},        # its words would be cut off
+                 {'id': '1c', 'kind': 'grey', 'why': 'w'}, {'id': '1d', 'kind': 'meme', 'item': 'short', 'why': 'w'},
+                 {'id': '1e', 'kind': 'meme', 'item': 'short', 'why': 'w'},       # a third time
+                 {'id': '1f', 'kind': 'nothing'}, {'id': '9z', 'kind': 'face'}]
+        marks, notes = decorpick.marks_of({'picks': picks}, state, rows, {1: 'facecam'})
+        self.assertEqual([(m['kind'], m['item'], m['len'], m['sound'], m['where']) for m in marks[1]],
+                         [('meme', 'short', 1.2, 'own', 'game')] * 2)
+        self.assertEqual(len(notes), 4, notes)
+
+    def test_the_whole_step_on_a_small_clip(self):
+        import subprocess
+        from clipper import decorpick, edit
+        with tempfile.TemporaryDirectory() as d:
+            pdir = Path(d)
+            (pdir / 'clips').mkdir()
+            (pdir / 'transcript').mkdir()
+            subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=s=270x480:r=30:d=12', '-f', 'lavfi',
+                            '-i', 'anullsrc=r=16000:cl=mono', '-shortest', '-pix_fmt', 'yuv420p',
+                            str(pdir / 'clips' / '01-t.mp4')], check=True)
+            meta = dict(meta_for(sentence('are bhai.', 0.2), duration=12.0), id=1, name='01-t', file='01-t.mp4',
+                        layout='crop', parts=[[100.0, 112.0]])
+            (pdir / 'clips' / '01-t.json').write_text(json.dumps(meta))
+            (pdir / 'clips.json').write_text(json.dumps({'clips': [{'id': 1, 'title': 't', 'ranges': [[100, 112]]}]}))
+            (pdir / 'transcript' / 'gameover.json').write_text(json.dumps(
+                {'v': 1, 'screens': [[104.0, 108.0, 'WASTED', '']]}))
+            project = {'entertainment': True, 'entertainment_why': 'a game', 'title': 'v'}
+            cfg = {'meme_library': str(pdir / 'none')}
+            with mock.patch.object(decorpick.memeslib, 'MINE', pdir / 'none'), \
+                    mock.patch.object(decorpick.memeslib, 'EDITKARO', pdir / 'none'):
+                state = decorpick.make_packet(pdir, project, cfg, edit.clip_times)
+                self.assertEqual(list(state['moments']), ['1a', '1b'])      # he stops talking, then WASTED
+                self.assertTrue((pdir / 'decor' / 'sheet-01.jpg').exists())
+                self.assertIn('the game shows WASTED', (pdir / 'decor' / 'packet.txt').read_text())
+                state = decorpick.apply_picks(pdir, project, cfg, state, edit.clip_times,
+                                              {'picks': [{'id': '1b', 'kind': 'grey', 'why': 'w'}]})
+                self.assertEqual((state['stage'], list(state['added'])), ('check', ['1.1']))
+                self.assertEqual(state['refused'], [])
+                self.assertTrue((pdir / 'decor' / 'check-01.jpg').exists())
+                marks = json.loads((pdir / 'clips.json').read_text())['clips'][0]['decor']
+                self.assertEqual([(m['kind'], m['at'], m['after']) for m in marks], [('grey', 105.5, 104.5)])
+                state = decorpick.apply_check(pdir, state, {'drop': [{'id': '1.1', 'why': 'no'}]})
+                self.assertEqual((state['stage'], state['added']), ('done', {}))
+                self.assertEqual(json.loads((pdir / 'clips.json').read_text())['clips'][0]['decor'], [])
+                self.assertIsNone(decorpick.make_packet(pdir, project, cfg, edit.clip_times))   # looked at once
 
 
 if __name__ == '__main__':

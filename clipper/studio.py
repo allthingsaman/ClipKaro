@@ -25,6 +25,8 @@ The changes (any of them):
      "sfx_add": [[10021.3, "funny"]],                     (v2.10.1) your own sound (a mood of your sound library)
      "broll_off": [1],                                    (v2.14) the b-roll pieces switched off (by their number), the
                                                           rest on
+     "decor_off": [0],                                    (CK-010) the added things switched off (a meme, the large
+                                                          face, a grey moment ...; by their number), the rest on
      "order": "normal" | "hook"}                          (v2.18) a clip that opens on a hook from later played in
                                                           the order said (its hook-first order is kept in
                                                           "hook_order"), or back to the hook-first order
@@ -45,7 +47,7 @@ import time
 from pathlib import Path
 
 from . import hookfirst as hf
-from .common import die, load_json, project_dir, save_json
+from .common import die, load_json, project_dir, save_json, settings
 
 FRAMINGS = ('auto', 'left', 'right', 'center', 'split', 'full')
 MIN_PIECE = 0.7           # a piece left after a cut shorter than this goes (no flicker)
@@ -170,6 +172,7 @@ def info(pdir, cid):
                  + [{'t': m[0], 'mood': m[1], 'clip_t': to_clip(parts, m[0]), 'on': False} for m in clip.get('sfx_off') or []],
         'whooshes': clip.get('whooshes', True) is not False,
         'broll': broll_info(pdir, cid, clip, parts),
+        'decor': decor_info(pdir, clip, meta, parts),
         'edited': str(edited) if edited else None, 'cut': str(pdir / 'clips' / meta['file']),
         'updated': os.path.getmtime(edited) if edited else None,
         'can_undo': (pdir / '.studio' / str(cid) / 'clip.json').exists(),
@@ -191,6 +194,30 @@ def broll_info(pdir, cid, clip, parts):
             out.append({'i': k, 'what': m.get('what') or m.get('query') or '', 'clip_t': to_clip(parts, float(m['at'])),
                         'credit': c['credit'], 'on': not m.get('off')})
     return out
+
+
+def decor_info(pdir, clip, meta, parts):
+    """What was added to the clip (CK-010): [{'i', 'kind', 'what', 'clip_t', 'on'}]; [] when the video gets none."""
+    marks = clip.get('decor') or []
+    if not marks:
+        return []
+    from . import decor as decorlib
+    project = load_json(pdir / 'project.json', {}) or {}
+    cfg = settings()
+    if not decorlib.allowed(project, cfg, pdir.name)[0] or not decorlib.clip_allowed(project, meta)[0]:
+        return []
+    return [{'i': k, 'kind': m.get('kind'), 'what': decor_label(m), 'clip_t': to_clip(parts, float(m['at'])),
+             'on': not m.get('off')} for k, m in enumerate(marks) if isinstance(m, dict) and m.get('at') is not None]
+
+
+def decor_label(m):
+    """One added thing in words, for the Studio's switch."""
+    k = m.get('kind')
+    if k == 'meme':
+        return f"Meme: {str(m.get('item') or '').rsplit('/', 1)[-1].replace('-', ' ')}"
+    if k == 'joke':
+        return f"Drawn joke: {m.get('text') or ''}"
+    return {'face': 'Your face large', 'freeze': 'Frozen picture', 'grey': 'Grey moment'}.get(k, str(k))
 
 
 # ---------------------------------------------------------------- changes
@@ -283,6 +310,13 @@ def change_clip(clip, ch, words):
     if 'broll_off' in ch:                                      # b-roll pieces off / on again (v2.14)
         off = {int(k) for k in ch['broll_off'] or []}
         for k, m in enumerate(c.get('broll') or []):
+            if k in off:
+                m['off'] = True
+            else:
+                m.pop('off', None)
+    if 'decor_off' in ch:                                      # added things off / on again (CK-010)
+        off = {int(k) for k in ch['decor_off'] or []}
+        for k, m in enumerate(c.get('decor') or []):
             if k in off:
                 m['off'] = True
             else:
