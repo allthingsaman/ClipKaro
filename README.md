@@ -162,7 +162,7 @@ on it**, then goes back and plays the setup and the rest, so viewers stay to fin
 ### 🎮 Gameplay with friends, done by itself
 
 <p align="center">
-  <img src="docs/media/gameplay-friends.gif" alt="Left: the owner's 4-hour GTA 6 stream with two friends on the webcam; at 2:46:56 he says he is a technical gamer and falls off his bicycle. Right: the vertical clip ClipKaro made, with the game on top and the webcam below ("game on top"), starting on the boast and showing the fall; the mumbled words after it have no captions." width="800">
+  <img src="docs/media/gameplay-friends.gif" alt="Left: the owner's 4-hour GTA 6 stream with two friends on the webcam; at 2:46:56 he says he is a technical gamer and falls off his bicycle. Right: the vertical clip ClipKaro made, with the game on top and the webcam below, starting on the boast and showing the fall; the mumbled words after it have no captions." width="800">
 </p>
 <p align="center"><sub>Real output from the owner's own GTA 6 stream with friends on voice chat (Twitch). ClipKaro saw the
 fall in the picture; the mumbled words after it get no caption rather than a wrong one.</sub></p>
