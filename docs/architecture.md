@@ -380,6 +380,8 @@ The full edit plan: camera keyframes, caption groups with per-word timings and e
 caption style, brand colours, sound-effect cues and transitions, and (v2.4) the source credit, the
 logo and the outro (`credit`, `logo`, `outro`; the quality check leaves the outro out of its checks).
 Both render engines draw this same plan.
+A render into another folder (`edit --out`) saves its plan as `NN-title.other.plan.json`, so the plan of the clip in
+`edited/` stays for post, the quality check, the studio and landscape.
 
 ---
 

@@ -5260,6 +5260,13 @@ class Decor(unittest.TestCase):
             self.assertEqual(good, [], m)
             self.assertIn(said, notes)
 
+    def test_a_render_into_another_folder_keeps_the_standing_plan(self):
+        from clipper import edit
+        p = Path('/x/output/v')
+        self.assertEqual(edit.plan_file(p, '01-a', p / 'edited').name, '01-a.plan.json')
+        for other in (p / 'plain', '/x/elsewhere/edited'):
+            self.assertEqual(edit.plan_file(p, '01-a', other), p / '.work' / '01-a.other.plan.json')
+
     def test_no_words_cross_the_large_face_in_either_order(self):
         from clipper import decor, edit, layout
         half = layout.CAP_H // 2
@@ -5332,14 +5339,15 @@ class Decor(unittest.TestCase):
             opts = {'zoom': False, 'captions': True, 'sfx': 'auto', 'uppercase': True, 'caption_y': None,
                     'size': None, 'look': 'classic', 'jump_label': False, 'sound_onset': 'moment'}
             job = {'a': a, 'opts': opts, 'cfg': settings(), 'brand': {'accent': '#FFD60A'}, 'pdir': pdir,
-                   'out_dir': pdir, 'work': pdir, 'clips_dir': pdir, 'meta': pdir / 'clip.json', 'id': 1}
+                   'out_dir': pdir / 'edited', 'work': pdir / '.work', 'clips_dir': pdir, 'meta': pdir / 'clip.json', 'id': 1}
+            (pdir / '.work').mkdir()
             cues = []
             with mock.patch.object(edit, 'encode_audio', lambda clip, sfx, *a, **k: cues.extend(sfx)), \
                     mock.patch.object(edit, 'render_python', lambda *a: None), \
                     mock.patch.object(edit, 'write_srt', lambda *a: None), \
                     mock.patch.object(edit, 'clip_encoder', lambda *a: []):
                 edit.edit_one(job)
-            return (pdir / '01-t.plan.json').read_bytes(), cues
+            return (pdir / '.work' / '01-t.plan.json').read_bytes(), cues
 
     def test_a_clip_without_marks_is_planned_as_before(self):
         plain = self.edit_plan(self.GAME, {})

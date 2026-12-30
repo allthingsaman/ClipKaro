@@ -750,7 +750,7 @@ def edit_one(job):
                 plan['sfx'] = plan['sfx'] + cues
     kit = job.get('kit') or {}
     plan.update(credit=kit.get('credit'), logo=kit.get('logo'), outro=kit.get('outro'))
-    save_json(work / f"{meta['name']}.plan.json", {k: v for k, v in plan.items() if k != 'cam'})
+    save_json(plan_file(pdir, meta['name'], out_dir), {k: v for k, v in plan.items() if k != 'cam'})
     plan['encoder'] = clip_encoder(cfg, say)
     audio = work / f"{meta['name']}.mix.m4a"
     track = None
@@ -774,6 +774,13 @@ def edit_one(job):
     say(f"   ok {out.name}  zooms:{len(plan['transitions'])}  captions:{len(plan['captions'])}  "
           f"sfx: {sfx}  ({time.time() - t0:.0f}s){extra}")
     return out, msgs
+
+
+def plan_file(pdir, name, out_dir):
+    """Where a clip's edit plan is saved. A render into another folder (--out) gets its own file: the standing
+    plan belongs to the clip in edited/, and post, qa, the studio and landscape read it from there."""
+    own = '' if Path(out_dir).resolve() == (Path(pdir) / 'edited').resolve() else '.other'
+    return Path(pdir) / '.work' / f'{name}{own}.plan.json'
 
 
 def workers(cfg, n_clips, engine):
