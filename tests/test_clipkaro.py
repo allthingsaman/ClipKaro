@@ -1444,6 +1444,87 @@ class SmartActionPauses(unittest.TestCase):
         self.assertEqual(DEFAULT_SETTINGS['action_pauses'], 'smart')     # "keep" = v2.7.1, "cut" = v2.7
 
 
+class AnotherDrive(unittest.TestCase):
+    """A project on another Windows drive than ClipKaro (31 Dec 2026): the edit stopped, because no relative path
+    leads from D: to C:. The full path is used there; everything else keeps the short one."""
+
+    def other_drive(self):
+        return mock.patch('os.path.relpath', side_effect=ValueError("path is on mount 'C:', start on mount 'D:'"))
+
+    def test_the_same_drive_stays_as_it_was(self):
+        from clipper import edit
+        from clipper.common import OUTPUT, filter_path
+        self.assertEqual(filter_path(edit.FONTS, OUTPUT / 'a video' / '.work'), '../../../assets/fonts')
+
+    def test_the_full_path_on_another_drive(self):
+        from clipper.common import filter_path
+        with tempfile.TemporaryDirectory() as d, self.other_drive():
+            fonts = Path(d).resolve() / 'fonts'
+            got = filter_path(fonts, 'D:/videos/.work')
+        self.assertEqual(got.replace('\\', ''), fonts.as_posix())
+        self.assertNotIn(':', got.replace('\\\\:', ''))                  # the drive's ":" is escaped twice
+
+    def test_ffmpeg_finds_the_font_in_a_folder_with_odd_signs(self):
+        import shutil
+        import subprocess
+        if not shutil.which('ffmpeg'):
+            self.skipTest('ffmpeg not installed')
+        from clipper import edit
+        from clipper.common import filter_path
+        with tempfile.TemporaryDirectory() as d:
+            fonts, work = Path(d) / "it's [mine], a; b = 50%" / 'fonts', Path(d) / 'work'
+            fonts.mkdir(parents=True)
+            work.mkdir()
+            shutil.copy2(edit.FONTS / 'Bangers-Regular.ttf', fonts)
+            (work / 'a.ass').write_text(
+                '[Script Info]\nScriptType: v4.00+\nPlayResX: 320\nPlayResY: 180\n\n[V4+ Styles]\n'
+                'Format: Name, Fontname, Fontsize\nStyle: Default,Bangers,40\n\n[Events]\n'
+                'Format: Layer, Start, End, Style, Text\nDialogue: 0,0:00:00.00,0:00:01.00,Default,HELLO\n',
+                encoding='utf-8')
+            short = filter_path(fonts, work)
+            with self.other_drive():
+                full = filter_path(fonts, work)
+            self.assertNotEqual(short, full)
+            for where in (short, full):
+                for how in (['-vf', f'ass=a.ass:fontsdir={where}'],
+                            ['-filter_complex', f'[0:v]ass=a.ass:fontsdir={where},format=yuv420p[v]', '-map', '[v]']):
+                    r = subprocess.run(['ffmpeg', '-v', 'verbose', '-f', 'lavfi', '-i', 'color=black:s=320x180:d=0.1', *how,
+                                        '-f', 'null', '-'], cwd=work, capture_output=True, text=True, encoding='utf-8',
+                                       errors='replace')
+                    self.assertEqual(r.returncode, 0, r.stderr[-600:])
+                    self.assertRegex(r.stderr, r'fontselect: \(Bangers.*Bangers-Regular')
+
+    def test_the_whole_folder_is_passed_on_not_only_its_name(self):
+        """The wide copy and the review Studio start other steps: by name alone those look inside output/ only."""
+        import subprocess
+        import sys
+        from clipper import landscape, studio
+        ran = []
+
+        def run(cmd, **kw):
+            ran.append(cmd)
+            return mock.Mock(returncode=1, stdout='', stderr='')
+        with tempfile.TemporaryDirectory() as d:
+            pdir = (Path(d) / 'elsewhere').resolve()
+            for sub in ('clips', 'edited', '.work'):
+                (pdir / sub).mkdir(parents=True)
+            (pdir / 'project.json').write_text('{}', encoding='utf-8')
+            (pdir / 'clips.json').write_text(json.dumps({'clips': [{'id': 1, 'title': 'a', 'start': 0, 'end': 5}]}),
+                                             encoding='utf-8')
+            (pdir / 'clips' / '01-a.json').write_text(json.dumps({'id': 1, 'name': '01-a', 'file': '01-a.mp4'}),
+                                                      encoding='utf-8')
+            for f in ('clips/01-a.mp4', 'edited/01-a.mp4', '.work/01-a.plan.json'):
+                (pdir / f).write_bytes(b'{}')
+            quiet = io.StringIO()
+            with mock.patch.object(subprocess, 'run', run), contextlib.redirect_stdout(quiet), \
+                    contextlib.redirect_stderr(quiet):
+                studio.render(pdir, 1)
+                with mock.patch.object(sys, 'argv', ['landscape', str(pdir)]), self.assertRaises(SystemExit):
+                    landscape.main()
+        self.assertEqual([c[2] for c in ran], ['clipper.cut', 'clipper.cut'])
+        self.assertEqual({c[3] for c in ran}, {str(pdir)})
+
+
 class LandscapeCopy(unittest.TestCase):
     """v2.8: a 16:9 copy of a finished clip: the standing edit's captions, credit, logo and emojis placed for
     1920x1080, on the same timeline."""

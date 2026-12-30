@@ -65,10 +65,9 @@ def duration(path):
 
 def render(cut_mp4, land, audio_from, out_mp4, ass, encoder):
     """The wide cut + captions (ASS) + logo + emojis, with the sound of `audio_from`."""
-    import os
-    from .common import ROOT
+    from .common import ROOT, filter_path
     work = Path(ass).parent                 # run from the work folder with short relative paths, as the edit does
-    fonts = os.path.relpath(ROOT / 'assets' / 'fonts', work).replace('\\', '/')
+    fonts = filter_path(ROOT / 'assets' / 'fonts', work)
     inputs, chains = ['-i', str(Path(cut_mp4).resolve()), '-i', str(Path(audio_from).resolve())], []
     chains.append(f"[0:v]ass={Path(ass).name}:fontsdir={fonts}[c0]")
     cur, n = 'c0', 2
@@ -134,7 +133,7 @@ def main():
     if missing:
         print(f"-> cutting the wide copies of clip(s) {', '.join(missing)} (same pieces as the standing clips) ...",
               flush=True)
-        r = subprocess.run([sys.executable, '-m', 'clipper.cut', pdir.name, '--landscape-copy', '--clips',
+        r = subprocess.run([sys.executable, '-m', 'clipper.cut', str(pdir), '--landscape-copy', '--clips',
                             ','.join(missing)])
         if r.returncode != 0:
             die('the wide cut failed (see above)')

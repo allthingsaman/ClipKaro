@@ -463,7 +463,7 @@ def render(pdir, cid):
         ([('landscape copy', 'clipper.landscape')] if land else [])
     for label, mod in steps:
         print(f'STEP {label}', flush=True)
-        r = subprocess.run([sys.executable, '-m', mod, pdir.name, '--clips', str(cid)], capture_output=True,
+        r = subprocess.run([sys.executable, '-m', mod, str(pdir), '--clips', str(cid)], capture_output=True,
                            text=True, encoding='utf-8', errors='replace')
         tail = [ln for ln in (r.stdout + r.stderr).splitlines() if ln.strip()][-6:]
         for ln in tail:

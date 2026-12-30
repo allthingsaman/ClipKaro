@@ -34,7 +34,7 @@ from . import plan as planlib
 from . import romanize
 from . import soundclean
 from . import stars as starlib
-from .common import ASSETS, H, ROOT, W, clips_at_once, die, ffmpeg, has_devanagari, imread, load_json, need, project_dir, save_json, settings
+from .common import ASSETS, H, ROOT, W, clips_at_once, die, ffmpeg, filter_path, has_devanagari, imread, load_json, need, project_dir, save_json, settings
 from .sfx import path_of
 
 FONTS = ASSETS / 'fonts'
@@ -441,8 +441,8 @@ def _render_python(clip_mp4, plan, audio, out_mp4, workdir, encoder):
     """The frame loop, once. -> True when the encoder finished the clip."""
     ass = workdir / ass_name(out_mp4.stem)
     write_ass(plan, ass)
-    fonts_rel = os.path.relpath(FONTS, workdir).replace('\\', '/')
-    vf = f"ass={ass.name}:fontsdir={fonts_rel}" if plan['captions'] or plan.get('labels') or plan.get('credit') \
+    fonts = filter_path(FONTS, workdir)
+    vf = f"ass={ass.name}:fontsdir={fonts}" if plan['captions'] or plan.get('labels') or plan.get('credit') \
         else 'null'
     dec = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', str(clip_mp4), '-f', 'rawvideo', '-pix_fmt', 'bgr24',
                             '-r', str(plan['fps']), '-s', f'{W}x{H}', '-'], stdout=subprocess.PIPE)
@@ -553,8 +553,8 @@ def render_remotion(clip_mp4, plan, audio, out_mp4, workdir):
         # your brand on top (Remotion draws the captions; the credit, logo and outro are added here)
         ass = workdir / ass_name(out_mp4.stem, '.credit')
         write_ass(dict(plan, captions=[], labels=[], hook=None), ass)
-        fonts_rel = os.path.relpath(FONTS, workdir).replace('\\', '/')
-        vf = f"ass={ass.name}:fontsdir={fonts_rel}" if plan.get('credit') else 'null'
+        fonts = filter_path(FONTS, workdir)
+        vf = f"ass={ass.name}:fontsdir={fonts}" if plan.get('credit') else 'null'
         extra, video = finish_args(plan, vf)
 
         def encode(enc):

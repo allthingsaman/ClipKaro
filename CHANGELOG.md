@@ -50,6 +50,9 @@
   less is free it now has a lighter way that needs 2.4 GB.
 - **An edit never stops because of the card.** When the card can't encode a clip, that clip is made on the processor
   and the others carry on.
+- **Your videos can lie on another drive than ClipKaro (Windows).** With a video's folder on `D:` and ClipKaro on `C:`,
+  the edit and the wide version stopped with an error. They work now, and so does "make this clip again" in the
+  review Studio.
 - `python run.py gpu` also shows how much of the card is free and what will run on it. New setting `"card_wait_min"`
   (15; 0 = never wait). `"device": "cpu"` now keeps everything off the card, the video encoder too.
 

@@ -470,8 +470,9 @@ def report(pdir, project, video):
         return
     brs = project.get('breaks') or []
     if brs:
+        sheet = pdir / 'breaks.jpg'
         print(f'-> break screens: {len(active_breaks(project))} left out of the transcript '
-              f'(one picture of each: {(pdir / "breaks.jpg").relative_to(ROOT)})')
+              f'(one picture of each: {sheet.relative_to(ROOT) if sheet.is_relative_to(ROOT) else sheet})')
         for b in brs:
             span = f"{fmt_ts(b['start']).split('.')[0]}-{fmt_ts(b['end']).split('.')[0]}"
             state = '  KEPT (shown as normal video)' if b.get('kept') else ''

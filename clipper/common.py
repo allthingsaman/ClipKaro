@@ -399,6 +399,20 @@ def project_dir(name_or_path):
     die(f'project not found: {name_or_path}  (look inside {OUTPUT})')
 
 
+def filter_path(path, start):
+    """A path as an ffmpeg filter takes it, for an ffmpeg that runs in the folder `start`: the short relative one, or
+    the full one when the two lie on different Windows drives, where no relative path exists. The signs ffmpeg would
+    read as its own are escaped, first for the filter's option, then for the graph; a plain path stays as it is."""
+    try:
+        p = os.path.relpath(path, start)
+    except ValueError:
+        p = str(Path(path).resolve())
+    p = p.replace('\\', '/')
+    for signs in (":'", "\\'[],;"):
+        p = ''.join('\\' + ch if ch in signs else ch for ch in p)
+    return p
+
+
 def need(tool):
     if not shutil.which(tool):
         die(f'{tool} is not installed or not on PATH. Run: python install.py')
