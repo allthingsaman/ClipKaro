@@ -1546,4 +1546,7 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    # `python -m` runs this file as a second module next to the one the others import: without this, the quick
+    # listen (quickwords) asked that other one about the language, without the title, and nothing was saved
+    from clipper.fetch import main as run
+    run()

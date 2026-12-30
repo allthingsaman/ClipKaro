@@ -5672,6 +5672,15 @@ class LanguageCheck(unittest.TestCase):
         self.assertIn('--lang hinglish --retranscribe', fetch.check_line(
             {'language': 'en', 'hindi_pieces': 1, 'of': 16, 'close': True}))
 
+    def test_fetch_and_the_quick_listen_share_one_answer(self):
+        import runpy
+        import warnings
+        from clipper import fetch
+        with mock.patch.object(fetch, 'main') as main, warnings.catch_warnings():
+            warnings.simplefilter('ignore')            # runpy: the module is imported already, on purpose
+            runpy.run_module('clipper.fetch', run_name='__main__')
+        main.assert_called_once_with()
+
     def test_many_places_and_only_their_speech(self):
         import numpy as np
         from clipper import fetch
