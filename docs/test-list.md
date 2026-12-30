@@ -322,6 +322,15 @@ shout. Standard and advanced listen as before.
   English and Hinglish.* Clip a story-game stream of yours without saying the language. `fetch` prints
   `detected language: hinglish`, and the captions are what you said.
 
+### Faster clips with a graphics card (not released yet, by itself)
+**What it is.** `cut`, compilations and the edit now make the video on your graphics card, two clips at a time when there
+is room, and the blurred background behind your webcam is made a cheaper way. `cut` says
+`encoded on the graphics card (NVIDIA)`. An AMD chip works too; Intel, Macs and AMD on Linux were never tried.
+- [ ] 👀 *Claude's test: ten webcam clips of your GTA 6 stream on Windows, measured against a perfect copy, some looked at in
+  still frames.* Clip a stream as usual. Do fast rides look as sharp as before on your phone?
+- [ ] 🧪 *Claude's test: only single pieces of a compilation.* Make one compilation: every join plays, with picture and sound
+  together.
+
 ### Captions only for the streamer, also in English (v2.8, by itself)
 **What it is.** In gameplay, game characters' lines get no captions (the game shows its own subtitles). Hinglish
 streams already had this. Now English streams have it too: ClipKaro reads the game's subtitles on screen, and a
